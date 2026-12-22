@@ -1,6 +1,6 @@
 # ADR 003-sources: API-Football y StatsBomb
 
-Estado: propuesta / confirmar en Sprint 00. Fecha: 2026-12-22.
+Estado: aceptada por el usuario en Sprint 00. Fecha: 2026-12-22.
 
 ## Contexto
 Producto local de analítica futbolística, proyecto individual y recursos limitados.

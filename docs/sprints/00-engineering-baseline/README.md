@@ -1,6 +1,6 @@
 # Sprint 00 — Engineering Baseline
 
-Estado: planificado, no aceptado.
+Estado: aceptado el 2026-12-22.
 ## Objetivo
 Validar el scaffold y obtener un entorno local reproducible.
 ## Dependencias

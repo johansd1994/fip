@@ -1,9 +1,9 @@
 # Roadmap — 13 sprints
 
-Duración propuesta: 1–2 semanas por sprint como referencia, no compromiso. S00–S08 MVP histórico, S09 mejoras live, S10–S12 investigación de grafos. Sprints secuenciales con gates; paralelización sólo si usuario autoriza y dependencias satisfechas. Ningún sprint completado.
+Duración propuesta: 1–2 semanas por sprint como referencia, no compromiso. S00–S08 MVP histórico, S09 mejoras live, S10–S12 investigación de grafos. Sprints secuenciales con gates; paralelización sólo si usuario autoriza y dependencias satisfechas. Sprint 00 completado.
 | Sprint | Tema | Dependencias | Resultado | Estado |
 |---|---|---|---|---|
-| [00](sprints/00-engineering-baseline/README.md) | Engineering Baseline | Ninguna | Lockfiles reales, reporte de entorno, salida checks, screenshot y ADR aceptados. | Pendiente |
+| [00](sprints/00-engineering-baseline/README.md) | Engineering Baseline | Ninguna | Lockfiles reales, reporte de entorno, salida checks, screenshot y ADR aceptados. | Aceptado |
 | [01](sprints/01-source-integration/README.md) | Data Source Integration | S00 | Adaptadores, manifest de datos, coverage report, metadata/bronze inicial, fixtures de contrato, permisos. | Pendiente |
 | [02](sprints/02-data-engineering/README.md) | Data Engineering | S01 | DDL/migrations, ORM, pipelines, DQ report, data dictionary físico y muestra autorizada. | Pendiente |
 | [03](sprints/03-exploratory-analysis/README.md) | Exploratory Data Analysis | S02 | Notebook EDA, reporte de calidad/cohorte, gold marts iniciales, bocetos de KPIs. | Pendiente |

@@ -1,11 +1,11 @@
 # Sprint 00 — Plan de pruebas
-Pruebas previstas, no ejecutadas. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
+Ejecutadas el 2026-12-22; detalle en [REVIEW](REVIEW.md). Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
 | Caso | Tipo de comprobación | Pasos / evidencia | Resultado |
 |---|---|---|---|
-| A00-01 | Versiones y locks reproducibles | Instalar clean desde lock; confirmar Python 3.12, Node compatible y sin prereleases. | PENDING |
-| A00-02 | Postgres y Alembic 0001 funcionales | compose up, pg_isready, alembic current; probar /ready 200 y 503 con DB detenida (DB de prueba). | PENDING |
-| A00-03 | Backend y frontend compilan y tests pasan | curl health, prueba unit, npm test/build/typecheck, capturas de UI. | PENDING |
-| A00-04 | No secretos, ni fuentes habilitadas por defecto | Revisar git status/ignore, config, bind localhost y documentación. | PENDING |
+| A00-01 | Versiones y locks reproducibles | Instalar clean desde lock; confirmar Python 3.12, Node compatible y sin prereleases. | PASS con excepción |
+| A00-02 | Postgres y Alembic 0001 funcionales | compose up, pg_isready, alembic current; probar /ready 200 y 503 con DB detenida (DB de prueba). | PASS |
+| A00-03 | Backend y frontend compilan y tests pasan | curl health, prueba unit, npm test/build/typecheck, capturas de UI. | PASS |
+| A00-04 | No secretos, ni fuentes habilitadas por defecto | Revisar git status/ignore, config, bind localhost y documentación. | PASS parcial |
 ## Checks transversales
 - Ruff, Black, pytest (unit), integration cuando aplique y tests API/contratos.
 - Si cambia frontend: npm run typecheck, npm test, npm run build y capturas/e2e cuando esté disponible.

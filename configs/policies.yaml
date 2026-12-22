@@ -2,6 +2,7 @@
 data_sources:
   api_football:
     enabled: false
+    plan: free  # ADR 009: never pay or exceed the free quota.
     base_url: https://v3.football.api-sports.io
     daily_budget: 90
     per_minute_budget: 8
@@ -15,7 +16,15 @@ data_sources:
     enabled: false
 scope:
   timezone: America/Bogota
-  league_allowlist: []
+  # Provider IDs are resolved and verified in S01.
+  league_allowlist:
+    - premier_league
+    - la_liga
+    - serie_a
+    - ligue_1
+    - bundesliga
+    - uefa_champions_league
+    - uefa_europa_league
   season_allowlist: []
 features:
   pre_match_cutoff_minutes: 60

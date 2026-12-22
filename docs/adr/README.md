@@ -1,6 +1,6 @@
-# ADR — decisiones propuestas
+# ADR — decisiones aceptadas
 
-Estado inicial: propuestas de arquitectura conforme al acuerdo conversacional; revisar y aprobar con usuario en S00. Cualquier cambio requiere nuevo ADR.
+ADR 001–009 aceptados por el usuario el 2026-12-22. Cualquier cambio requiere nuevo ADR.
 
 - [001-local-monolith — Monolito modular hexagonal local](001-local-monolith.md)
 - [002-postgres-medallion — PostgreSQL medallion como única BD](002-postgres-medallion.md)
@@ -10,3 +10,4 @@ Estado inicial: propuestas de arquitectura conforme al acuerdo conversacional; r
 - [006-quota-live — Cuota y live best effort](006-quota-live.md)
 - [007-dev-tooling — Tooling y sprint documentation](007-dev-tooling.md)
 - [008-local-security — Local-only y secretos](008-local-security.md)
+- [009-pilot-scope-free-quota — Competiciones iniciales y uso exclusivamente gratuito (aceptada)](009-pilot-scope-free-quota.md)

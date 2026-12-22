@@ -1,5 +1,10 @@
 # Changelog
 
+## Sin publicar
+- Sprint 00 verificado en Windows: lockfiles, PostgreSQL, migración, tests y build; aceptado por el usuario.
+- ADR 009: siete competiciones europeas iniciales y uso exclusivamente gratuito.
+- Ruff reconoce el código propio; `.gitattributes` fija LF.
+
 ## 0.1.0 — 2026-12-22 — Scaffold
 - Template adaptado; especificación, contratos previstos, 13 planes de sprint, prototipo offline y convenciones.
 - Salud/readiness, Compose PostgreSQL y migración de metadata de arranque preparados.
