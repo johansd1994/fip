@@ -18,21 +18,25 @@ Fuente leída completa: `LICENSE.pdf` del repositorio, *StatsBomb Public Data Us
 Commit de `master` observado: `4b73468fc5b0f1950f9f66fada70ad3a4f9327cb` (2026-09-07). Se fijará al implementar T01-03.
 
 ## API-Football
-El sitio devuelve 403 a la lectura automática. Lo siguiente proviene de resúmenes de búsqueda de páginas oficiales, **no de una lectura directa**. El usuario debe leer https://www.api-football.com/terms y confirmar.
+Fuente: texto de https://www.api-football.com/terms aportado por el usuario el 2026-12-22 (traducción al español; prevalece el original). El usuario lo leyó y confirmó el uso local.
 
-| Tema | Indicado | Estado |
+| Tema | Condición | Efecto en FIP |
 |---|---|---|
-| Plan Free | 100 solicitudes/día, 10/min | Confirmar en dashboard |
-| Cuota agotada | Suspensión hasta terminar el período; cobro de excedentes no confirmado ni descartado | Confirmar; no registrar medio de pago |
-| Restablecimiento | 00:00 UTC en unas páginas; hora de suscripción en parte de los términos | En conflicto; ver ADR 010 |
-| Cabeceras | `x-ratelimit-requests-remaining` (día), `X-RateLimit-Remaining` (minuto) | Confirmar en la primera respuesta |
-| `/status` | No consumiría cuota diaria | FIP lo cuenta igualmente |
-| `/fixtures?ids=` | Hasta 20 partidos con eventos, alineaciones, estadísticas y jugadores; puede depender del plan | Confirmar; reduciría una temporada de cinco ligas a unas 90 solicitudes |
-| Reventa | Prohibida | No aplica |
-| Publicar datos | Los términos no otorgarían licencia de publicación | No publicar datos |
-| Almacenamiento | Las guías recomiendan guardar en caché; no es una cláusula de licencia | Confirmar en términos |
-| ML | Sin mención encontrada | Confirmar en términos |
+| Canal de suscripción | Dashboard propio: no es posible exceder la cuota. RapidAPI: **puede cobrar excedentes** | Usar sólo dashboard.api-football.com. El cliente sólo acepta el host `v3.football.api-sports.io` |
+| Cuota diaria agotada | Cuenta suspendida por el resto del día | Tope interno de 90 |
+| Restablecimiento (dashboard) | 00:00:00 UTC | Las ventanas móviles siguen siendo válidas y más estrictas (ADR 010) |
+| Límite por minuto | Incumplirlo es falta sustancial: bloqueo por firewall o cancelación sin aviso | Tope interno de 8; un 429 nunca se reintenta |
+| Cuentas | Individuales; prohibido tener varias para ampliar el plan gratuito | Una cuenta y una clave |
+| Reventa | Prohibida sin permiso | No aplica |
+| Publicar datos | No se otorga licencia de uso y publicación en aplicaciones, sitios o productos; corresponde al usuario obtenerla | Uso local; nunca subir datos a GitHub |
+| Logos e imágenes | Sólo identificación; pueden tener derechos de terceros | No publicarlos |
+| Apuestas, TV, fantasy y medios masivos | Pueden requerir licencias adicionales | Fuera de alcance |
+| Plan gratuito | Todos los endpoints, con datos limitados y modificables sin aviso | Medir temporadas y cobertura reales |
+| Calidad | Datos "tal cual", con posibles errores | Reglas de calidad de datos |
+| Almacenamiento local y ML | **No mencionados**: ni autorizados ni prohibidos expresamente | Interpretación: uso personal local. Revisar antes de publicar datos o modelos |
+
+Datos técnicos de resúmenes de búsqueda, por confirmar en la primera respuesta: 100 solicitudes/día y 10/min; cabeceras `x-ratelimit-requests-remaining` (día) y `X-RateLimit-Remaining` (minuto); `/status` no consumiría cuota diaria, aunque FIP lo cuenta; `/fixtures?ids=` aceptaría hasta 20 partidos con detalle, según plan.
 
 ## Estado
 - StatsBomb: revisado; uso local, no comercial y sin redistribución.
-- API-Football: **BLOCKED** para datos reales hasta que el usuario confirme los términos.
+- API-Football: términos revisados; uso local, sin publicación de datos. Las llamadas reales requieren clave y autorización del usuario.

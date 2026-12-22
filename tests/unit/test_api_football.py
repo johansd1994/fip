@@ -247,7 +247,43 @@ def test_absurd_retry_after_does_not_overflow():
     client, ledger, _ = make(httpx.Response(429, headers={"Retry-After": "9" * 40}))
     with pytest.raises(RateLimited):
         client.get("status")
-    assert ledger.completed[0]["blocked_until"] > NOW + timedelta(days=30)
+    assert ledger.completed[0]["blocked_until"] == NOW + timedelta(hours=24)
+
+
+@pytest.mark.parametrize(
+    "retry_after,expected",
+    [
+        ("9" * 5000, timedelta(hours=24)),
+        ("86401", timedelta(hours=24)),
+        ("0" * 5000 + "120", timedelta(seconds=120)),
+        ("Fri, 01 Jan 2100 00:00:00 GMT", timedelta(hours=24)),
+        ("Fri, 31 Dec 9999 23:59:59 -2300", timedelta(hours=24)),
+        ("Mon, 01 Jan 0001 00:00:00 +2300", timedelta(0)),
+        ("Sat, 10 Jan 2026 12:05:00 +9999999", timedelta(seconds=60)),
+        ("Sat, 10 Jan " + "9" * 5000 + " 12:05:00 GMT", timedelta(seconds=60)),
+    ],
+)
+def test_hostile_retry_after_is_bounded_and_completed(retry_after, expected):
+    client, ledger, _ = make(httpx.Response(429, headers={"Retry-After": retry_after}))
+    with pytest.raises(RateLimited) as caught:
+        client.get("status")
+    assert caught.value.retry_at == NOW + expected
+    assert ledger.completed[0]["blocked_until"] == NOW + expected
+
+
+@pytest.mark.parametrize("value,expected", [("9" * 5000, None), ("0" * 5000 + "7", 7)])
+def test_oversized_remaining_headers_still_complete_with_the_block(value, expected):
+    headers = {
+        "Retry-After": "120",
+        "x-ratelimit-requests-remaining": value,
+        "x-ratelimit-remaining": value,
+    }
+    client, ledger, _ = make(httpx.Response(429, headers=headers))
+    with pytest.raises(RateLimited):
+        client.get("status")
+    assert ledger.completed[0]["daily_remaining"] == expected
+    assert ledger.completed[0]["minute_remaining"] == expected
+    assert ledger.completed[0]["blocked_until"] == NOW + timedelta(seconds=120)
 
 
 @pytest.mark.parametrize(

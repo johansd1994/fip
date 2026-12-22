@@ -171,3 +171,52 @@ def test_no_fixed_period_exceeds_budgets_for_any_reset_offset(step):
     for start in sent:
         assert sum(start <= t < start + DAY for t in sent) <= 90
         assert sum(start <= t < start + MINUTE for t in sent) <= 8
+
+
+def minute_reported(remaining, *, after=0, older_unresolved=0, age=None):
+    age = timedelta(seconds=30) if age is None else age
+    second = timedelta(seconds=1)
+    attempts = [Attempt(NOW - age, resolved=True, minute_remaining=remaining)]
+    attempts += [Attempt(NOW - age + second * (i + 1), True) for i in range(after)]
+    attempts += [
+        Attempt(NOW - age - second * (i + 1), resolved=False)
+        for i in range(older_unresolved)
+    ]
+    return UsageSnapshot(attempts=tuple(attempts))
+
+
+@pytest.mark.parametrize(
+    "snapshot,allowed",
+    [
+        (minute_reported(0), False),
+        (minute_reported(1), True),
+        (minute_reported(2, after=1), True),
+        (minute_reported(2, after=2), False),
+        (minute_reported(2, older_unresolved=2), False),
+        (minute_reported(2, after=1, older_unresolved=1), False),
+        (minute_reported(0, age=MINUTE), False),
+        (minute_reported(0, age=MINUTE + TICK), True),
+    ],
+)
+def test_provider_reported_minute_remaining(snapshot, allowed):
+    decision = decide(QuotaPolicy(), snapshot, NOW)
+    assert decision.allowed is allowed
+    if not allowed:
+        assert decision.reason is DenialReason.PROVIDER_MINUTE_REMAINING
+
+
+def test_minute_report_releases_one_window_after_the_reported_attempt():
+    snapshot = minute_reported(0)
+    decision = decide(QuotaPolicy(), snapshot, NOW)
+    assert decision.retry_at == NOW - timedelta(seconds=30) + MINUTE + TICK
+    assert decide(QuotaPolicy(), snapshot, decision.retry_at).allowed
+
+
+def test_only_the_latest_minute_report_counts():
+    snapshot = UsageSnapshot(
+        attempts=(
+            Attempt(NOW - timedelta(seconds=30), True, minute_remaining=0),
+            Attempt(NOW - timedelta(seconds=10), True, minute_remaining=5),
+        )
+    )
+    assert decide(QuotaPolicy(), snapshot, NOW).allowed

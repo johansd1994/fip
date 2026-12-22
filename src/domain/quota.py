@@ -1,8 +1,10 @@
 """Pure quota rules over rolling windows (ADR 010)."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from operator import attrgetter
 
 FREE_PLAN_DAILY_LIMIT = 100
 FREE_PLAN_PER_MINUTE_LIMIT = 10
@@ -17,6 +19,7 @@ class DenialReason(StrEnum):
     DAILY_BUDGET = "daily_budget"
     PER_MINUTE_BUDGET = "per_minute_budget"
     PROVIDER_REMAINING = "provider_remaining"
+    PROVIDER_MINUTE_REMAINING = "provider_minute_remaining"
 
 
 class RequestOutcome(StrEnum):
@@ -49,6 +52,7 @@ class Attempt:
     attempted_at: datetime
     resolved: bool
     daily_remaining: int | None = None
+    minute_remaining: int | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +68,35 @@ class Decision:
     allowed: bool
     reason: DenialReason | None = None
     retry_at: datetime | None = None
+
+
+def _provider_release(
+    attempts: list[Attempt],
+    window: timedelta,
+    remaining_of: Callable[[Attempt], int | None],
+    now: datetime,
+) -> datetime | None:
+    """When the latest in-window report is used up, the time it stops applying."""
+    recent = [a for a in attempts if a.attempted_at >= now - window]
+    reports = [
+        (i, value)
+        for i, a in enumerate(recent)
+        if (value := remaining_of(a)) is not None
+    ]
+    if not reports:
+        return None
+    index, remaining = reports[-1]
+    reported_at = recent[index].attempted_at
+    # Ties in time are counted as "after", which is the conservative side.
+    after = sum(
+        1 for i, a in enumerate(recent) if i != index and a.attempted_at >= reported_at
+    )
+    older_unresolved = sum(
+        1 for a in recent if a.attempted_at < reported_at and not a.resolved
+    )
+    if remaining > after + older_unresolved:
+        return None
+    return reported_at + window + _TICK
 
 
 def decide(policy: QuotaPolicy, usage: UsageSnapshot, now: datetime) -> Decision:
@@ -85,27 +118,21 @@ def decide(policy: QuotaPolicy, usage: UsageSnapshot, now: datetime) -> Decision
         elif len(used) >= budget:
             denials.append((reason, used[len(used) - budget] + window + _TICK))
 
-    recent = [a for a in attempts if a.attempted_at >= now - DAILY_WINDOW]
-    reports = [
-        (i, a.daily_remaining)
-        for i, a in enumerate(recent)
-        if a.daily_remaining is not None
-    ]
-    if reports:
-        index, remaining = reports[-1]
-        reported_at = recent[index].attempted_at
-        # Ties in time are counted as "after", which is the conservative side.
-        after = sum(
-            1
-            for i, a in enumerate(recent)
-            if i != index and a.attempted_at >= reported_at
-        )
-        older_unresolved = sum(
-            1 for a in recent if a.attempted_at < reported_at and not a.resolved
-        )
-        if remaining <= after + older_unresolved:
-            release = reported_at + DAILY_WINDOW + _TICK
-            denials.append((DenialReason.PROVIDER_REMAINING, release))
+    for reason, window, remaining_of in (
+        (
+            DenialReason.PROVIDER_REMAINING,
+            DAILY_WINDOW,
+            attrgetter("daily_remaining"),
+        ),
+        (
+            DenialReason.PROVIDER_MINUTE_REMAINING,
+            MINUTE_WINDOW,
+            attrgetter("minute_remaining"),
+        ),
+    ):
+        release = _provider_release(attempts, window, remaining_of, now)
+        if release is not None:
+            denials.append((reason, release))
 
     if not denials:
         return Decision(True)

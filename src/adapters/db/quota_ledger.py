@@ -57,7 +57,7 @@ class PostgresQuotaLedger:
             now = self._clock()  # read under the lock so attempts stay ordered
             attempts = connection.execute(
                 text(
-                    "SELECT attempted_at, outcome, daily_remaining "
+                    "SELECT attempted_at, outcome, daily_remaining, minute_remaining "
                     "FROM metadata.quota_ledger "
                     "WHERE provider = :provider AND account_alias = :account_alias "
                     "AND attempted_at >= :since"
@@ -78,6 +78,7 @@ class PostgresQuotaLedger:
                         row.attempted_at,
                         row.outcome != RequestOutcome.RESERVED,
                         row.daily_remaining,
+                        row.minute_remaining,
                     )
                     for row in attempts
                 ),

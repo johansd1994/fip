@@ -7,7 +7,7 @@ API-Football Free publica 100 solicitudes/día y 10/min. StatsBomb Open Data no 
 
 ## Decisión
 1. Competiciones iniciales: Premier League, La Liga, Serie A, Ligue 1, Bundesliga, UEFA Champions League y UEFA Europa League.
-2. Sólo plan gratuito: nunca contratar planes, pagar excedentes ni superar la cuota. Al agotar el presupuesto interno (90/día, 8/min) la ingesta se detiene y continúa al restablecerse la cuota.
+2. Sólo plan gratuito: nunca contratar planes, pagar excedentes ni superar la cuota. Al agotar el presupuesto interno (90/día, 8/min) la ingesta se detiene y continúa al restablecerse la cuota. La cuenta se crea sólo en dashboard.api-football.com: RapidAPI puede cobrar excedentes.
 3. Carga por etapas: primero calendario y resultados de las siete competiciones; después detalle por partido, comenzando por Premier League.
 
 ## Cobertura StatsBomb observada (2026-12-22, rama master; fijar commit en S01)

@@ -44,7 +44,8 @@ ALLOWED_ENDPOINTS = frozenset(
     }
 )
 _DEFAULT_RETRY_AFTER = 60
-_MAX_RETRY_AFTER = 365 * 24 * 3600
+# The provider's daily quota resets every 24h, so no longer block is meaningful.
+_RETRY_AFTER_CAP = timedelta(hours=24)
 _MAX_INT = 2**31 - 1
 
 Params = Mapping[str, str | int]
@@ -69,24 +70,38 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def _digits(value: str, limit: int) -> int | None:
+    """Value of an ASCII digit string, or None when it exceeds limit."""
+    digits = value.lstrip("0") or "0"
+    # Length first: int() raises on strings of more than 4300 digits.
+    if len(digits) > len(str(limit)):
+        return None
+    number = int(digits)
+    return number if number <= limit else None
+
+
 def _remaining(value: str | None) -> int | None:
     if value is None or not value.isascii() or not value.isdigit():
         return None
-    number = int(value)
-    return number if number <= _MAX_INT else None
+    return _digits(value, _MAX_INT)
 
 
 def _retry_at(value: str | None, now: datetime) -> datetime:
     value = (value or "").strip()
+    latest = now + _RETRY_AFTER_CAP
     if value.isascii() and value.isdigit():
-        return now + timedelta(seconds=min(int(value), _MAX_RETRY_AFTER))
+        seconds = _digits(value, int(_RETRY_AFTER_CAP.total_seconds()))
+        return latest if seconds is None else now + timedelta(seconds=seconds)
     try:
         parsed = parsedate_to_datetime(value)
-    except (TypeError, ValueError, OverflowError):
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        # Clamp before converting: astimezone overflows near year 1 and 9999.
+        if parsed >= latest:
+            return latest
+        return now if parsed <= now else parsed.astimezone(UTC)
+    except Exception:  # untrusted header: no input may escape as an error
         return now + timedelta(seconds=_DEFAULT_RETRY_AFTER)
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return max(now, parsed.astimezone(UTC))
 
 
 def _is_int(value: object) -> bool:

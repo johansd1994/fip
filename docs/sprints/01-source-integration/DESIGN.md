@@ -39,3 +39,10 @@ sequenceDiagram
 - Reintenta sólo timeout, transporte y 5xx, y cada reintento reserva de nuevo. 401, 403, 429 y otros 4xx no se reintentan.
 - Endpoints en allowlist; host fijo por HTTPS; sin redirecciones; clave ausente de errores.
 - La migración 0002 sólo crea `metadata.quota_ledger`. Runs, coverage y bronze corresponden a tareas posteriores.
+
+## Lector StatsBomb implementado (T01-03)
+- `src/adapters/providers/statsbomb.py`; commit de 40 caracteres hexadecimales, nunca una rama.
+- Archivos sin modificar en `data/external/statsbomb/<commit>/`, ignorados por Git, con `manifest.json` (SHA-256, tamaño, fecha y URL).
+- Si el archivo existe y coincide se lee sin red. Si fue alterado o no figura en el manifest, falla sin sobrescribir.
+- Campos opcionales ausentes son `None`. Un pase sin `outcome` se considera completado, según la convención de StatsBomb.
+- Uso en un solo proceso.

@@ -14,7 +14,8 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [ ] Validar API-Football con cuenta del usuario en S01.
 - [x] Revisar y aceptar S00.
 - [x] Autorizar el inicio de S01 (términos y control de cuota).
-- [ ] Confirmar términos de API-Football y autorizar llamadas reales.
+- [x] Confirmar términos de API-Football.
+- [ ] Cargar la clave y autorizar llamadas reales.
 
 | Decisión abierta | Gate |
 |---|---|

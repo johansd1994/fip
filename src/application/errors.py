@@ -1,6 +1,7 @@
 """Errors raised across the provider and quota ports. Messages never hold secrets."""
 
 from datetime import datetime
+from pathlib import Path
 
 from src.domain.quota import DenialReason
 
@@ -48,3 +49,20 @@ class DailyLimitReached(ProviderError):
     def __init__(self, retry_at: datetime) -> None:
         super().__init__("Provider daily request limit reached")
         self.retry_at = retry_at
+
+
+class SnapshotIntegrityError(ProviderError):
+    """A stored file or its manifest does not match; nothing was overwritten."""
+
+    def __init__(self, path: Path, problem: str) -> None:
+        super().__init__(f"{problem}: {path}")
+        self.path = path
+
+
+class SnapshotFieldError(ProviderContractError):
+    """A required field is missing or has the wrong type. Holds no payload values."""
+
+    def __init__(self, path: Path, field: str) -> None:
+        super().__init__(f"Invalid field {field} in {path}")
+        self.path = path
+        self.field = field

@@ -12,7 +12,7 @@ data_sources:
     live_poll_seconds: 300
   statsbomb:
     repository: https://github.com/hudl/open-data
-    commit: null  # Pin authorized commit in S01.
+    commit: 4b73468fc5b0f1950f9f66fada70ad3a4f9327cb  # master, observed 2026-12-22.
     enabled: false
 scope:
   timezone: America/Bogota

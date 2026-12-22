@@ -177,6 +177,19 @@ def test_provider_reported_remaining_prevails(engine, clock):
     assert caught.value.reason is DenialReason.PROVIDER_REMAINING
 
 
+def test_persisted_minute_remaining_denies_until_the_window_passes(engine, clock):
+    subject = ledger(engine, clock)
+    reservation = subject.reserve("status")
+    subject.complete(reservation, RequestOutcome.SUCCESS, minute_remaining=0)
+    clock.now += timedelta(seconds=1)
+    with pytest.raises(QuotaExceeded) as caught:
+        ledger(engine, clock).reserve("status")
+    assert caught.value.reason is DenialReason.PROVIDER_MINUTE_REMAINING
+    assert caught.value.retry_at == clock.now + timedelta(seconds=59, microseconds=1)
+    clock.now = caught.value.retry_at
+    subject.reserve("status")
+
+
 def test_accounts_are_isolated(engine, clock):
     first = ledger(engine, clock, account="synthetic-a", daily=1)
     second = ledger(engine, clock, account="synthetic-b", daily=1)

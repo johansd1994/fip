@@ -1,6 +1,9 @@
 # Changelog
 
 ## Sin publicar
+- Lector de StatsBomb Open Data con commit fijo y manifest verificable, probado con datos sintéticos.
+- Control de cuota: usa el saldo por minuto informado y tolera cabeceras anómalas.
+- Términos de API-Football revisados; cuenta sólo en su dashboard.
 - Sprint 01 en curso: control de cuota persistente por ventanas móviles y cliente API-Football, probados sólo con datos sintéticos.
 - Términos de proveedores documentados; ADR 010 aceptado.
 - Sprint 00 verificado en Windows: lockfiles, PostgreSQL, migración, tests y build; aceptado por el usuario.

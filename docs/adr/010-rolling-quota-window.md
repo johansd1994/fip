@@ -5,6 +5,8 @@ Estado: aceptada por el usuario. Fecha: 2026-12-22.
 ## Contexto
 ADR 009 exige no superar nunca el plan gratuito. Las páginas del proveedor se contradicen sobre la hora de restablecimiento, y un contador por día calendario podría permitir hasta el doble de solicitudes alrededor de un corte mal supuesto.
 
+Actualización 2026-12-22: los términos aclaran que la cuenta del dashboard restablece a las 00:00 UTC y que la hora de suscripción corresponde a RapidAPI. La decisión se mantiene: no depende de la hora y protege también el límite por minuto, cuyo incumplimiento puede cancelar la cuenta.
+
 ## Decisión
 - Máximo 90 intentos en cualquier ventana móvil de 24 horas y 8 en cualquier ventana de 60 segundos.
 - Reserva atómica en PostgreSQL antes de cada HTTP, incluidos reintentos, páginas y `/status`. Las reservas no se devuelven.
