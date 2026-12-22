@@ -1,0 +1,114 @@
+"""Pure quota rules over rolling windows (ADR 010)."""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import StrEnum
+
+FREE_PLAN_DAILY_LIMIT = 100
+FREE_PLAN_PER_MINUTE_LIMIT = 10
+DAILY_WINDOW = timedelta(hours=24)
+MINUTE_WINDOW = timedelta(seconds=60)
+# A timestamp exactly one window old still counts, so slots free one tick later.
+_TICK = timedelta(microseconds=1)
+
+
+class DenialReason(StrEnum):
+    BLOCKED = "blocked"
+    DAILY_BUDGET = "daily_budget"
+    PER_MINUTE_BUDGET = "per_minute_budget"
+    PROVIDER_REMAINING = "provider_remaining"
+
+
+class RequestOutcome(StrEnum):
+    RESERVED = "reserved"
+    SUCCESS = "success"
+    HTTP_ERROR = "http_error"
+    AUTH_ERROR = "auth_error"
+    RATE_LIMITED = "rate_limited"
+    QUOTA_EXHAUSTED = "quota_exhausted"
+    PROVIDER_ERROR = "provider_error"
+    CONTRACT_ERROR = "contract_error"
+    TIMEOUT = "timeout"
+    TRANSPORT_ERROR = "transport_error"
+
+
+@dataclass(frozen=True)
+class QuotaPolicy:
+    daily_budget: int = 90
+    per_minute_budget: int = 8
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.daily_budget <= FREE_PLAN_DAILY_LIMIT:
+            raise ValueError("daily_budget is outside the free plan limits")
+        if not 0 <= self.per_minute_budget <= FREE_PLAN_PER_MINUTE_LIMIT:
+            raise ValueError("per_minute_budget is outside the free plan limits")
+
+
+@dataclass(frozen=True)
+class Attempt:
+    attempted_at: datetime
+    resolved: bool
+    daily_remaining: int | None = None
+
+
+@dataclass(frozen=True)
+class UsageSnapshot:
+    """Attempts covering at least the last 24h, plus any active block."""
+
+    attempts: tuple[Attempt, ...] = ()
+    blocked_until: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Decision:
+    allowed: bool
+    reason: DenialReason | None = None
+    retry_at: datetime | None = None
+
+
+def decide(policy: QuotaPolicy, usage: UsageSnapshot, now: datetime) -> Decision:
+    if now.utcoffset() != timedelta(0):
+        raise ValueError("now must be an aware UTC datetime")
+
+    denials: list[tuple[DenialReason, datetime | None]] = []
+    if usage.blocked_until is not None and now < usage.blocked_until:
+        denials.append((DenialReason.BLOCKED, usage.blocked_until))
+
+    attempts = sorted(usage.attempts, key=lambda item: item.attempted_at)
+    for reason, budget, window in (
+        (DenialReason.DAILY_BUDGET, policy.daily_budget, DAILY_WINDOW),
+        (DenialReason.PER_MINUTE_BUDGET, policy.per_minute_budget, MINUTE_WINDOW),
+    ):
+        used = [a.attempted_at for a in attempts if a.attempted_at >= now - window]
+        if budget == 0:
+            denials.append((reason, None))
+        elif len(used) >= budget:
+            denials.append((reason, used[len(used) - budget] + window + _TICK))
+
+    recent = [a for a in attempts if a.attempted_at >= now - DAILY_WINDOW]
+    reports = [
+        (i, a.daily_remaining)
+        for i, a in enumerate(recent)
+        if a.daily_remaining is not None
+    ]
+    if reports:
+        index, remaining = reports[-1]
+        reported_at = recent[index].attempted_at
+        # Ties in time are counted as "after", which is the conservative side.
+        after = sum(
+            1
+            for i, a in enumerate(recent)
+            if i != index and a.attempted_at >= reported_at
+        )
+        older_unresolved = sum(
+            1 for a in recent if a.attempted_at < reported_at and not a.resolved
+        )
+        if remaining <= after + older_unresolved:
+            release = reported_at + DAILY_WINDOW + _TICK
+            denials.append((DenialReason.PROVIDER_REMAINING, release))
+
+    if not denials:
+        return Decision(True)
+    # Report the rule that releases last; a missing retry_at never releases.
+    reason, retry_at = max(denials, key=lambda d: (d[1] is None, d[1] or now))
+    return Decision(False, reason, retry_at)

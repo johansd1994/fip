@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
-**Sprint 00 aceptado el 2026-12-22. Siguiente: Sprint 01, sin iniciar; requiere autorización.**
+**Sprint 00 aceptado el 2026-12-22. Sprint 01 en curso: términos y control de cuota.**
 
 - [x] Adaptación del template y especificación inicial.
 - [x] Scaffold de liveness/readiness, DB local, pantalla técnica y migración inicial.
@@ -13,7 +13,8 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [ ] Registrar licencia, temporadas y ventanas.
 - [ ] Validar API-Football con cuenta del usuario en S01.
 - [x] Revisar y aceptar S00.
-- [ ] Autorizar el inicio de S01.
+- [x] Autorizar el inicio de S01 (términos y control de cuota).
+- [ ] Confirmar términos de API-Football y autorizar llamadas reales.
 
 | Decisión abierta | Gate |
 |---|---|

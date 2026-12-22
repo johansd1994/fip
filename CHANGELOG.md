@@ -1,6 +1,8 @@
 # Changelog
 
 ## Sin publicar
+- Sprint 01 en curso: control de cuota persistente por ventanas móviles y cliente API-Football, probados sólo con datos sintéticos.
+- Términos de proveedores documentados; ADR 010 aceptado.
 - Sprint 00 verificado en Windows: lockfiles, PostgreSQL, migración, tests y build; aceptado por el usuario.
 - ADR 009: siete competiciones europeas iniciales y uso exclusivamente gratuito.
 - Ruff reconoce el código propio; `.gitattributes` fija LF.

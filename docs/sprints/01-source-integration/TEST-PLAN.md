@@ -1,9 +1,9 @@
 # Sprint 01 — Plan de pruebas
-Pruebas previstas, no ejecutadas. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
+Estado parcial al 2026-12-22; detalle en [REVIEW](REVIEW.md). Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
 | Caso | Tipo de comprobación | Pasos / evidencia | Resultado |
 |---|---|---|---|
-| A01-01 | Permisos, fuente, commit y cohorte documentados | Revisión manual terms + coverage; si no autorizado sólo sintético y estado blocked. | PENDING |
-| A01-02 | Cuotas y errores controlados | Mock 429, timeout, 401, empty, envelope errors, pagination. Ninguna retry fuera de budget. | PENDING |
+| A01-01 | Permisos, fuente, commit y cohorte documentados | Revisión manual terms + coverage; si no autorizado sólo sintético y estado blocked. | BLOCKED |
+| A01-02 | Cuotas y errores controlados | Mock 429, timeout, 401, empty, envelope errors, pagination. Ninguna retry fuera de budget. | PASS sintético |
 | A01-03 | Manifest y raw rastreable sin secretos | Replay hash igual, ledger observa todos intentos; comparar sample real autorizado y schema. | PENDING |
 | A01-04 | Límites de lesiones/live explícitos | Coverage matrix con unknown; informe de latencia observada o no medida. | PENDING |
 ## Checks transversales

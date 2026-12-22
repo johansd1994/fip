@@ -22,8 +22,8 @@ class Settings(BaseSettings):
     )
     api_football_key: SecretStr = SecretStr("")
     api_football_enabled: bool = False
-    api_football_daily_budget: int = Field(default=90, ge=0)
-    api_football_per_minute_budget: int = Field(default=8, ge=0)
+    api_football_daily_budget: int = Field(default=90, ge=0, le=100)
+    api_football_per_minute_budget: int = Field(default=8, ge=0, le=10)
     app_timezone: str = "America/Bogota"
 
 

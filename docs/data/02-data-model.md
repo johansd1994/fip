@@ -27,7 +27,7 @@ erDiagram
 | Schema.table | Grano / PK o natural unique | Campos y notas |
 |---|---|---|
 | metadata.ingestion_runs | run_id UUID | provider, endpoint, started_at, finished_at, state, page, request_count, error_code (redacted), config_hash |
-| metadata.quota_ledger | request_id UUID | provider/account alias, attempted_at, day key, status, remaining header; reserva atómica antes de request |
+| metadata.quota_ledger | request_id UUID | provider, account_alias, endpoint, attempted_at, completed_at, outcome, http_status, daily_remaining, minute_remaining, blocked_until; reserva atómica antes de request; ventanas móviles sin day key (ADR 010). Implementada en 0002 |
 | metadata.coverage | provider + league_ext + season_ext + capability + observed_at | available boolean/null, count, coverage_note |
 | metadata.data_quality_results | result_id | run_id, rule_id, severity, expected, actual, pass, samples_ref |
 | metadata.jobs | job_id | type, idempotency_key unique, status, lease, attempts, params JSONB, updated_at |
