@@ -1,0 +1,61 @@
+# Getting started (Windows 11 + Git Bash + VS Code)
+
+## Preflight
+1. Descomprime el ZIP en una ruta corta fuera de carpetas sincronizadas si es posible. Abre Git Bash en esa carpeta.
+2. Instala Git, VS Code, uv, Node 22 LTS (>=22.12), Docker Desktop con WSL2 según documentación oficial. No reinstales si ya tienes herramienta compatible.
+3. Ejecuta:
+```bash
+git --version
+uv --version
+uv python list --only-installed
+node --version
+npm --version
+docker version
+docker compose version
+```
+Registra versión/CPU/RAM/disco libre en S00 REVIEW.md. Asegura que Docker Engine está iniciado. Si Python 3.12 no está instalado: `uv python install 3.12`. No usar Python de Microsoft Store ambiguo.
+
+## Entorno, PostgreSQL y migración
+```bash
+cp .env.example .env
+# Edita .env: password local, puerto y URL consistentes.
+docker compose config --quiet
+docker compose up -d postgres
+docker compose ps
+docker compose exec postgres pg_isready -U fip -d football
+uv sync --group dev
+uv run alembic upgrade head
+uv run alembic current
+```
+Si 5432 ocupado, cambia POSTGRES_PORT y DATABASE_URL. Si cambias POSTGRES_USER/DB en volumen existente, no se recrea automáticamente; usa nuevo proyecto/volumen tras backup, no borres sin permiso. Password con caracteres reservados en URL debe percent-encode. La migración 0001 sólo crea metadata schema; S02 agrega modelo real. No activar API real todavía.
+
+## Backend (terminal A)
+```bash
+uv run python -m uvicorn football_api.main:app --app-dir apps/api/src --host 127.0.0.1 --port 8000 --reload
+```
+```bash
+curl http://127.0.0.1:8000/api/v1/health
+curl http://127.0.0.1:8000/api/v1/ready
+```
+Health debe 200 incluso DB caída; ready 200 con DB, 503 sin DB. API docs http://127.0.0.1:8000/docs.
+
+## Frontend (terminal B)
+```bash
+cd apps/web
+npm install
+npm run dev
+```
+Abre http://localhost:5173. UI debe indicar API disponible. Vite proxy local /api; no config provider key en cliente. Prototipo completo aparte en docs/design/prototype.html (no representa aplicación implementada).
+
+## Git y pruebas
+```bash
+git init
+git status --short
+# Tras verificar .gitignore y no secretos, usa una rama si el usuario autoriza.
+bash ops/scripts/check.sh
+uv run mypy src/config src/application
+```
+Generar y revisar locks (uv.lock, apps/web/package-lock.json) después de instalación exitosa; luego `uv sync --locked --group dev` y `npm ci`. Opcionales `uv sync --group dev --group data --group ml --group graph` sólo al sprint aplicable. No lanzar live tests automáticamente.
+
+## Parar
+Ctrl+C en terminales. `docker compose stop` conserva volumen. `docker compose down` conserva volumen por defecto. Nunca agregar -v sin respaldo y confirmación. Ver runbook.

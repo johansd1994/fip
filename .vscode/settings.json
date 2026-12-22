@@ -1,0 +1,9 @@
+{
+  "files.eol": "\n",
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "python.analysis.extraPaths": ["${workspaceFolder}/apps/api/src", "${workspaceFolder}"],
+  "editor.codeActionsOnSave": {"source.organizeImports": "explicit"},
+  "terminal.integrated.defaultProfile.windows": "Git Bash",
+  "[python]": {"editor.defaultFormatter": "ms-python.black-formatter", "editor.formatOnSave": true},
+  "[typescriptreact]": {"editor.formatOnSave": true}
+}

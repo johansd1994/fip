@@ -1,0 +1,24 @@
+# Matriz de trazabilidad inicial
+
+| Requisito | Sprint(s) | Evidencia esperada | Estado |
+|---|---|---|---|
+| RF-01 | 01,09 | coverage manifest, quota tests | Pendiente |
+| RF-02 | 01,02,07,09 | fixture/injury revision demos | Pendiente |
+| RF-03 | 02 | migraciones, idempotencia, mapping review | Pendiente |
+| RF-04 | 03,07,08 | KPI validation + UI screenshots | Pendiente |
+| RF-05 | 03,04,08 | comparaciones con sample counts | Pendiente |
+| RF-06 | 04,05,06,07,08 | point-in-time, backtest, prediction | Pendiente |
+| RF-07 | 05,06,08 | model cards, registry, comparador | Pendiente |
+| RF-08 | 09 | replay de eventos y WS stale | Pendiente |
+| RF-09 | 01,02,07,08 | logs, runs, quota/coverage | Pendiente |
+| RF-10 | 10 | graph demo y métricas toy | Pendiente |
+| RF-11 | 11,12 | ablation report | Pendiente |
+| RF-12 | 03,06,08,12 | reportes permitidos y provenance | Pendiente |
+| RNF-01/02 | 00–12 | locks, tests y lineage | Pendiente |
+| RNF-03/04 | 00,07,08,09,12 | benchmarks hardware real | Pendiente |
+| RNF-05 | 00,01,07,09 | security checklist | Pendiente |
+| RNF-06 | 08–10 | responsive, keyboard, contrast | Pendiente |
+| RNF-07/08 | 01,09 | stale/quotas/replay | Pendiente |
+| RNF-09 | 00,09 | backup restore y runbook | Pendiente |
+
+Actualizar con evidencia relativa al repo y estado en cada cierre, no sólo check.

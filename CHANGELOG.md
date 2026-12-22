@@ -1,0 +1,7 @@
+# Changelog
+
+## 0.1.0 — 2026-12-22 — Scaffold
+- Template adaptado; especificación, contratos previstos, 13 planes de sprint, prototipo offline y convenciones.
+- Salud/readiness, Compose PostgreSQL y migración de metadata de arranque preparados.
+- CI manual opcional migrado de Azure Pipelines a GitHub Actions; repositorio alojado en GitHub.
+- Pendiente ejecutar Sprint 00 en Windows: resolver lockfiles, contenedores, tests y revisión. No hay ingesta ni predicción real.

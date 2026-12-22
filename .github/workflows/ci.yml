@@ -1,0 +1,28 @@
+# Optional manual CI. Requires committed lockfiles (uv.lock, apps/web/package-lock.json).
+name: CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+      - name: Resolve committed locks
+        run: |
+          python -m pip install uv
+          uv sync --locked --group dev
+          cd apps/web
+          npm ci
+      - name: Local quality checks (no live calls)
+        run: bash ops/scripts/check.sh

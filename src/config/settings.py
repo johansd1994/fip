@@ -1,0 +1,32 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+
+    app_env: str = "local"
+    database_url: str = (
+        "postgresql+psycopg://fip:change_me_local@127.0.0.1:5432/football"
+    )
+    cors_origins: list[str] = Field(
+        default_factory=lambda: [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ]
+    )
+    api_football_key: SecretStr = SecretStr("")
+    api_football_enabled: bool = False
+    api_football_daily_budget: int = Field(default=90, ge=0)
+    api_football_per_minute_budget: int = Field(default=8, ge=0)
+    app_timezone: str = "America/Bogota"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

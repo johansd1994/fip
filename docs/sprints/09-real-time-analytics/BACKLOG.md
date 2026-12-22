@@ -1,0 +1,11 @@
+# Sprint 09 — Backlog
+Estado inicial: todas las tareas pendientes. Cada fila es una unidad revisable; estimación inicial S/M/L a ajustar con hardware y datos.
+| ID | Tarea | Depende de | Est. | Estado |
+|---|---|---|---|---|
+| T09-01 | Implementar worker + scheduler lock/lease y presupuesto diario por watchlist. | S01,S07,S08 | M | TODO |
+| T09-02 | Ingesta incremental events/stats/pregame injuries según cobertura y correcciones VAR. | T09-01 | L | TODO |
+| T09-03 | Crear estado live as-of y baseline intensidades restantes; guardar versiones y fallback. | T09-02 | L | TODO |
+| T09-04 | Implementar WS y frontend invalidation reconnect/refetch; marcar stale y unavailable. | T09-03 | L | TODO |
+| T09-05 | Replay sintético con red card, goal cancel, timeout y quota; prueba controlada sólo con autorización, benchmark backup/restore. | T09-04 | M | TODO |
+## Secuencia de trabajo
+Una tarea a la vez; rama propuesta feat/sXX-tema, revisar diff y criterios; tests y documentación en el mismo cambio. Si bloqueo de licencia, entorno, cuota o dataset, documentar y pedir decisión antes de continuar. No hacer push automático. Vincular commit/PR local únicamente si existe.

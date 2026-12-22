@@ -1,0 +1,33 @@
+# Proposed defaults; not consumed by the scaffold until S01/S02.
+data_sources:
+  api_football:
+    enabled: false
+    base_url: https://v3.football.api-sports.io
+    daily_budget: 90
+    per_minute_budget: 8
+    reserve_for_live: 50
+    max_retries: 2
+    timeout_seconds: 15
+    live_poll_seconds: 300
+  statsbomb:
+    repository: https://github.com/hudl/open-data
+    commit: null  # Pin authorized commit in S01.
+    enabled: false
+scope:
+  timezone: America/Bogota
+  league_allowlist: []
+  season_allowlist: []
+features:
+  pre_match_cutoff_minutes: 60
+  history_windows: [5, 10, 15]
+  missing_policy: explicit_null
+ml:
+  seed: 42
+  minimum_train_matches: 300
+  minimum_test_matches: 100
+  promotion_min_relative_logloss_gain: 0.01
+  bootstrap_replicates: 1000
+graph:
+  passing_weight: successful_pass_count
+  min_passes_display: 3
+  min_history_matches: 5

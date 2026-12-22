@@ -1,0 +1,46 @@
+[project]
+name = "football-intelligence-platform"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.34,<1",
+    "pydantic-settings>=2.7,<3",
+    "sqlalchemy>=2.0,<2.1",
+    "psycopg[binary]>=3.2,<4",
+    "alembic>=1.14,<2",
+    "httpx>=0.28,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1", "black>=25,<27", "mypy>=1.13,<2"]
+data = ["polars>=1,<2", "pandas>=2.2,<3", "pyarrow>=18,<24", "apscheduler>=3.11,<4"]
+ml = ["numpy>=1.26,<3", "scipy>=1.14,<2", "scikit-learn>=1.6,<2", "xgboost>=2.1,<4", "lightgbm>=4.5,<5", "mlflow>=2.20,<4"]
+graph = ["networkx>=3.4,<4"]
+# Added after separate compatibility spike in Sprint 11/12: igraph, node2vec, torch, torch-geometric.
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = [".", "apps/api/src"]
+testpaths = ["tests"]
+markers = ["integration: requires local test database", "live: requires explicit provider authorization"]
+addopts = "-m 'not integration and not live'"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+exclude = ["notebooks", "data", "artifacts"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_unused_ignores = true
+check_untyped_defs = true
