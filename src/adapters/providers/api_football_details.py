@@ -159,10 +159,22 @@ def _count(value: object, path: str) -> int | None:
 
 
 def _value(raw: object, unit: str | None, path: str) -> tuple[Decimal | None, str]:
-    """A stat as an exact number and its unit. unit is None for unknown codes."""
+    """A stat as an exact number and its unit. unit is None for unknown codes.
+
+    An unknown code is never rejected: a value that cannot be stored is null.
+    """
+    if unit is not None:
+        return _read(raw, unit, path)
     percent = isinstance(raw, str) and raw.endswith("%")
-    if unit is None:
-        unit = "percent" if percent else "flag" if isinstance(raw, bool) else "unknown"
+    guess = "percent" if percent else "flag" if isinstance(raw, bool) else "unknown"
+    try:
+        return _read(raw, guess, path)
+    except InvalidFixture:
+        return None, "unknown"
+
+
+def _read(raw: object, unit: str, path: str) -> tuple[Decimal | None, str]:
+    percent = isinstance(raw, str) and raw.endswith("%")
     if raw is None:
         return None, unit
     unreadable = InvalidFixture("DQ03", f"{path} is not a readable {unit}")
@@ -251,7 +263,11 @@ class _TeamEntryParser(_SnapshotParser):
             try:
                 team = _object(entry, "row")
                 team_id = _team_id(team)
-                yield from list(self._team_rows(team, team_id))
+                rows = list(self._team_rows(team, team_id))
+                # An empty picture must not replace an earlier good one.
+                if not rows:
+                    raise InvalidFixture("DQ03", "team entry has no rows")
+                yield from rows
             except InvalidFixture as error:
                 yield _fail(error.rule_id, error.reason)
 

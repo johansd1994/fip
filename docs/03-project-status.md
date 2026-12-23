@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
-**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 en curso.**
+**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 listo para aceptación del usuario.**
 
 - [x] Adaptación del template y especificación inicial.
 - [x] Scaffold de liveness/readiness, DB local, pantalla técnica y migración inicial.
@@ -23,7 +23,7 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 | Decisión abierta | Gate |
 |---|---|
 | Estrategia ante el hueco 2025/26 y la temporada actual en Free | S03/S05 |
-| Correspondencia de IDs entre fuentes | S02 |
+| Correspondencia de IDs entre fuentes | S10 |
 | Registro propio de lesiones antes de cada partido | S09 |
 | Tamaño, ventana, split y baselines de evaluación | S03/S04 |
 | Duración de sprint, objetivo computacional y GNN CPU/GPU | S00/S12 |

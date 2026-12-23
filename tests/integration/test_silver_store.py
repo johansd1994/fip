@@ -463,3 +463,19 @@ def test_migration_down_and_up(database):  # noqa: F811
     assert state() == (False, False, False, True)
     command.upgrade(config, "head")
     assert state() == (True, True, True, True)
+
+
+def test_a_reverted_result_is_a_third_revision_and_current(engine):
+    for day, away in enumerate((1, 2, 1)):
+        save(engine, fixture_row(fulltime=(2, away)), days=day)
+    assert transform(engine).added == 3
+    revisions = query(
+        engine, "SELECT * FROM silver.fixture_revisions ORDER BY revision_no"
+    )
+    assert [(r["revision_no"], r["ft_away"]) for r in revisions] == [
+        (1, 1),
+        (2, 2),
+        (3, 1),
+    ]
+    [current] = query(engine, CURRENT)
+    assert (current["revision_no"], current["ft_away"]) == (3, 1)

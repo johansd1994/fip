@@ -4,7 +4,7 @@
 |---|---|---|---|
 | RF-01 | 01,09 | coverage manifest, quota tests | S01 completado; S09 pendiente |
 | RF-02 | 01,02,07,09 | fixture/injury revision demos | Pendiente |
-| RF-03 | 02 | migraciones, idempotencia, mapping review | Pendiente |
+| RF-03 | 02 | migraciones, idempotencia, mapping review | S02 en revisión |
 | RF-04 | 03,07,08 | KPI validation + UI screenshots | Pendiente |
 | RF-05 | 03,04,08 | comparaciones con sample counts | Pendiente |
 | RF-06 | 04,05,06,07,08 | point-in-time, backtest, prediction | Pendiente |

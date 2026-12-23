@@ -1,11 +1,11 @@
 # Sprint 02 — Plan de pruebas
-Estado parcial; resultados en [REVIEW](REVIEW.md). Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
+Ejecutado; resultados en [REVIEW](REVIEW.md). Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
 | Caso | Tipo de comprobación | Pasos / evidencia | Resultado |
 |---|---|---|---|
-| A02-01 | Esquemas y FKs consistentes | Upgrade en DB prueba y consultas FK/uniques, downgrade seguro o estrategia explícita. | PARCIAL |
-| A02-02 | Replay idempotente sin pérdida de historia | Procesar fixtures dos veces: canonical counts estables, observaciones registradas; VAR correction nueva revisión. | PARCIAL |
-| A02-03 | Mappings ambiguos bloqueados | Colisiones same name y source ids distintos no se fusionan; audit mapping. | PARCIAL |
-| A02-04 | DQ y cuarentena verificables | Inyectar payload inválido, nulos, tipos erróneos y comprobar no publicación silver. | PARCIAL |
+| A02-01 | Esquemas y FKs consistentes | Upgrade en DB prueba y consultas FK/uniques, downgrade seguro o estrategia explícita. | PASS |
+| A02-02 | Replay idempotente sin pérdida de historia | Procesar fixtures dos veces: canonical counts estables, observaciones registradas; VAR correction nueva revisión. | PASS |
+| A02-03 | Mappings ambiguos bloqueados | Colisiones same name y source ids distintos no se fusionan; audit mapping. | PASS dentro de una fuente |
+| A02-04 | DQ y cuarentena verificables | Inyectar payload inválido, nulos, tipos erróneos y comprobar no publicación silver. | PASS |
 ## Checks transversales
 - Ruff, Black, pytest (unit), integration cuando aplique y tests API/contratos.
 - Si cambia frontend: npm run typecheck, npm test, npm run build y capturas/e2e cuando esté disponible.

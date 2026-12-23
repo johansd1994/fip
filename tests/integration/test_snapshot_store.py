@@ -420,3 +420,53 @@ def test_migration_down_and_up(season, database):  # noqa: F811
     assert state() == (True, True, True)
     # The downgrade forgot the checkpoints, so the payload is published again.
     assert transform(season).added == 2
+
+
+def empty_teams(kind):
+    lists = {
+        "statistics": {"statistics": []},
+        "lineups": {"startXI": [], "substitutes": []},
+        "players": {"players": []},
+    }[kind]
+    return [{"team": {"id": team}} | lists for team in (1, 2)]
+
+
+@pytest.mark.parametrize("kind", ["statistics", "lineups", "players"])
+def test_an_all_empty_detail_is_rejected_and_hides_nothing(season, kind):
+    every_kind(season)
+    transform(season)
+    view = {
+        "statistics": "current_fixture_statistics",
+        "lineups": "current_fixture_lineups",
+        "players": "current_player_statistics",
+    }[kind]
+    current = f"SELECT * FROM silver.{view} ORDER BY row_no"
+    before, found = query(season, current), counts(season)
+    detail(season, kind, *empty_teams(kind), days=1)
+    # A fixture with nothing but the empty payload is not covered either.
+    detail(season, kind, *empty_teams(kind), fixture=1001, days=1)
+    report = transform(season)
+    assert (report.added, report.quarantined) == (0, 4)
+    assert query(season, current) == before
+    assert counts(season) == found | {"bronze.quarantine": 4}
+    assert {
+        r["rule_id"] for r in query(season, "SELECT rule_id FROM bronze.quarantine")
+    } == {"DQ03"}
+
+
+def test_one_empty_team_is_quarantined_and_the_rest_published(season):
+    detail(season, "lineups", lineup(1), empty_teams("lineups")[1])
+    report = transform(season)
+    assert (report.added, report.quarantined) == (2, 1)
+
+
+def test_content_that_returns_is_current_again_without_new_rows(season):
+    detail(season, "events", event(10))
+    detail(season, "events", event(12), days=1)
+    detail(season, "events", event(10), days=2)
+    assert transform(season).added == 2
+    assert players_in(season, "current_fixture_events") == ["10"]
+    assert counts(season)["silver.fixture_events"] == 2
+    assert counts(season)["silver.snapshots"] == 3
+    [current] = query(season, "SELECT * FROM silver.current_fixture_events")
+    assert current["observed_at"] == NOW + timedelta(days=2)

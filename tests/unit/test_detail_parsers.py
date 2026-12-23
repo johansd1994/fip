@@ -206,3 +206,55 @@ def test_initials_mark_a_name_as_abbreviated():
     assert is_abbreviated("J. Doe") and is_abbreviated("Jean-P. Doe")
     assert is_abbreviated("João P. Doe")
     assert not is_abbreviated("John Doe") and not is_abbreviated("Doe Jr.")
+
+
+def empty_team(kind, team):
+    entry = {"team": {"id": team}}
+    if kind == "statistics":
+        return entry | {"statistics": []}
+    if kind == "lineups":
+        return entry | {"formation": None, "startXI": [], "substitutes": []}
+    return entry | {"players": []}
+
+
+EMPTY_KINDS = [
+    ("statistics", ApiFootballStatisticsParser(), stats(1, Fouls=1)),
+    ("lineups", ApiFootballLineupParser(), lineup(1)),
+    ("players", ApiFootballPlayerParser(), team_players(1)),
+]
+
+
+@pytest.mark.parametrize("kind,parser,full", EMPTY_KINDS)
+def test_empty_inner_lists_reject_every_team(kind, parser, full):
+    batch = parse(parser, empty_team(kind, 1), empty_team(kind, 2))
+    assert batch.rows == () and rules(batch.rejected) == ["DQ03", "DQ03"]
+    assert batch.row_count == 2
+
+
+@pytest.mark.parametrize("kind,parser,full", EMPTY_KINDS)
+def test_one_empty_team_is_rejected_and_the_other_kept(kind, parser, full):
+    batch = parse(parser, full, empty_team(kind, 2))
+    assert batch.rows and {r.team_external_id for r in batch.rows} == {"1"}
+    assert rules(batch.rejected) == ["DQ03"]
+    assert batch.rejected[0].row_index == len(batch.rows)
+
+
+def test_a_lineup_without_substitutes_is_valid():
+    batch = parse(ApiFootballLineupParser(), lineup(1, (10,), ()))
+    assert len(batch.rows) == 1 and batch.rejected == ()
+
+
+@pytest.mark.parametrize("value", ["High", "", "n/a%", -1, "150%", [1]])
+def test_an_unknown_code_with_an_unreadable_value_is_stored_as_null(value):
+    batch = parse(ApiFootballStatisticsParser(), stats(1, **{"Moon Phase": value}))
+    assert by_code(batch) == {"moon_phase": (None, "unknown")}
+    assert rules(batch.warnings) == ["DQ_CODE"] and batch.rejected == ()
+
+
+def test_an_unknown_player_code_with_text_is_stored_as_null():
+    batch = parse(
+        ApiFootballPlayerParser(),
+        team_players(1, player_stats(10, moon={"phase": "waxing"})),
+    )
+    assert by_code(batch)["moon.phase"] == (None, "unknown")
+    assert rules(batch.warnings) == ["DQ_CODE"] and batch.rejected == ()

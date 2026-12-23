@@ -58,7 +58,7 @@ Códigos de salida: 0 completo, 1 fallo o filas en cuarentena, 2 configuración.
 ### Limitaciones conocidas
 Un payload con filas en cuarentena se marca como procesado: la ejecución siguiente termina con 0. Consultar `bronze.quarantine`; reprocesar requiere una versión nueva del parser.
 
-Bronze no guarda dos veces un contenido idéntico. Si el proveedor corrige una temporada y luego vuelve al contenido anterior, ese regreso no se registra. Resolver en T02-04.
+Importar fuera de orden varias observaciones de los mismos parámetros puede guardar una fila idéntica de más; no altera la revisión vigente.
 
 ## Segunda entrega: jugadores, lesiones y detalle
 Alcance: los 23 archivos locales de 2024/25 (7 de lesiones y 16 de detalle de cuatro partidos), sin llamadas nuevas. Entrenadores, planteles, traspasos y clasificaciones quedan fuera hasta que un caso de uso los necesite.
@@ -108,3 +108,10 @@ uv run python -m src.pipelines.transformation.cli details   # calendarios pendie
 
 ### Correcciones de la primera entrega
 País de la liga y ciudad de la sede se actualizan junto con el nombre; aviso cuando un partido `PEN` no trae penaltis; un sobre inválido cuenta como revisado; pruebas de cambios de nombre y de payloads tardíos.
+
+## Cierre: historia completa en bronze (migración 0006)
+- Un payload se guarda si difiere del último observado antes que él para los mismos parámetros. Si el contenido cambia y después vuelve al anterior, quedan las tres observaciones, y silver agrega la revisión o foto correspondiente.
+- Revertir 0006 falla con un mensaje, sin borrar nada, si ya hay contenido repetido.
+- Un equipo sin filas en estadísticas, alineaciones o jugadores va a cuarentena; si ninguno tiene filas, no se crea la foto. Sólo los eventos pueden venir vacíos.
+- Un código de estadística desconocido con un valor no numérico se guarda como nulo con unidad `unknown` y advertencia.
+- Las versiones de los parsers no cambian, porque lo ya guardado no contiene esos casos.

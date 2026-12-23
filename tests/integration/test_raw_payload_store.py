@@ -2,7 +2,11 @@
 
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import permutations
+from threading import Barrier
 from uuid import uuid4
 
 import httpx
@@ -362,3 +366,71 @@ def test_migration_down_and_up(database):  # noqa: F811
     assert tables() == (False, False, False)
     command.upgrade(config, "head")
     assert tables() == (True, True, True)
+
+
+A, B = [{"n": 1}], [{"n": 2}]
+
+
+def observed(response, day, season=2024):
+    return replace(payload(response, season), observed_at=NOW + timedelta(days=day))
+
+
+def test_returning_content_is_stored_and_reimports_are_not(engine):
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    history = [observed(A, 0), observed(B, 1), observed(A, 2)]
+    assert [store.save(run_id, item) for item in history] == [True, True, True]
+    for order in permutations(history):
+        assert [store.save(run_id, item) for item in order] == [False] * 3
+    # The same content observed again, with nothing in between.
+    assert not store.save(run_id, observed(A, 3))
+    assert len(rows(engine, "bronze.raw_payloads")) == 3
+
+
+def test_other_params_do_not_count_as_the_previous_content(engine):
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    assert store.save(run_id, observed(A, 0))
+    assert store.save(run_id, observed(A, 1, season=2023))
+
+
+def test_two_contents_at_the_same_instant_are_stored_once(engine):
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    both = [observed(A, 0), observed(B, 0)]
+    assert [store.save(run_id, item) for item in both] == [True, True]
+    assert [store.save(run_id, item) for item in both] == [False, False]
+
+
+def test_concurrent_saves_store_one_copy(engine):
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    workers = 4
+    barrier = Barrier(workers, timeout=10)
+
+    def save(season):
+        barrier.wait()
+        return store.save(run_id, observed(A, 0, season))
+
+    with ThreadPoolExecutor(workers) as pool:
+        for season in range(2000, 2020):
+            assert sorted(pool.map(save, [season] * workers)) == [
+                False,
+                False,
+                False,
+                True,
+            ]
+
+
+def test_downgrade_refuses_to_drop_repeated_content(engine, database):  # noqa: F811
+    config = database[1]
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    for day, response in enumerate((A, B, A)):
+        store.save(run_id, observed(response, day))
+    with pytest.raises(RuntimeError, match="repeated content"):
+        command.downgrade(config, "0005")
+    assert len(rows(engine, "bronze.raw_payloads")) == 3
+    with engine.connect() as connection:
+        version = connection.execute(text("SELECT version_num FROM alembic_version"))
+        assert version.scalar_one() == "0006"

@@ -1,6 +1,6 @@
 # Sprint 02 — Data Engineering
 
-Estado: en curso desde 2026-12-22; inicio autorizado por el usuario.
+Estado: listo para aceptación del usuario; iniciado el 2026-12-22. Resultado en [REVIEW](REVIEW.md).
 ## Objetivo
 Construir almacenamiento medallion, integración canónica y calidad.
 ## Dependencias

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Bronze conserva el regreso a un contenido anterior; migración 0006. Los detalles vacíos van a cuarentena.
 - Jugadores, lesiones, alineaciones, eventos y estadísticas en silver como fotos versionadas; coverage; migración 0005.
 - Carga de calendarios a silver con revisiones, cuarentena y mapping por proveedor; migración 0004.
 - Sprint 01 aceptado; carga de lesiones y detalle en bronze, coverage y quarantine pasan a S02.
