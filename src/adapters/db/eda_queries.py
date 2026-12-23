@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 from sqlalchemy import Connection, Engine, RowMapping, text
 
-from src.adapters.db.gold_store import SOURCE_SQL, source_params
+from src.adapters.db.gold_store import SOURCE_COLUMNS, SOURCE_SQL, source_params
 from src.analytics.cohort import COHORT, METRIC_VERSION
 from src.analytics.eda import MatchResult
 
@@ -72,15 +72,10 @@ CROSS JOIN LATERAL (VALUES (home_team_id), (away_team_id)) AS t (team_id)
 GROUP BY league, season, stage, team_id ORDER BY league, season, stage, team_id
 """
 
-_NEW_GOLD = (
-    "fixture_id, team_id, is_home, goals_for, goals_against, points, shots, xg, "
-    "xg_provider, revision_no"
-)
-
 _QUALITY = f"""{_FIXTURES},
 fresh AS ({SOURCE_SQL}),
 stored AS (
-    SELECT {_NEW_GOLD} FROM gold.team_match_metrics WHERE metric_version = :version
+    SELECT {SOURCE_COLUMNS} FROM gold.team_match_metrics WHERE metric_version = :version
 )
 SELECT
     (SELECT count(*) FROM (
@@ -94,10 +89,10 @@ SELECT
     (SELECT count(*) FROM base WHERE status IS NULL) AS without_revision,
     (SELECT count(*) FROM base
         WHERE status = ANY(:finished) AND score_missing) AS finished_without_score,
-    (SELECT count(*) FROM (SELECT {_NEW_GOLD} FROM fresh EXCEPT
+    (SELECT count(*) FROM (SELECT {SOURCE_COLUMNS} FROM fresh EXCEPT
         SELECT * FROM stored) d)
     + (SELECT count(*) FROM (SELECT * FROM stored EXCEPT
-        SELECT {_NEW_GOLD} FROM fresh) d) AS gold_out_of_date,
+        SELECT {SOURCE_COLUMNS} FROM fresh) d) AS gold_out_of_date,
     (SELECT count(*) FROM bronze.quarantine
         WHERE resolved_at IS NULL) AS open_quarantine,
     (SELECT count(*) FROM metadata.mapping_reviews

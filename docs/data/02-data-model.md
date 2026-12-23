@@ -59,8 +59,8 @@ erDiagram
 | silver.transfers | transfer_obs_id | player, origin, destination, transfer_date nullable, available_at |
 | silver.standings | season + team + observed_at + provider | points, rank, played, goals |
 | gold.team_match_metrics | fixture_id + team_id + metric_version | is_home, goals_for, goals_against y points a 90 minutos; shots y xg nullable con xg_provider; revision_no, computed_at. Implementada en 0008 |
-| gold.team_ratings | team + rating_as_of + version | elo, sample_size, available_at |
-| gold.match_features | feature_snapshot_id | fixture_id, as_of, horizon, phase, version, input_hash, values JSONB/typed columns, missing indicators |
+| gold.team_ratings | team + rating_as_of + version | elo, sample_size, available_at. Aplazada: el Elo queda en cada fila de features |
+| gold.match_features | fixture_id + feature_version + snapshot_no | cutoff, input_hash (SHA-256), values JSONB (nulos sin imputar), computed_at; sin etiquetas. Sólo se agrega cuando cambian cutoff, hash o valores; vigente en la vista `gold.current_match_features`. Implementada en 0009 |
 | ml.model_versions | version_id UUID | family, target, phase, run_id, dataset_hash, feature_version, artifact_uri/hash, state candidate/champion/retired, code_revision |
 | ml.model_metrics | version + split + metric + segment | value, n, interval, evaluated_at |
 | ml.predictions | prediction_id | fixture, snapshot_id, model_version_id, generated_at, phase, cutoff_at, probabilities JSONB, expected_goals, distribution/tail, coverage, revision/supersedes |

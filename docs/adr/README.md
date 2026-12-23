@@ -1,6 +1,6 @@
 # ADR — decisiones aceptadas
 
-ADR 001–010 aceptados por el usuario el 2026-12-22. Cualquier cambio requiere nuevo ADR.
+ADR 001–010 aceptados por el usuario el 2026-12-22. ADR 011 aceptado el 2026-12-23. Cualquier cambio requiere nuevo ADR.
 
 - [001-local-monolith — Monolito modular hexagonal local](001-local-monolith.md)
 - [002-postgres-medallion — PostgreSQL medallion como única BD](002-postgres-medallion.md)
@@ -12,3 +12,4 @@ ADR 001–010 aceptados por el usuario el 2026-12-22. Cualquier cambio requiere 
 - [008-local-security — Local-only y secretos](008-local-security.md)
 - [009-pilot-scope-free-quota — Competiciones iniciales y uso exclusivamente gratuito (aceptada)](009-pilot-scope-free-quota.md)
 - [010-rolling-quota-window — Cuota por ventanas móviles (aceptada)](010-rolling-quota-window.md)
+- [011-historical-availability — Disponibilidad de resultados históricos (aceptada el 2026-12-23)](011-historical-availability.md)

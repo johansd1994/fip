@@ -1,5 +1,11 @@
 # Catálogo de características
 
+## Versión implementada: `pre_match-1` (Sprint 04)
+La definición vigente y legible por máquina es [`configs/features/pre_match-1.json`](../../configs/features/pre_match-1.json). Contiene, para local y visitante: goles a favor y en contra y puntos promedio (5 y 10), puntos por condición (5), partidos conocidos, Elo, días de descanso y partidos en 14 días; además `elo_diff`. Las etiquetas son `result_90`, `goals_home_90` y `goals_away_90`. Lesiones, alineaciones, tiros/posesión/xG, tabla y enfrentamientos directos quedan excluidos con su motivo. Reglas: [diseño del sprint](../sprints/04-feature-engineering/DESIGN.md) y [ADR 011](../adr/011-historical-availability.md).
+
+## Catálogo previsto
+La tabla siguiente es la planificación general; lo que no aparece en `pre_match-1` no está implementado.
+
 Objetivo: cada feature tiene definición, alcance, ventana, timestamp disponible, fuente y regla de missing. Pre-match cutoff por defecto T-60 min, modelo separado para T-0/lineups si validado. Rolling usa sólo partidos efectivamente conocidos antes de corte, normaliza local/visita y evita solapamiento de etiquetas.
 
 | Feature / grupo | Definición y ventana | Disponibilidad / fuente |

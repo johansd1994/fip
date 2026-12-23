@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
-**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 en curso.**
+**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 en revisión (probado sólo con datos sintéticos).**
 
 - [x] Adaptación del template y especificación inicial.
 - [x] Scaffold de liveness/readiness, DB local, pantalla técnica y migración inicial.
@@ -20,6 +20,9 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Revisar y aceptar S01; autorizar S02.
 - [x] Revisar y aceptar S02; autorizar S03.
 - [x] Revisar y aceptar S03; autorizar S04.
+- [x] Validar S04 con una copia de los datos reales y revisar la cobertura.
+- [ ] Aplicar la migración 0009 y construir las features en la base principal.
+- [ ] Revisar y aceptar S04.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |
@@ -30,4 +33,4 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 | Tamaño, ventana, split y baselines de evaluación | S03/S04 |
 | Duración de sprint, objetivo computacional y GNN CPU/GPU | S00/S12 |
 
-Sprints 00 a 03 completados; S04 en curso; S05–S12 pendientes. Actualizar al comienzo y cierre de cada sprint con fecha, tareas, evidencia, cambios de alcance y aprobación.
+Sprints 00 a 03 completados; S04 en revisión; S05–S12 pendientes. Actualizar al comienzo y cierre de cada sprint con fecha, tareas, evidencia, cambios de alcance y aprobación.

@@ -18,6 +18,7 @@ _COLUMNS = (
     "xg_provider",
     "revision_no",
 )
+SOURCE_COLUMNS = ", ".join(("fixture_id", "team_id", *_COLUMNS))
 
 # Two rows per finished fixture. ft_* is the 90-minute score.
 SOURCE_SQL = """
