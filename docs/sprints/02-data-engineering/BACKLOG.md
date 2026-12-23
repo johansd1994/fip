@@ -1,9 +1,9 @@
 # Sprint 02 — Backlog
-Estado inicial: todas las tareas pendientes. Cada fila es una unidad revisable; estimación inicial S/M/L a ajustar con hardware y datos.
+Avance en [REVIEW](REVIEW.md). Cada fila es una unidad revisable; estimación inicial S/M/L a ajustar con hardware y datos.
 | ID | Tarea | Depende de | Est. | Estado |
 |---|---|---|---|---|
-| T02-01 | Diseñar ERD físico y migraciones Alembic (FK, uniqueness, indexes). | S01 | M | TODO |
-| T02-02 | Normalizar reference/season/team/player/fixture, events/lineups/injuries/stats. | T02-01 | L | TODO |
+| T02-01 | Diseñar ERD físico y migraciones Alembic (FK, uniqueness, indexes). | S01 | M | IN PROGRESS: calendarios |
+| T02-02 | Normalizar reference/season/team/player/fixture, events/lineups/injuries/stats. | T02-01 | L | IN PROGRESS: league/season/team/venue/fixture; el detalle va en la segunda entrega |
 | T02-03 | Implementar mapping entre fuentes: reglas candidatas, review manual y versionado; no match automático incierto. | T02-02 | L | TODO |
 | T02-04 | Crear ETL incremental y DQ rules; idempotencia, corrections, resume/cursor. | T02-03 | L | TODO |
 | T02-05 | Probar PostgreSQL aislado con replay twice, rollback y conteos; actualizar diccionario y lineage. | T02-04 | M | TODO |

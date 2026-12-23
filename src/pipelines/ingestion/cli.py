@@ -9,8 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
-from sqlalchemy import Engine, create_engine
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import Engine
 
 from src.adapters.db.quota_ledger import PostgresQuotaLedger
 from src.adapters.db.raw_payload_store import PostgresRawPayloadStore
@@ -34,21 +33,21 @@ from src.application.ports import RunState
 from src.config.policies import POLICIES_PATH, PolicyError, load_policies
 from src.config.settings import Settings, get_settings
 from src.domain.quota import QuotaPolicy
+from src.pipelines.cli_support import (
+    CONFIG_ERROR,
+    EXIT_CONFIG,
+    EXIT_FAILED,
+    EXIT_OK,
+    EXIT_STOPPED,
+    print_error,
+    run_with_engine,
+)
 
 LEDGER_ACCOUNT = "default"
-
-EXIT_OK = 0
-EXIT_FAILED = 1
-EXIT_CONFIG = 2
-EXIT_STOPPED = 3
 
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
-
-
-def _error(message: str) -> None:
-    print(message, file=sys.stderr)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -73,14 +72,6 @@ def _print_pending(pending: Sequence[SeasonRequest]) -> None:
         print(f"  {request.competition} {request.season}")
 
 
-def _engine(settings: Settings) -> Engine:
-    return create_engine(
-        settings.database_url,
-        hide_parameters=True,
-        connect_args={"connect_timeout": 5},
-    )
-
-
 def _import_local(engine: Engine, directory: Path) -> int:
     report = import_seasons(
         PostgresRawPayloadStore(engine),
@@ -94,7 +85,7 @@ def _import_local(engine: Engine, directory: Path) -> int:
         f"Inválidos: {len(report.invalid)}."
     )
     for name in report.invalid:
-        _error(f"Archivo inválido, omitido: {name}")
+        print_error(f"Archivo inválido, omitido: {name}")
     return EXIT_FAILED if report.invalid else EXIT_OK
 
 
@@ -162,7 +153,7 @@ def _seasons(
         print(f"Detenido por cuota: {retry}.")
         return EXIT_STOPPED
     if report.state is RunState.FAILED:
-        _error(f"La ingesta falló: {report.error_code}.")
+        print_error(f"La ingesta falló: {report.error_code}.")
         return EXIT_FAILED
     print("Ingesta completada.")
     return EXIT_OK
@@ -180,46 +171,34 @@ def main(
     try:
         settings = settings or get_settings()
     except Exception:  # validation errors can echo configured values
-        _error("Configuración inválida: revisa las variables de entorno.")
+        print_error(CONFIG_ERROR)
         return EXIT_CONFIG
 
     if args.command == "import-local" and not args.dir.is_dir():
-        _error("La carpeta indicada no existe.")
+        print_error("La carpeta indicada no existe.")
         return EXIT_CONFIG
     if args.command == "seasons" and args.execute:
         if not settings.api_football_enabled:
-            _error("API-Football está deshabilitada: define API_FOOTBALL_ENABLED=true.")
+            print_error(
+                "API-Football está deshabilitada: define API_FOOTBALL_ENABLED=true."
+            )
             return EXIT_CONFIG
         if not settings.api_football_key.get_secret_value().strip():
-            _error("Falta la clave: define API_FOOTBALL_KEY.")
+            print_error("Falta la clave: define API_FOOTBALL_KEY.")
             return EXIT_CONFIG
 
-    # Nothing below may print exception text: it can hold the URL or the key.
-    try:
-        engine = _engine(settings)
+    def command(engine: Engine) -> int:
         try:
             if args.command == "import-local":
                 return _import_local(engine, args.dir)
             return _seasons(
                 engine, settings, args.execute, policy_path, transport, sleep
             )
-        finally:
-            engine.dispose()
-    except PolicyError as error:
-        _error(f"Configuración inválida en policies.yaml: {error}")
-        return EXIT_CONFIG
-    except SQLAlchemyError:
-        _error(
-            "Base de datos no disponible o sin migraciones "
-            "(uv run alembic upgrade head)."
-        )
-        return EXIT_FAILED
-    except KeyboardInterrupt:
-        _error("Interrumpido.")
-        return EXIT_FAILED
-    except Exception as error:
-        _error(f"Error inesperado: {type(error).__name__}.")
-        return EXIT_FAILED
+        except PolicyError as error:
+            print_error(f"Configuración inválida en policies.yaml: {error}")
+            return EXIT_CONFIG
+
+    return run_with_engine(settings, command)
 
 
 if __name__ == "__main__":

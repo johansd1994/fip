@@ -29,22 +29,25 @@ erDiagram
 | metadata.ingestion_runs | run_id UUID | provider, command, state, started_at, finished_at, request_count (temporadas consultadas, sin reintentos HTTP), stored_count, error_code (nombre de clase, sin texto del proveedor). Implementada en 0003 |
 | metadata.quota_ledger | request_id UUID | provider, account_alias, endpoint, attempted_at, completed_at, outcome, http_status, daily_remaining, minute_remaining, blocked_until; reserva atómica antes de request; ventanas móviles sin day key (ADR 010). Implementada en 0002 |
 | metadata.coverage | provider + league_ext + season_ext + capability + observed_at | available boolean/null, count, coverage_note |
-| metadata.data_quality_results | result_id | run_id, rule_id, severity, expected, actual, pass, samples_ref |
+| metadata.data_quality_results | run_id + rule_id | severity, checked, failed, passed. Implementada en 0004 |
+| metadata.payload_transforms | payload_id + parser_version | run_id, processed_at; checkpoint. Implementada en 0004 |
 | metadata.jobs | job_id | type, idempotency_key unique, status, lease, attempts, params JSONB, updated_at |
-| metadata.mapping_reviews | review_id | candidate ids, score, evidence, decision, reviewed_at |
+| metadata.mapping_reviews | review_id; unique entity_type + first_id + second_id | normalized_name, payload_id, created_at, decision, reviewed_at. Implementada en 0004 |
 | bronze.raw_payloads | payload_id | run_id, provider, endpoint, canonical_params, observed_at, source (api/local_import), sha256 del JSON canónico, results, payload JSONB; único por contenido, sin cabeceras. Implementada en 0003 |
-| bronze.quarantine | quarantine_id | payload_id, reason, parser_version, resolved_at |
+| bronze.quarantine | quarantine_id | payload_id, row_index nullable, rule_id, reason (sin valores), parser_version, created_at, resolved_at. Implementada en 0004 |
 | silver.countries | country_id | name, code nullable |
-| silver.leagues | league_id | country_id, type, name |
-| silver.seasons | season_id; unique league_id + label | start_date/end_date nullable |
-| silver.teams | team_id | name, country_id nullable, aliases |
+| silver.leagues | league_id | name, normalized_name, country texto nullable. Implementada en 0004 |
+| silver.seasons | season_id; unique league_id + label | Implementada en 0004, sin fechas |
+| silver.teams | team_id | name vigente. Implementada en 0004 |
+| silver.team_names | team_id + name | normalized_name, latest_kickoff_at, latest_observed_at. Implementada en 0004 |
 | silver.players | player_id | display_name, birth_date nullable, nationality |
-| silver.venues | venue_id | name, city, country_id |
+| silver.venues | venue_id | name, normalized_name, city nullable. Implementada en 0004 |
 | silver.coaches | coach_id | name |
 | silver.rosters | roster_id | player_id, team_id, valid_from/to, available_at, source |
-| silver.external_id_mappings | unique(provider, entity_type, external_id) current mapping | canonical_id (validated by typed repository or typed mapping tables), confidence, reviewed_at, status, version history |
-| silver.fixtures | fixture_id | season_id, home_team_id, away_team_id, venue_id nullable, current revision pointer |
-| silver.fixture_revisions | fixture_id + revision_no | kickoff_at, status, score regulation, score extra-time, penalties separate, observed_at, available_at, payload_id |
+| silver.{league,team,venue,fixture}_external_ids | unique(provider, external_id) | FK a la entidad. Implementadas en 0004 |
+| silver.fixtures | fixture_id | season_id, home_team_id, away_team_id. Revisión vigente en la vista `silver.current_fixture_revisions`. Implementada en 0004 |
+| silver.fixture_revisions | fixture_id + revision_no | kickoff_at, status, round, stage, venue_id nullable, ft/et/pen por separado (et sin los goles de los 90 minutos), observed_at, available_at, payload_id. Implementada en 0004 |
+| silver.fixture_observations | fixture_id + payload_id | observed_at, revision_no. Implementada en 0004 |
 | silver.fixture_events | event_record_id | fixture_id, provider/event key if known, team_id/player_id, receiver_id nullable, period, elapsed/minute, second nullable, event_type, start/end coords + frame, outcome, raw_payload_id, revision, is_retracted, observed_at, available_at |
 | silver.lineups | fixture_id + team_id + player_id + revision | is_starter, position, jersey, announced_at nullable, available_at |
 | silver.fixture_statistics | fixture + team + stat_code + observed_at + source | value numeric nullable, unit, quality_flag |

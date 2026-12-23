@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
 
+from src.domain.fixtures import NormalisedFixture
 from src.domain.quota import RequestOutcome
 
 
@@ -99,4 +100,73 @@ class RawPayloadStore(Protocol):
 
     def save(self, run_id: UUID, payload: RawPayload) -> bool:
         """Commit one payload. False when identical content is already stored."""
+        ...
+
+
+@dataclass(frozen=True)
+class RejectedRow:
+    row_index: int | None  # None when the whole payload is rejected
+    rule_id: str
+    reason: str  # field names only
+
+
+@dataclass(frozen=True)
+class RowWarning:
+    row_index: int
+    rule_id: str
+
+
+@dataclass(frozen=True)
+class FixtureBatch:
+    fixtures: tuple[NormalisedFixture, ...]
+    rejected: tuple[RejectedRow, ...]
+    warnings: tuple[RowWarning, ...]
+    row_count: int
+    row_indexes: Mapping[str, int]  # fixture external id to row
+
+
+class FixtureParserPort(Protocol):
+    version: str
+    rules: tuple[tuple[str, str], ...]  # (rule_id, severity)
+
+    def parse(
+        self, response: object, params: Mapping[str, Any], results: int
+    ) -> FixtureBatch: ...
+
+
+@dataclass(frozen=True)
+class StoredPayload:
+    payload_id: UUID
+    observed_at: datetime
+    params: Mapping[str, Any]
+    results: int
+    response: Any
+
+
+@dataclass(frozen=True)
+class PublishResult:
+    fixtures_created: int
+    revisions_added: int
+    quarantined: int
+    mapping_reviews: int
+
+
+class SilverStorePort(Protocol):
+    def pending_payload_ids(
+        self, provider: str, endpoint: str, parser_version: str
+    ) -> list[UUID]:
+        """Not yet transformed by this parser, oldest observation first."""
+        ...
+
+    def load_payload(self, payload_id: UUID) -> StoredPayload: ...
+
+    def publish(
+        self,
+        run_id: UUID,
+        provider: str,
+        parser: FixtureParserPort,
+        payload: StoredPayload,
+        batch: FixtureBatch,
+    ) -> PublishResult | None:
+        """One transaction. None when another run already transformed it."""
         ...

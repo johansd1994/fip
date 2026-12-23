@@ -29,8 +29,10 @@ pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
 KEY = "synthetic-secret-key-123"
+# CASCADE: silver and its lineage reference bronze and the runs.
 TRUNCATE = (
-    "TRUNCATE bronze.raw_payloads, metadata.ingestion_runs, metadata.quota_ledger"
+    "TRUNCATE bronze.raw_payloads, metadata.ingestion_runs, metadata.quota_ledger "
+    "CASCADE"
 )
 
 
