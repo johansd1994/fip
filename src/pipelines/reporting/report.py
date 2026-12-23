@@ -64,6 +64,8 @@ def write_report(engine: Engine, out: Path) -> dict[str, Any]:
     report = render(data, matches, list(charts))
     outputs = {"report.md": report.encode("utf-8"), **charts}
     out.mkdir(parents=True, exist_ok=True)
+    # The manifest goes last: without it, the directory is an incomplete run.
+    (out / "manifest.json").unlink(missing_ok=True)
     for name, data_bytes in outputs.items():
         (out / name).write_bytes(data_bytes)
 

@@ -88,7 +88,7 @@ def block_mean(
 
 
 def per90(total: float | None, minutes: float | None) -> float | None:
-    if total is None or not minutes:
+    if total is None or minutes is None or minutes <= 0:
         return None
     return total * 90 / minutes
 

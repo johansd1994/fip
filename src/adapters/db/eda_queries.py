@@ -1,8 +1,9 @@
 """Every query of the EDA report.
 
-Sealing lives here: only RESULTS reads goals or points, it takes no season from
+Sealing lives here: only RESULTS returns goals or points, it takes no season from
 its caller and it selects the unsealed seasons of the cohort by allow list. The
-other queries return counts, dates, statuses and missingness.
+other queries return counts, dates, statuses and missingness; QUALITY compares
+scores of every season but returns only how many rows differ.
 """
 
 from collections.abc import Iterator, Sequence

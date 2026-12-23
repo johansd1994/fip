@@ -1,6 +1,6 @@
 # Sprint 03 — Exploratory Data Analysis
 
-Estado: en curso desde 2026-12-23; inicio autorizado por el usuario.
+Estado: listo para aceptación del usuario; iniciado el 2026-12-23. Resultado en [REVIEW](REVIEW.md).
 ## Objetivo
 Comprender calidad y distribución antes de definir features.
 ## Dependencias

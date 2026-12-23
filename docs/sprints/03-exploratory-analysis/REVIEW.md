@@ -1,5 +1,5 @@
 # Sprint 03 — Review
-Estado: EN REVISIÓN. Evidencia al 2026-12-23. Los resultados con datos reales salen de una copia temporal de la base principal; la migración 0008 aún no está aplicada a la principal.
+Estado: LISTO PARA ACEPTACIÓN. Evidencia al 2026-12-23. La migración 0008 y las métricas están aplicadas a la base principal, con respaldo previo y sin cambios en bronze ni silver. El reporte generado desde ella coincide con el de la copia temporal usada para validar.
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
 | A03-01 | Dos ejecuciones sobre los 6.667 partidos: mismo hash de contenido; reporte y gráfico mensual comparados byte a byte. El manifest registra commit, SQL, payloads, cohorte y seed | PASS |
@@ -22,8 +22,9 @@ Funciones en `src/analytics`, tabla `gold.team_match_metrics` (migración 0008),
 - La varianza de los goles es cercana a la media (1,11 local y 1,07 visitante). Poisson es un punto de partida razonable; esto no valida ningún modelo.
 - Referencia mínima: predecir siempre local acierta 43,1 % en validación.
 ## Pruebas y demo
-- `uv run pytest -q`: 390 passed. Integración: 136 passed en cuatro procesos, unos 17 segundos; antes tardaba más de 60 en uno. Ruff, Black y mypy sin errores.
+- `uv run pytest -q`: 392 passed. Integración: 138 passed en cuatro procesos, unos 24 segundos; antes tardaba más de 60 en uno. Ruff, Black y mypy sin errores.
 - Métricas con datos reales: 13.334 filas para 6.667 partidos; la segunda ejecución no escribe nada.
+- El manifest se escribe al final: si falta, la ejecución quedó incompleta. Probado con un fallo de escritura.
 - Calidad: 0 duplicados, 0 partidos sin marcador, 0 en cuarentena y 8 revisiones de mapeo abiertas.
 ## Documentación y diseño
 [DESIGN](DESIGN.md), [BACKLOG](BACKLOG.md) y [modelo de datos](../../data/02-data-model.md).

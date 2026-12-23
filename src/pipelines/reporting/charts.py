@@ -13,6 +13,7 @@ from src.analytics.stats import MIN_DATES, Mean, Rate, goal_frequencies
 
 # Colourblind-safe categorical slots, in a fixed order.
 _COLOURS = ("#257de0", "#f47230", "#00b894")
+_MARKERS = "os^"  # one per colour
 _INK = "#191919"
 _MONTHS = (7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6)  # European season order
 _MONTH_NAMES = "ene feb mar abr may jun jul ago sep oct nov dic".split()
@@ -195,7 +196,7 @@ def _monthly(main: Sequence[MatchResult]) -> Figure:
             range(len(months)),
             values,
             color=_COLOURS[index],
-            marker="os"[index],
+            marker=_MARKERS[index],
             markersize=8,
             linewidth=2,
             label=season_name(season),

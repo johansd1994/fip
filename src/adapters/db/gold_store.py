@@ -43,11 +43,13 @@ LEFT JOIN silver.current_fixture_statistics x
 WHERE r.status = ANY(:finished) AND r.ft_home IS NOT NULL
 """
 
+# A row that changed side goes too: flipping both in place breaks the unique key.
 _DELETE_SQL = f"""
 DELETE FROM gold.team_match_metrics g
 WHERE g.metric_version = :version AND NOT EXISTS (
     SELECT 1 FROM ({SOURCE_SQL}) n
-    WHERE n.fixture_id = g.fixture_id AND n.team_id = g.team_id)
+    WHERE n.fixture_id = g.fixture_id AND n.team_id = g.team_id
+        AND n.is_home = g.is_home)
 """
 
 # A row is written only when something in it differs.

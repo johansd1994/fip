@@ -61,6 +61,7 @@ def test_per90():
     assert per90(None, 90) is None
     assert per90(2, None) is None
     assert per90(2, 0) is None
+    assert per90(2, -5) is None
 
 
 def test_dispersion_is_sample_variance_over_mean():

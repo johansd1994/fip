@@ -138,6 +138,27 @@ def test_a_second_run_writes_nothing_and_a_correction_updates(engine):
     assert query(engine, stamp)[2:] == before[2:]
 
 
+def test_swapped_home_and_away_teams_are_rebuilt(engine):
+    calendar(engine, fixture_row(1000, fulltime=(2, 1)))
+    refresh_team_match_metrics(engine)
+    [home, away] = query(engine, ROWS)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE silver.fixtures SET home_team_id = away_team_id, "
+                "away_team_id = home_team_id"
+            )
+        )
+    refresh_team_match_metrics(engine)
+    [new_home, new_away] = query(engine, ROWS)
+    assert (new_home["team_id"], new_away["team_id"]) == (
+        away["team_id"],
+        home["team_id"],
+    )
+    assert (new_home["goals_for"], new_away["goals_for"]) == (2, 1)
+    assert astuple(refresh_team_match_metrics(engine)) == (0, 0, 0)
+
+
 def test_a_match_that_stops_being_finished_loses_its_rows(engine):
     calendar(engine, fixture_row())
     refresh_team_match_metrics(engine)

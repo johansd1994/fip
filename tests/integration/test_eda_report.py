@@ -127,7 +127,7 @@ def test_the_report_says_what_it_covers(engine, tmp_path):  # noqa: F811
     for expected in (
         "API-Football",
         "2026-01-10",
-        "cuatro partidos",
+        "Tiros de ambos equipos en 0 de 12 partidos y xG en 0",
         "fecha de publicación",
         "antes de sellar",
         "sellada",
@@ -137,6 +137,17 @@ def test_the_report_says_what_it_covers(engine, tmp_path):  # noqa: F811
     ):
         assert expected in report
     assert "Club " not in report and "Ground " not in report
+
+
+def test_an_interrupted_run_leaves_no_manifest(engine, tmp_path):  # noqa: F811
+    seed(engine)
+    write_report(engine, tmp_path)
+    chart = tmp_path / "goals_by_month.png"
+    chart.unlink()
+    chart.mkdir()  # writing the last chart fails
+    with pytest.raises(OSError):
+        write_report(engine, tmp_path)
+    assert not (tmp_path / "manifest.json").exists()
 
 
 def test_the_report_transaction_is_read_only(engine):  # noqa: F811

@@ -265,6 +265,10 @@ def render(
 ) -> str:
     [observed] = data["observed"]
     [quality] = data["quality"]
+    covered = {
+        column: sum(row[column] for row in data["coverage"])
+        for column in ("fixtures", "shots", "xg")
+    }
     sealed = ", ".join(map(season_name, COHORT.sealed_seasons))
     unsealed = " y ".join(map(season_name, COHORT.open_seasons))
     parts = [
@@ -300,8 +304,9 @@ def render(
         "## Limitaciones",
         "\n".join(
             (
-                "- Los tiros y el xG sólo existen para cuatro partidos: no hay "
-                "distribución que estimar.",
+                f"- Tiros de ambos equipos en {covered['shots']} de "
+                f"{covered['fixtures']} partidos y xG en {covered['xg']}: este "
+                "reporte no estima su distribución.",
                 "- Las lesiones no tienen fecha de publicación: no sirven como "
                 "variable prepartido.",
                 "- Los agregados de 2024/25 (goles y proporción de local, empate y "
