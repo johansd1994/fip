@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Comando de ingesta de temporadas, reanudable y con simulación por defecto; migración 0003 con runs y datos bronze.
 - Cobertura real medida: Free permite temporadas 2022–2024; calendarios descargados sólo en local.
 - Lector de StatsBomb Open Data con commit fijo y manifest verificable, probado con datos sintéticos.
 - Control de cuota: usa el saldo por minuto informado y tolera cabeceras anómalas.

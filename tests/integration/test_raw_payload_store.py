@@ -1,0 +1,286 @@
+"""Raw payload store and ingestion flows on football_test. All data is synthetic."""
+
+import hashlib
+import json
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import httpx
+import pytest
+from alembic import command
+from pydantic import SecretStr
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import IntegrityError
+
+from src.adapters.db.quota_ledger import PostgresQuotaLedger
+from src.adapters.db.raw_payload_store import PostgresRawPayloadStore
+from src.application.ingest_seasons import IngestSeasons, plan_pending
+from src.application.ports import FetchedPayload, PayloadSource, RawPayload, RunState
+from src.config.settings import Settings
+from src.domain.quota import QuotaPolicy, RequestOutcome
+from src.pipelines.ingestion import cli
+from tests.integration.test_quota_ledger import (
+    Clock,
+    database,  # noqa: F401  (fixture: guarded, migrated football_test)
+    require_test_database,
+)
+
+pytestmark = pytest.mark.integration
+
+NOW = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
+KEY = "synthetic-secret-key-123"
+TRUNCATE = (
+    "TRUNCATE bronze.raw_payloads, metadata.ingestion_runs, metadata.quota_ledger"
+)
+
+
+@pytest.fixture
+def engine(database):  # noqa: F811
+    engine = database[0]
+    require_test_database(engine.url.database)
+
+    def clean():
+        with engine.begin() as connection:
+            connection.execute(text(TRUNCATE))
+
+    clean()
+    yield engine
+    clean()
+
+
+def rows(engine, table):
+    with engine.connect() as connection:
+        return connection.execute(text(f"SELECT * FROM {table}")).mappings().all()
+
+
+def payload(response, season=2024):
+    return RawPayload(
+        "api_football",
+        "fixtures",
+        {"season": season, "league": 39},
+        NOW,
+        PayloadSource.API,
+        len(response),
+        response,
+    )
+
+
+def season_rows(league, season):
+    return [
+        {
+            "fixture": {"id": league * 10000 + season},
+            "league": dict(id=league, season=season),
+        }
+    ]
+
+
+def test_identical_content_is_a_no_op_and_changes_are_new_rows(engine):
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    original = [{"b": 1, "a": "Atlético"}]
+    assert store.save(run_id, payload(original)) is True
+    assert store.save(run_id, payload([{"a": "Atlético", "b": 1}])) is False
+    assert store.save(run_id, payload([{"b": 2, "a": "Atlético"}])) is True
+    saved = rows(engine, "bronze.raw_payloads")
+    assert len(saved) == 2
+    canonical = '[{"a":"Atlético","b":1}]'.encode()
+    assert {r["sha256"] for r in saved} >= {hashlib.sha256(canonical).hexdigest()}
+    assert original in [r["payload"] for r in saved]
+    assert store.stored_params("api_football", "fixtures") == [
+        {"league": 39, "season": 2024}
+    ]
+    assert store.stored_params("api_football", "teams") == []
+
+
+def test_each_payload_is_committed_before_the_run_finishes(engine):
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    store.save(run_id, payload([{"n": 1}]))
+    # A separate connection sees it while the run is still open.
+    assert len(rows(engine, "bronze.raw_payloads")) == 1
+    [run] = rows(engine, "metadata.ingestion_runs")
+    assert (run["state"], run["finished_at"]) == ("running", None)
+    store.finish_run(run_id, RunState.FAILED, 2, 1, "RuntimeError")
+    [run] = rows(engine, "metadata.ingestion_runs")
+    assert (run["state"], run["request_count"], run["stored_count"]) == (
+        "failed",
+        2,
+        1,
+    )
+    assert run["error_code"] == "RuntimeError" and run["finished_at"] is not None
+
+
+def test_unknown_run_is_rejected(engine):
+    store = PostgresRawPayloadStore(engine)
+    with pytest.raises(LookupError):
+        store.finish_run(uuid4(), RunState.SUCCEEDED, 0, 0)
+    with pytest.raises(IntegrityError):
+        store.save(uuid4(), payload([{"n": 1}]))
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE metadata.ingestion_runs SET state = 'bogus'",
+        "UPDATE metadata.ingestion_runs SET request_count = -1",
+        "UPDATE metadata.ingestion_runs SET stored_count = -1",
+        "UPDATE bronze.raw_payloads SET source = 'bogus'",
+        "UPDATE bronze.raw_payloads SET results = -1",
+    ],
+)
+def test_check_constraints(engine, statement):
+    store = PostgresRawPayloadStore(engine)
+    store.save(store.start_run("api_football", "synthetic"), payload([{"n": 1}]))
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(text(statement))
+
+
+def app_settings(engine):
+    url = engine.url.render_as_string(hide_password=False)
+    return Settings(
+        _env_file=None,
+        database_url=url,
+        api_football_enabled=True,
+        api_football_key=SecretStr(KEY),
+    )
+
+
+@pytest.fixture
+def policy(tmp_path):
+    path = tmp_path / "policies.yaml"
+    path.write_text(
+        "scope:\n  league_allowlist: [premier_league, la_liga]\n"
+        "  season_allowlist: [2024]\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_import_then_dry_run_shows_nothing_pending(engine, policy, tmp_path, capsys):
+    for league in (39, 140):
+        (tmp_path / f"fixtures_{league}_2024.json").write_text(
+            json.dumps(
+                {
+                    "observed_at": NOW.isoformat(),
+                    "results": 1,
+                    "response": season_rows(league, 2024),
+                }
+            ),
+            encoding="utf-8",
+        )
+    (tmp_path / "leagues.json").write_text("[]", encoding="utf-8")
+    settings = app_settings(engine)
+    args = ["import-local", "--dir", str(tmp_path)]
+    assert cli.main(args, settings=settings, policy_path=policy) == 0
+    assert cli.main(args, settings=settings, policy_path=policy) == 0
+    assert cli.main(["seasons"], settings=settings, policy_path=policy) == 0
+    output = capsys.readouterr().out
+    assert "Guardados: 2. Sin cambios: 0" in output
+    assert "Guardados: 0. Sin cambios: 2" in output
+    assert "Solicitudes que se usarían: 0" in output
+    saved = rows(engine, "bronze.raw_payloads")
+    assert {(r["source"], r["observed_at"]) for r in saved} == {("local_import", NOW)}
+    assert rows(engine, "metadata.quota_ledger") == []
+
+
+def reply(request):
+    league = int(request.url.params["league"])
+    season = int(request.url.params["season"])
+    return httpx.Response(
+        200,
+        json={
+            "errors": [],
+            "results": 1,
+            "paging": {"current": 1, "total": 1},
+            "response": season_rows(league, season),
+        },
+    )
+
+
+def test_execute_end_to_end_with_the_real_ledger(engine, policy, capsys):
+    settings = app_settings(engine)
+    args = ["seasons", "--execute"]
+    code = cli.main(
+        args,
+        settings=settings,
+        policy_path=policy,
+        transport=httpx.MockTransport(reply),
+    )
+    assert code == 0
+    assert KEY not in capsys.readouterr().out
+    attempts = rows(engine, "metadata.quota_ledger")
+    assert {
+        (a["provider"], a["account_alias"], a["endpoint"], a["outcome"])
+        for a in attempts
+    } == {("api_football", "default", "fixtures", "success")}
+    assert len(attempts) == len(rows(engine, "bronze.raw_payloads")) == 2
+    [run] = rows(engine, "metadata.ingestion_runs")
+    assert (run["state"], run["request_count"], run["stored_count"]) == (
+        "succeeded",
+        2,
+        2,
+    )
+
+
+def test_exhausted_daily_budget_exits_stopped(engine, policy, capsys):
+    settings = app_settings(engine).model_copy(update={"api_football_daily_budget": 1})
+    code = cli.main(
+        ["seasons", "--execute"],
+        settings=settings,
+        policy_path=policy,
+        transport=httpx.MockTransport(reply),
+    )
+    assert code == 3
+    assert "la_liga 2024" in capsys.readouterr().out
+    assert [r["state"] for r in rows(engine, "metadata.ingestion_runs")] == ["stopped"]
+    assert len(rows(engine, "bronze.raw_payloads")) == 1
+
+
+def test_minute_budget_waits_with_the_real_ledger(engine):
+    clock = Clock()
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        clock.now += timedelta(seconds=seconds)
+
+    ledger = PostgresQuotaLedger(
+        engine, QuotaPolicy(90, 2), "api_football", "default", clock
+    )
+
+    class Provider:
+        name = "api_football"
+        endpoint = "fixtures"
+
+        def fetch(self, params):
+            ledger.complete(ledger.reserve("fixtures"), RequestOutcome.SUCCESS)
+            data = season_rows(params["league"], params["season"])
+            return FetchedPayload(data, 1, 1, clock.now)
+
+    def params_for(competition, season):
+        return {"league": 39, "season": season}
+
+    pending = plan_pending(["premier_league"], [2022, 2023, 2024], params_for, [])
+    store = PostgresRawPayloadStore(engine)
+    report = IngestSeasons(store, Provider(), sleep=sleep, clock=clock).execute(
+        pending, "synthetic"
+    )
+    assert report.state is RunState.SUCCEEDED and report.stored_count == 3
+    assert len(sleeps) == 1 and sleeps[0] == pytest.approx(61, abs=0.001)
+
+
+def test_migration_down_and_up(database):  # noqa: F811
+    engine, config = database
+
+    def tables():
+        inspector = inspect(engine)
+        return (
+            inspector.has_table("ingestion_runs", schema="metadata"),
+            inspector.has_table("raw_payloads", schema="bronze"),
+            "bronze" in inspector.get_schema_names(),
+        )
+
+    command.downgrade(config, "0002")
+    assert tables() == (False, False, False)
+    command.upgrade(config, "head")
+    assert tables() == (True, True, True)

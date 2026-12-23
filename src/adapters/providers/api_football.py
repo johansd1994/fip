@@ -19,13 +19,25 @@ from src.application.errors import (
     ProviderContractError,
     ProviderError,
     ProviderHTTPError,
+    ProviderPlanError,
     ProviderUnavailable,
     RateLimited,
 )
-from src.application.ports import QuotaLedgerPort
+from src.application.ports import FetchedPayload, QuotaLedgerPort
 from src.domain.quota import RequestOutcome
 
 API_HOST = "v3.football.api-sports.io"
+PROVIDER_NAME = "api_football"
+FIXTURES_ENDPOINT = "fixtures"
+LEAGUE_IDS = {
+    "premier_league": 39,
+    "la_liga": 140,
+    "serie_a": 135,
+    "ligue_1": 61,
+    "bundesliga": 78,
+    "uefa_champions_league": 2,
+    "uefa_europa_league": 3,
+}
 ALLOWED_ENDPOINTS = frozenset(
     {
         "status",
@@ -282,6 +294,10 @@ class ApiFootballClient:
             if "token" in keys:
                 failure = _Failure(ProviderAuthError("Provider rejected the token"))
                 return RequestOutcome.AUTH_ERROR, failure, None
+            if "plan" in keys:
+                message = "Provider plan does not cover this request"
+                failure = _Failure(ProviderPlanError(message))
+                return RequestOutcome.PROVIDER_ERROR, failure, None
             failure = _Failure(ProviderError("Provider reported errors"))
             return RequestOutcome.PROVIDER_ERROR, failure, None
 
@@ -299,3 +315,23 @@ class ApiFootballClient:
             data, body["results"], paging["current"], paging["total"], now
         )
         return RequestOutcome.SUCCESS, result, None
+
+
+def season_params(competition: str, season: int) -> dict[str, int]:
+    return {"league": LEAGUE_IDS[competition], "season": season}
+
+
+class ApiFootballSeasonFixtures:
+    """SeasonFixturesPort over the guarded client."""
+
+    name = PROVIDER_NAME
+    endpoint = FIXTURES_ENDPOINT
+
+    def __init__(self, client: ApiFootballClient) -> None:
+        self._client = client
+
+    def fetch(self, params: Mapping[str, int]) -> FetchedPayload:
+        result = self._client.get(self.endpoint, params)
+        return FetchedPayload(
+            result.response, result.results, result.page_total, result.observed_at
+        )

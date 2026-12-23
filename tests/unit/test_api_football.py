@@ -7,7 +7,11 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from src.adapters.providers.api_football import ApiFootballClient
+from src.adapters.providers.api_football import (
+    ApiFootballClient,
+    ApiFootballSeasonFixtures,
+    season_params,
+)
 from src.application.errors import (
     DailyLimitReached,
     ProviderAuthError,
@@ -15,6 +19,7 @@ from src.application.errors import (
     ProviderContractError,
     ProviderError,
     ProviderHTTPError,
+    ProviderPlanError,
     ProviderUnavailable,
     QuotaExceeded,
     RateLimited,
@@ -425,3 +430,22 @@ def test_ledger_failure_prevents_the_request():
     with pytest.raises(RuntimeError):
         client.get("status")
     assert requests == []
+
+
+def test_plan_error_is_specific_and_does_not_block():
+    client, ledger, requests = make(ok(envelope([], errors={"plan": KEY})))
+    with pytest.raises(ProviderPlanError) as caught:
+        client.get("fixtures")
+    assert_no_key(caught.value)
+    assert len(requests) == 1
+    assert ledger.completed[0]["outcome"] is RequestOutcome.PROVIDER_ERROR
+    assert ledger.completed[0]["blocked_until"] is None
+
+
+def test_season_fixtures_adapter_requests_league_and_season():
+    client, _, requests = make(ok())
+    provider = ApiFootballSeasonFixtures(client)
+    result = provider.fetch(season_params("premier_league", 2024))
+    assert str(requests[0].url) == f"{BASE_URL}/fixtures?league=39&season=2024"
+    assert (provider.name, provider.endpoint) == ("api_football", "fixtures")
+    assert (result.results, result.page_total, result.observed_at) == (1, 1, NOW)

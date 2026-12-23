@@ -46,3 +46,18 @@ sequenceDiagram
 - Si el archivo existe y coincide se lee sin red. Si fue alterado o no figura en el manifest, falla sin sobrescribir.
 - Campos opcionales ausentes son `None`. Un pase sin `outcome` se considera completado, según la convención de StatsBomb.
 - Uso en un solo proceso.
+
+## Comando de ingesta implementado (T01-04, primera parte)
+```bash
+uv run python -m src.pipelines.ingestion.cli seasons              # simulación, no gasta cuota
+uv run python -m src.pipelines.ingestion.cli seasons --execute    # requiere API_FOOTBALL_ENABLED=true
+uv run python -m src.pipelines.ingestion.cli import-local --dir data/raw/api_football
+```
+
+- Alcance leído de `configs/policies.yaml`; sólo se piden temporadas que no estén guardadas.
+- Espera por límite de minuto; se detiene ante límite diario o 429 y continúa en la ejecución siguiente.
+- Valida página única, número de filas, liga, temporada e IDs únicos antes de guardar. Cada temporada se confirma por separado.
+- Contenido idéntico no se duplica; contenido distinto se agrega como fila nueva.
+- Códigos de salida: 0 completo, 1 fallo, 2 configuración, 3 detenido por cuota.
+- Alias de cuenta único: `default`.
+- `pyyaml` pasa a dependencia explícita; ya estaba bloqueada como transitiva.

@@ -25,6 +25,10 @@ class ProviderAuthError(ProviderError):
     pass
 
 
+class ProviderPlanError(ProviderError):
+    """The provider plan does not cover the requested data."""
+
+
 class ProviderContractError(ProviderError):
     pass
 

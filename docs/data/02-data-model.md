@@ -26,13 +26,13 @@ erDiagram
 
 | Schema.table | Grano / PK o natural unique | Campos y notas |
 |---|---|---|
-| metadata.ingestion_runs | run_id UUID | provider, endpoint, started_at, finished_at, state, page, request_count, error_code (redacted), config_hash |
+| metadata.ingestion_runs | run_id UUID | provider, command, state, started_at, finished_at, request_count (temporadas consultadas, sin reintentos HTTP), stored_count, error_code (nombre de clase, sin texto del proveedor). Implementada en 0003 |
 | metadata.quota_ledger | request_id UUID | provider, account_alias, endpoint, attempted_at, completed_at, outcome, http_status, daily_remaining, minute_remaining, blocked_until; reserva atómica antes de request; ventanas móviles sin day key (ADR 010). Implementada en 0002 |
 | metadata.coverage | provider + league_ext + season_ext + capability + observed_at | available boolean/null, count, coverage_note |
 | metadata.data_quality_results | result_id | run_id, rule_id, severity, expected, actual, pass, samples_ref |
 | metadata.jobs | job_id | type, idempotency_key unique, status, lease, attempts, params JSONB, updated_at |
 | metadata.mapping_reviews | review_id | candidate ids, score, evidence, decision, reviewed_at |
-| bronze.raw_payloads | payload_id | provider, endpoint/path, canonical_params, observed_at, source_version, sha256, payload JSONB or authorized local path, run_id; no secret in headers |
+| bronze.raw_payloads | payload_id | run_id, provider, endpoint, canonical_params, observed_at, source (api/local_import), sha256 del JSON canónico, results, payload JSONB; único por contenido, sin cabeceras. Implementada en 0003 |
 | bronze.quarantine | quarantine_id | payload_id, reason, parser_version, resolved_at |
 | silver.countries | country_id | name, code nullable |
 | silver.leagues | league_id | country_id, type, name |
