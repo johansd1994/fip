@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Cobertura de lesiones y detalle por partido medida; lesiones excluidas de los modelos por no tener fecha de publicación.
 - Comando de ingesta de temporadas, reanudable y con simulación por defecto; migración 0003 con runs y datos bronze.
 - La ingesta continúa cuando una temporada o un archivo se rechaza, e informa cuáles.
 - Cobertura real medida: Free permite temporadas 2022–2024; calendarios descargados sólo en local.

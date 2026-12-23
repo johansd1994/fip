@@ -5,7 +5,7 @@ Estado: EN CURSO. Evidencia parcial al 2026-12-22.
 | A01-01 | [Términos](../../data/05-provider-terms.md): StatsBomb leído; API-Football aportado y confirmado por el usuario. [Cobertura](../../data/06-coverage.md) de calendarios medida | PARCIAL |
 | A01-02 | 429, timeout, 401, vacío, errores en envelope y paginación simulados; reintento denegado sin cuota | PASS sintético |
 | A01-03 | Manifest StatsBomb con SHA-256, replay idéntico sin red y rechazo de archivos alterados; ledger registra cada intento. Muestra real de StatsBomb validada. API-Football: `bronze.raw_payloads` con SHA-256 y `metadata.ingestion_runs`, aplicado a la base principal con las 21 temporadas reales (6.667 partidos); la segunda importación no duplica | PARCIAL |
-| A01-04 | Límites y desconocidos en [cobertura](../../data/06-coverage.md); latencia y lesiones sin medir | PARCIAL |
+| A01-04 | Límites y desconocidos en [cobertura](../../data/06-coverage.md); lesiones medidas en 2024/25, sin fecha de publicación; latencia en vivo sin medir | PARCIAL |
 ## Implementación y cambios
 Control de cuota, cliente API-Football y migración 0002. ADR 010 aceptado. Lector StatsBomb con commit fijo, copia local inmutable y manifest. Comando de ingesta de temporadas y migración 0003. El cliente se usa desde el comando de ingesta; aún no está conectado a la API.
 ## Pruebas y demo

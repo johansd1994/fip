@@ -16,7 +16,8 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Autorizar el inicio de S01 (términos y control de cuota).
 - [x] Confirmar términos de API-Football.
 - [x] Cargar la clave y autorizar llamadas reales.
-- [ ] Medir lesiones, detalle por partido y latencia.
+- [x] Medir lesiones y muestra de detalle por partido.
+- [ ] Medir latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |
 |---|---|
