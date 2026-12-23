@@ -1,11 +1,11 @@
 # Sprint 03 — Plan de pruebas
-Pruebas previstas, no ejecutadas. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
+Ejecutado; resultados en [REVIEW](REVIEW.md). Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
 | Caso | Tipo de comprobación | Pasos / evidencia | Resultado |
 |---|---|---|---|
-| A03-01 | EDA reproducible con manifest/SQL | Reejecución same hashes y outputs dentro tolerancia. | PENDING |
-| A03-02 | KPIs con unidades y denominadores | Manual fixture toy: per90, goals y sample; null no 0; ET excluido. | PENDING |
-| A03-03 | Cohorte/split propuesto antes de entrenar | Cronología, cobertura y n documentados; no target leakage. | PENDING |
-| A03-04 | Reporte con provenance | Visuales y tablas, fecha, fuente, permisos y limitaciones. | PENDING |
+| A03-01 | EDA reproducible con manifest/SQL | Reejecución same hashes y outputs dentro tolerancia. | PASS |
+| A03-02 | KPIs con unidades y denominadores | Manual fixture toy: per90, goals y sample; null no 0; ET excluido. | PASS |
+| A03-03 | Cohorte/split propuesto antes de entrenar | Cronología, cobertura y n documentados; no target leakage. | PASS |
+| A03-04 | Reporte con provenance | Visuales y tablas, fecha, fuente, permisos y limitaciones. | PASS |
 ## Checks transversales
 - Ruff, Black, pytest (unit), integration cuando aplique y tests API/contratos.
 - Si cambia frontend: npm run typecheck, npm test, npm run build y capturas/e2e cuando esté disponible.

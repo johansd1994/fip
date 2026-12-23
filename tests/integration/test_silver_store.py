@@ -16,10 +16,10 @@ from src.application.ports import PayloadSource, RawPayload
 from src.application.transform import TransformPayloads
 from src.config.settings import Settings
 from src.pipelines.transformation import cli
+from tests.database_name import require_test_database
 from tests.fixture_rows import fixture_row
 from tests.integration.test_quota_ledger import (
     database,  # noqa: F401  (fixture: guarded, migrated football_test)
-    require_test_database,
 )
 
 pytestmark = pytest.mark.integration

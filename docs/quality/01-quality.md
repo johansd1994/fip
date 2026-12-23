@@ -2,7 +2,7 @@
 
 ## Pirámide
 - Unit: domínio, parseo payloads sintéticos, quota, IDs, ventanas/cutoff, modelos y grafos toy, React helpers.
-- Integration: PostgreSQL de pruebas separado (no DB personal), migración upgrade/downgrade segura, UoW, FK, repositorios y HTTPX MockTransport. Marcar integration; ejecución explícita `uv run pytest -m integration` tras configurar DB de prueba.
+- Integration: PostgreSQL de pruebas separado (no DB personal), migración upgrade/downgrade segura, UoW, FK, repositorios y HTTPX MockTransport. Marcar integration; ejecución explícita `uv run pytest -m integration` tras configurar DB de prueba. Para ejecutar partes en paralelo, un proceso por base: `FIP_TEST_DATABASE=football_b_test uv run pytest -m integration tests/integration/test_silver_store.py`. Por defecto usa `football_test`; el nombre debe terminar en `_test` y la base se crea si no existe. Dos procesos no deben compartir base.
 - Contract: OpenAPI, fixtures JSON, error envelope, paginación/nullable, frontend typing.
 - E2E: S08 añadir Playwright local, dashboard/filters/prediction/loading/stale/theme, teclado; API fixture local; no provider calls en tests.
 - Performance: datos sintéticos con tamaños declarados, warmup, p50/p95, EXPLAIN ANALYZE read-only y mediciones RAM/CPU.

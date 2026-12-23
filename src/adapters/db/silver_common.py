@@ -19,7 +19,7 @@ from src.application.ports import (
 from src.domain.fixtures import normalise_name
 
 # One lock for every silver writer: they all create teams or players.
-_LOCK_KEY = int.from_bytes(
+SILVER_LOCK_KEY = int.from_bytes(
     hashlib.sha256(b"silver\0fixtures").digest()[:8], "big", signed=True
 )
 
@@ -138,7 +138,7 @@ class PayloadStore:
             connection.begin(),
         ):
             connection.execute(
-                text("SELECT pg_advisory_xact_lock(:key)"), {"key": _LOCK_KEY}
+                text("SELECT pg_advisory_xact_lock(:key)"), {"key": SILVER_LOCK_KEY}
             )
             done = connection.execute(
                 text(

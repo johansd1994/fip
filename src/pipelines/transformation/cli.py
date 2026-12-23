@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import Engine
 
+from src.adapters.db.gold_store import refresh_team_match_metrics
 from src.adapters.db.raw_payload_store import PostgresRawPayloadStore
 from src.adapters.db.silver_snapshot_store import PostgresSnapshotStore
 from src.adapters.db.silver_store import PostgresSilverStore
@@ -77,7 +78,8 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     for name, step in _steps().items():
         commands.add_parser(name, help=step.help)
-    commands.add_parser("all", help="Ejecuta las tres en orden.")
+    commands.add_parser("metrics", help="Calcula las métricas gold desde silver.")
+    commands.add_parser("all", help="Ejecuta las cuatro en orden.")
     return parser
 
 
@@ -100,6 +102,15 @@ def _run(engine: Engine, name: str, step: _Step) -> int:
     return EXIT_OK
 
 
+def _run_metrics(engine: Engine) -> int:
+    report = refresh_team_match_metrics(engine)
+    print(
+        f"Métricas: Filas creadas: {report.inserted}. "
+        f"Actualizadas: {report.updated}. Eliminadas: {report.deleted}."
+    )
+    return EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -110,10 +121,16 @@ def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None)
     steps = _steps()
     # Rows of a fixture that is not in silver yet would end in quarantine.
     chosen = [n for n in steps if n == "fixtures" or args.command in (n, "all")]
-    return run_with_engine(
-        settings,
-        lambda engine: max([_run(engine, name, steps[name]) for name in chosen]),
-    )
+    if args.command == "metrics":
+        chosen = []
+
+    def action(engine: Engine) -> int:
+        codes = [_run(engine, name, steps[name]) for name in chosen]
+        if args.command in ("metrics", "all"):
+            codes.append(_run_metrics(engine))
+        return max(codes)
+
+    return run_with_engine(settings, action)
 
 
 if __name__ == "__main__":

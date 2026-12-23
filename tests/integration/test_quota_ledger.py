@@ -1,6 +1,5 @@
 """PostgreSQL ledger tests. All rows are synthetic and live in a _test database."""
 
-import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
@@ -16,6 +15,7 @@ from src.adapters.db.quota_ledger import PostgresQuotaLedger
 from src.application.errors import QuotaExceeded
 from src.config.settings import ROOT, get_settings
 from src.domain.quota import DenialReason, QuotaPolicy, RequestOutcome
+from tests.database_name import database_name, require_test_database
 
 pytestmark = pytest.mark.integration
 
@@ -26,18 +26,6 @@ class Clock:
 
     def __call__(self) -> datetime:
         return self.now
-
-
-def require_test_database(name: str | None) -> None:
-    if not name or not name.endswith("_test"):
-        raise RuntimeError("Refusing to use a database whose name lacks _test")
-
-
-def database_name() -> str:
-    """One name per process lets parts of the suite run at the same time."""
-    name = os.environ.get("FIP_TEST_DATABASE", "football_test")
-    require_test_database(name)
-    return name
 
 
 @pytest.fixture(scope="module")

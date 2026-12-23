@@ -24,10 +24,10 @@ from src.application.ports import FetchedPayload, PayloadSource, RawPayload, Run
 from src.config.settings import Settings
 from src.domain.quota import QuotaPolicy, RequestOutcome
 from src.pipelines.ingestion import cli
+from tests.database_name import require_test_database
 from tests.integration.test_quota_ledger import (
     Clock,
     database,  # noqa: F401  (fixture: guarded, migrated football_test)
-    require_test_database,
 )
 
 pytestmark = pytest.mark.integration

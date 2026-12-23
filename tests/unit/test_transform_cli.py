@@ -82,13 +82,15 @@ def test_invalid_configuration_exits_two(capsys, monkeypatch):
         ("fixtures", ["fixtures"]),
         ("injuries", ["fixtures", "injuries"]),
         ("details", ["fixtures", "details"]),
-        ("all", ["fixtures", "injuries", "details"]),
+        ("all", ["fixtures", "injuries", "details", "metrics"]),
+        ("metrics", ["metrics"]),
     ],
 )
 def test_pending_fixtures_always_go_first(monkeypatch, command, expected):
     """Otherwise good injuries and details would end in quarantine."""
     done = []
     monkeypatch.setattr(cli, "_run", lambda engine, name, step: done.append(name) or 0)
+    monkeypatch.setattr(cli, "_run_metrics", lambda engine: done.append("metrics") or 0)
     settings = Settings(_env_file=None, database_url=SECRET_URL)
     assert cli.main([command], settings=settings) == 0
     assert done == expected

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Sin publicar
+- Análisis exploratorio reproducible: métricas por equipo y partido en gold (migración 0008), reporte, cuaderno y temporada 2024/25 sellada en el código.
+- Las pruebas de integración pueden ejecutarse en paralelo con `FIP_TEST_DATABASE`.
 - Sprint 03 iniciado: propuesta de cohorte y split.
 - Una importación tardía ya no reemplaza el contenido vigente (migración 0007); un detalle parcial ya no reemplaza a uno completo.
 - Bronze conserva el regreso a un contenido anterior; migración 0006. Los detalles vacíos van a cuarentena.

@@ -1,5 +1,5 @@
 # Sprint 03 — Diseño técnico y visual
-Estado: propuesta revisada el 2026-12-23 con los datos cargados; pendiente de aprobación del usuario antes del código.
+Estado: aprobado por el usuario el 2026-12-23 e implementado. Jupyter y Matplotlib se agregan al grupo de dependencias `analysis`, sólo para desarrollo.
 
 ## Diseño técnico
 Notebooks reproducibles + src/analytics queries. Gold team_match_metrics (goles regulación, tiros, xG separado por provider). Denominadores por stat/fixture y minutes. Export charts only authorized derived. Cohort manifest y hash de SQL.
@@ -32,6 +32,28 @@ Notebooks reproducibles + src/analytics queries. Gold team_match_metrics (goles 
 3. Comando que genera el reporte y un manifest con versión de código, hash de cada consulta, hash de los payloads de origen, cohorte y conteos. Dos ejecuciones sobre los mismos datos producen los mismos hashes.
 4. Notebook que lee esas funciones; no contiene lógica propia. Se versiona sin outputs.
 5. Reporte en español con tablas agregadas. No incluye filas del proveedor.
+
+### Comandos
+```bash
+uv sync --group dev --group analysis
+uv run python -m src.pipelines.transformation.cli metrics
+uv run python -m src.pipelines.reporting.cli eda   # escribe en reports/generated/eda
+```
+
+### Reglas implementadas
+- Sellado: sólo una consulta lee goles o puntos, no recibe la temporada como parámetro y usa una lista de temporadas permitidas. El tipo de resultado rechaza cualquier otra. Una prueba cambia todos los marcadores de la temporada sellada y obtiene un reporte idéntico.
+- La media lleva intervalo sólo con 10 fechas o más; con menos, el remuestreo da un margen engañosamente estrecho. El gráfico mensual omite esos meses.
+- El intervalo de Wilson supone partidos independientes; es una aproximación.
+- El reporte se genera en una transacción de sólo lectura. Si gold no coincide con silver, lo avisa y termina con 1.
+
+### KPIs iniciales
+| KPI | Unidad | Denominador |
+|---|---|---|
+| Goles por partido | goles a 90 minutos, ambos equipos | partidos con marcador |
+| Local, empate y visitante | % | partidos con marcador |
+| Ventaja de local | goles por partido, local menos visitante | partidos con marcador |
+| Puntos por partido | puntos del resultado a 90 minutos | partidos con marcador |
+| Métrica por 90 | total × 90 / minutos | minutos conocidos y mayores que cero; función probada, sin datos suficientes para informar |
 
 ## Comparación entre fuentes (T03-03)
 Las temporadas completas de StatsBomb descargables no coinciden con 2022/23 a 2024/25, y el mapping está en S10. Aquí se documentan las diferencias de definición; la comparación numérica queda bloqueada hasta S10.

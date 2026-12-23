@@ -58,7 +58,7 @@ erDiagram
 | silver.injury_observations | snapshot_id + row_no | fixture_id, team_id, player_id, report_kind, reason, reported_at siempre nulo; no inferir que un jugador está sano. Vista current_injury_observations. Implementada en 0005 |
 | silver.transfers | transfer_obs_id | player, origin, destination, transfer_date nullable, available_at |
 | silver.standings | season + team + observed_at + provider | points, rank, played, goals |
-| gold.team_match_metrics | fixture + team + feature_version | goals, shots, xG if available, denominator and source flags |
+| gold.team_match_metrics | fixture_id + team_id + metric_version | is_home, goals_for, goals_against y points a 90 minutos; shots y xg nullable con xg_provider; revision_no, computed_at. Implementada en 0008 |
 | gold.team_ratings | team + rating_as_of + version | elo, sample_size, available_at |
 | gold.match_features | feature_snapshot_id | fixture_id, as_of, horizon, phase, version, input_hash, values JSONB/typed columns, missing indicators |
 | ml.model_versions | version_id UUID | family, target, phase, run_id, dataset_hash, feature_version, artifact_uri/hash, state candidate/champion/retired, code_revision |
