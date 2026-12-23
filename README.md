@@ -2,48 +2,69 @@
 
 Plataforma local de ingeniería de datos, analítica futbolística, estadística, Machine Learning y Graph Intelligence. Proyecto de Johan Suarez.
 
-> Estado: paquete de arranque y especificación v0.1.0 (22/12/2026). Incluye un scaffold de Sprint 00, no modelos entrenados ni integración real con proveedores. Todos los sprints requieren ejecución y verificación.
+> Estado al 23/12/2026: Sprints 00 a 04 completados (ingesta de API-Football, base de datos, análisis exploratorio y features previas al partido). Todavía no hay modelos entrenados. La interfaz sólo muestra una pantalla técnica; los datos se consultan por comandos y reportes. Ver [estado](docs/03-project-status.md).
 
 ## Empieza aquí
 
 1. Lee [alcance](docs/01-product-scope.md) y [arquitectura](docs/architecture/01-system.md).
-2. Lee [roadmap](docs/02-roadmap.md), [estado](docs/03-project-status.md) y [Sprint 00](docs/sprints/00-engineering-baseline/README.md).
+2. Lee [roadmap](docs/02-roadmap.md) y [estado](docs/03-project-status.md).
 3. Abre [prototipo local](docs/design/prototype.html) en el navegador (datos sintéticos, sin red).
 4. Sigue [Getting started Windows](docs/operations/01-local-setup.md).
 5. Lee [AGENTS.md](AGENTS.md) o [CLAUDE.md](CLAUDE.md) antes de usar Codex CLI o Claude Code.
-6. Usa [prompt de inicio](docs/04-development-prompt.md) para comenzar Sprint 00.
 
 ## Stack
 
 Python 3.12 + uv · FastAPI · PostgreSQL 17 · React 19 + TypeScript + Vite 8 · Apache ECharts (planificado) · SQLAlchemy/Alembic · Docker Compose · Ruff/Black · pytest · NetworkX · scikit-learn · MLflow. Graph ML y PyTorch Geometric en fases avanzadas. Ver [matriz](docs/architecture/02-stack.md).
 
-## Arranque local (Git Bash en Windows)
+## Ver la aplicación (uso diario)
 
-Requisitos: Git, uv, Python 3.12, Node 22 LTS >=22.12, npm y Docker Desktop (Compose v2). Desde la raíz:
+Con la instalación inicial ya hecha. Abre Docker Desktop, espera a que termine de iniciar y usa dos terminales Git Bash, ambas desde la raíz del proyecto.
+
+**Terminal 1: base de datos y backend**
 
 ```bash
-cp .env.example .env
+docker compose up -d postgres
+uv run python -m uvicorn football_api.main:app --host 127.0.0.1 --port 8000 --reload --app-dir apps/api/src
+```
+
+**Terminal 2: frontend**
+
+```bash
+cd apps/web
+npm run dev
+```
+
+| Dirección | Qué debe mostrar |
+|---|---|
+| http://127.0.0.1:5173 | La pantalla técnica, con «API FastAPI: Disponible» |
+| http://127.0.0.1:8000/docs | La documentación interactiva de la API |
+| http://127.0.0.1:8000/api/v1/ready | `{"status":"ready","database":true}` |
+
+**Para detener:** `Ctrl+C` en cada terminal. `docker compose stop` detiene la base y conserva los datos. No uses `docker compose down -v`: borra la base.
+
+| Problema | Solución |
+|---|---|
+| «No disponible» en la pantalla | El backend no está corriendo: revisa la terminal 1 y recarga la página |
+| `"database":false` | Docker está cerrado o la base aún inicia: `docker compose ps` debe decir `healthy` |
+| Puerto 8000 o 5173 ocupado | Ya hay otra copia abierta: ciérrala con `Ctrl+C` en su terminal |
+| Error de módulo o paquete tras actualizar el código | Repite `uv sync --group dev --group analysis` y `npm ci` en `apps/web` |
+
+Para ver el diseño previsto de la aplicación, abre el [prototipo](docs/design/prototype.html) en el navegador: usa datos sintéticos. Los primeros resultados reales están en el [reporte exploratorio](reports/s03-eda/report.md).
+
+## Instalación inicial (una sola vez, Git Bash en Windows)
+
+Requisitos: Git, uv, Python 3.12, Node 22 LTS >=22.12 o Node >=24, npm y Docker Desktop (Compose v2). Desde la raíz:
+
+```bash
+cp -n .env.example .env   # -n: no reemplaza un .env existente
 # Cambiar POSTGRES_PASSWORD y DATABASE_URL de manera consistente antes de iniciar.
 docker compose up -d postgres
 uv sync --group dev --group analysis
 uv run alembic upgrade head
-uv run python -m uvicorn football_api.main:app --host 127.0.0.1 --port 8000 --reload --app-dir apps/api/src
+(cd apps/web && npm ci)
 ```
 
-En otra terminal:
-
-```bash
-cd apps/web
-npm install
-npm run dev
-```
-
-- Interfaz: http://localhost:5173
-- Swagger: http://127.0.0.1:8000/docs
-- Liveness: http://127.0.0.1:8000/api/v1/health
-- Readiness (DB): http://127.0.0.1:8000/api/v1/ready
-
-En Sprint 00, tras resolver y probar, comprometer `uv.lock` y `apps/web/package-lock.json`; usar sincronización bloqueada en siguientes ejecuciones. No hay API key necesaria para el scaffold. Los datos reales se habilitan únicamente tras Sprint 01 y revisión de términos.
+No hace falta una API key para ver la aplicación. Guía detallada: [Getting started Windows](docs/operations/01-local-setup.md).
 
 ## Estructura (adaptada del template)
 
@@ -68,7 +89,7 @@ tests/{unit,integration,e2e,fixtures}/
 docs/adr/ docs/sprints/ docs/design/ ...
 ```
 
-No se incluyen agentes, LLM, RAG, Kubernetes, servicios cloud, cuotas de apuestas ni scraping. El código del scaffold sólo comprueba el entorno. Los modelos y pantallas de negocio se construyen por sprint.
+No se incluyen agentes, LLM, RAG, Kubernetes, servicios cloud, cuotas de apuestas ni scraping. Los modelos y pantallas de negocio se construyen por sprint.
 
 ## Calidad
 

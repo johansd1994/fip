@@ -1,6 +1,6 @@
 # Sprint 04 — Feature Engineering
 
-Estado: listo para aceptación del usuario; iniciado el 2026-12-23.
+Estado: aceptado por el usuario el 2026-12-23. Resultado en [REVIEW](REVIEW.md).
 ## Objetivo
 Crear snapshots point-in-time reproducibles para training e inference.
 ## Dependencias

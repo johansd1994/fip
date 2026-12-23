@@ -1,5 +1,5 @@
 # Sprint 04 — Review
-Estado: LISTO PARA ACEPTACIÓN. Evidencia al 2026-12-23. Validado con datos sintéticos y con una copia temporal de los datos reales de 2022/23 y 2023/24. La migración 0009 y las 3.578 filas están en la base principal, con respaldo previo y sin cambios en bronze, silver ni métricas; su dataset es idéntico al de la copia.
+Estado: ACEPTADO por el usuario. Fecha: 2026-12-23. Validado con datos sintéticos y con una copia temporal de los datos reales de 2022/23 y 2023/24. La migración 0009 y las 3.578 filas están en la base principal, con respaldo previo y sin cambios en bronze, silver ni métricas; su dataset es idéntico al de la copia.
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
 | A04-01 | Canarios, límites del cutoff, correcciones, DQ05 y sellado ([plan de pruebas](TEST-PLAN.md)). En la copia real, cambiar un resultado movió las 113 filas posteriores de su liga y ninguna anterior, propia ni de otra liga | PASS |
@@ -31,4 +31,4 @@ Para repetirlo:
 - La versión inicial de un histórico puede incluir correcciones posteriores que no se pueden detectar (ADR 011).
 - `gold.team_ratings` queda aplazada. El imputador no tiene consumidor hasta S05.
 ## Aceptación
-Pendiente de revisión del usuario; no se autoriza el siguiente sprint automáticamente.
+Aceptado por el usuario el 2026-12-23. El usuario autorizó iniciar Sprint 05 por el diseño.

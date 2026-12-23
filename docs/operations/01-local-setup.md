@@ -17,7 +17,7 @@ Registra versión/CPU/RAM/disco libre en S00 REVIEW.md. Asegura que Docker Engin
 
 ## Entorno, PostgreSQL y migración
 ```bash
-cp .env.example .env
+cp -n .env.example .env   # -n: no reemplaza un .env existente
 # Edita .env: password local, puerto y URL consistentes.
 docker compose config --quiet
 docker compose up -d postgres
