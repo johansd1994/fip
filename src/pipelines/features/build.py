@@ -14,8 +14,9 @@ from src.adapters.db.feature_store import (
 )
 from src.analytics.cohort import COHORT
 from src.config.settings import ROOT
-from src.domain.feature_schema import FeatureSchema
+from src.domain.feature_schema import FeatureSchema, SchemaViolation
 from src.domain.features import FEATURE_VERSION, FeatureRow, build_features
+from src.pipelines.manifest import sha256
 
 SCHEMA_PATH = ROOT / "configs" / "features" / f"{FEATURE_VERSION}.json"
 
@@ -27,8 +28,11 @@ class BuildReport:
 
 
 def load_schema(path: Path = SCHEMA_PATH) -> FeatureSchema:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return FeatureSchema(data["version"], data["features"], data["labels"])
+    source = path.read_bytes()
+    data = json.loads(source)
+    return FeatureSchema(
+        data["version"], sha256(source), data["features"], data["labels"]
+    )
 
 
 def build_rows(inputs: Stored, schema: FeatureSchema) -> list[FeatureRow]:
@@ -36,7 +40,10 @@ def build_rows(inputs: Stored, schema: FeatureSchema) -> list[FeatureRow]:
         COHORT.require_open(request.season)
     rows = build_features(inputs.revisions, inputs.calendar, inputs.requests)
     for row in rows:
-        schema.validate(row.values)
+        try:
+            schema.validate(row.values)
+        except SchemaViolation as error:
+            raise SchemaViolation(f"fixture {row.fixture_id}: {error}") from error
     return rows
 
 

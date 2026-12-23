@@ -21,9 +21,9 @@ Ejecutado el 2026-12-23 en Windows con PostgreSQL 17 local (puerto 5433), con da
 | `uv run ruff check .` | All checks passed |
 | `uv run black --check .` | 118 archivos sin cambios (los notebooks se omiten: no está `black[jupyter]`) |
 | `uv run mypy src/config src/application src/domain src/adapters src/pipelines src/analytics src/ml` | Success, 63 archivos |
-| `uv run pytest -q` | 442 passed, 153 deselected |
+| `uv run pytest -q` | 449 passed, 154 deselected (tras las correcciones de la revisión) |
 | Cinco grupos de integración en paralelo | 41 + 42 + 40 + 15 + 15 = 153 passed |
-| `test_match_features.py`, tras agregar el caso de tiempo extra | 16 passed (154 de integración en total) |
+| Los cinco grupos de integración, repetidos tras las correcciones | 154 passed (41 + 42 + 40 + 15 + 16) |
 | `git diff --check` | sin observaciones |
 
 **Orden de las pruebas:** las unitarias se ejecutaron contra stubs y fallaron antes de implementar. Las de integración sólo fallaron por módulo inexistente antes de implementar; el caso de tiempo extra se agregó después. Cuatro mutaciones temporales (goles a 90 minutos, borde del cutoff, orden de observación y filtro de temporadas abiertas) hicieron fallar sus pruebas y se revirtieron.

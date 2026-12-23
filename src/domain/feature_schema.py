@@ -13,6 +13,7 @@ class SchemaViolation(Exception):
 @dataclass(frozen=True)
 class FeatureSchema:
     version: str
+    source_sha256: str  # of the file it was read from
     features: Sequence[Mapping[str, Any]]  # active and excluded
     labels: Sequence[Mapping[str, Any]]
 

@@ -18,6 +18,8 @@ FEATURE_VERSION = "pre_match-1"
 CUTOFF_BEFORE_KICKOFF = timedelta(minutes=60)
 # A downloaded history is taken as known this long after kickoff.
 KNOWN_AFTER_KICKOFF = timedelta(hours=24)
+# No result can be known before its match could have ended.
+SHORTEST_MATCH = timedelta(minutes=90)
 ELO_START = 1500.0
 ELO_K = 20.0
 ELO_HOME_ADVANTAGE = 60.0
@@ -109,6 +111,7 @@ class _Match:
 class _Change:
     known_at: datetime
     fixture_id: int
+    step: int  # order among the changes of this fixture
     match: _Match | None  # None removes the result
 
 
@@ -141,18 +144,20 @@ def _known_result(revision: ResultRevision) -> _Match | None:
 def _fixture_changes(revisions: Sequence[ResultRevision]) -> list[_Change]:
     """When the known version of one fixture changes, and to what."""
     ordered = sorted(revisions, key=lambda r: r.order)
-    first = next((r for r in ordered if r.finished), None)
-    known = [
-        (
-            (
-                min(r.available_at, r.kickoff + KNOWN_AFTER_KICKOFF)
-                if r is first
-                else r.available_at
-            ),
-            r,
-        )
-        for r in ordered
-    ]
+    first = next((i for i, r in enumerate(ordered) if r.finished), None)
+    if first is None:
+        return []
+    # A kickoff corrected later tells when the match was really played, so its
+    # result cannot have been known before that.
+    played = max(r.kickoff for r in ordered[first:])
+    known = []
+    for index, revision in enumerate(ordered):
+        known_at = revision.available_at
+        if index == first:
+            known_at = min(known_at, played + KNOWN_AFTER_KICKOFF)
+        if revision.finished:
+            known_at = max(known_at, played + SHORTEST_MATCH)
+        known.append((known_at, revision))
     changes: list[_Change] = []
     newest = None
     current: _Match | None = None
@@ -163,7 +168,7 @@ def _fixture_changes(revisions: Sequence[ResultRevision]) -> list[_Change]:
         newest = revision.order
         match = _known_result(revision)
         if match != current:
-            changes.append(_Change(known_at, revision.fixture_id, match))
+            changes.append(_Change(known_at, revision.fixture_id, len(changes), match))
             current = match
     return changes
 
@@ -176,6 +181,7 @@ def _changes(revisions: Iterable[ResultRevision]) -> list[_Change]:
         (c for group in fixtures.values() for c in _fixture_changes(group)),
         key=lambda c: (
             c.known_at,
+            c.step,
             c.match.kickoff if c.match else c.known_at,
             c.fixture_id,
         ),

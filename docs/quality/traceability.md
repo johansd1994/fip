@@ -6,7 +6,7 @@
 | RF-02 | 01,02,07,09 | fixture/injury revision demos | Pendiente |
 | RF-03 | 02 | migraciones, idempotencia, mapping review | S02 aceptado; mapping entre fuentes en S10 |
 | RF-04 | 03,07,08 | KPI validation + UI screenshots | Pendiente |
-| RF-05 | 03,04,08 | comparaciones con sample counts | S04 en revisión (cobertura en el manifest, sin datos reales); resto pendiente |
+| RF-05 | 03,04,08 | comparaciones con sample counts | S04: cobertura por feature medida con datos reales; resto pendiente |
 | RF-06 | 04,05,06,07,08 | point-in-time, backtest, prediction | Point-in-time en revisión: [pruebas S04](../sprints/04-feature-engineering/TEST-PLAN.md); backtest y predicción pendientes |
 | RF-07 | 05,06,08 | model cards, registry, comparador | Pendiente |
 | RF-08 | 09 | replay de eventos y WS stale | Pendiente |

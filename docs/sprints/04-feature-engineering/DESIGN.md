@@ -30,6 +30,7 @@ Los datos se descargaron el 2026-12-23, por lo que `available_at` es posterior a
 
 - Un resultado histórico se considera conocido 24 horas después del inicio del partido.
 - Una corrección posterior se considera conocida cuando se observó.
+- Si después se corrige la fecha del partido, el resultado no se da por conocido antes de la fecha corregida.
 - La regla es prudente y no pierde información propia: el menor intervalo entre dos partidos de un mismo equipo es de 64 horas.
 
 ## Features v1 (`pre_match-1`)
@@ -78,7 +79,7 @@ Separadas de las features: `result_90` (H/D/A), `goals_home_90` y `goals_away_90
 
 - **Paridad:** histórico y partido individual usan el mismo recorrido de la línea de tiempo. No hay dos implementaciones.
 - **Dataset:** archivo local ignorado por Git, con manifest de versión, hashes, commit, conteos por división y cobertura por feature.
-- **Imputación:** el dataset conserva los nulos. La clase que imputa se ajusta sólo con train y la usan los modelos de S05.
+- **Imputación:** el dataset conserva los nulos. La clase que imputa se ajusta una sola vez con la temporada de train, también para los folds que entrenan con meses de validación, y la usan los modelos de S05.
 - **`gold.team_ratings` se aplaza:** el Elo ya queda en cada fila y todavía no hay pantalla que lo consulte.
 - Sin dependencias nuevas, llamadas al proveedor ni interfaz.
 
@@ -92,7 +93,7 @@ Una feature es apta si no es nula en al menos el 80% de los partidos de train y 
 ## Precisiones de implementación (2026-12-23)
 - **Partidos sin resultado:** tienen fila en `gold.match_features`, pero el dataset los excluye y los cuenta en `without_result`. El dataset falla si las métricas no coinciden con silver; un partido no finalizado nunca tendrá métricas y no debe bloquearlo.
 - **Features al día:** `dataset` recalcula las filas y falla si difieren de las guardadas; hay que ejecutar `build`.
-- **DQ05:** también se rechaza un partido cuyo inicio se corrigió a una hora posterior a su propio resultado conocido. Detiene todo el `build`.
+- **DQ05:** queda como control de consistencia. Una fecha corregida ya no lo activa: retrasa el momento en que se conoce el resultado y no detiene el `build`.
 - **Correcciones tardías:** si un resultado se corrige después de la descarga, su etiqueta se considera conocida en la fecha de la corrección y ese partido no entra en el entrenamiento de ningún fold walk-forward.
 - **Piezas adicionales:** `src/domain/feature_schema.py` (validación), `src/ml/splits.py` (folds), `src/ml/imputation.py`, `src/pipelines/features/{build,dataset}.py` y `src/pipelines/manifest.py` (hash, Git y manifest, compartido con el reporte).
 - **Lectura:** la vista `gold.current_match_features` da el snapshot vigente.

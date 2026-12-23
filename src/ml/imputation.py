@@ -1,4 +1,8 @@
-"""Median imputation fitted on train rows only. The stored dataset keeps nulls."""
+"""Median imputation fitted once on the train season and reused in every fold.
+
+The months of validation that a later fold trains on do not refit the medians, so
+rows are never relabelled to pass the check in fit. The stored dataset keeps nulls.
+"""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass

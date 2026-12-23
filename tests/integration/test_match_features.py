@@ -317,7 +317,7 @@ def test_the_dataset_and_its_manifest(engine, tmp_path):  # noqa: F811
     assert found[0]["home_goals_for_avg_5"] == ""
     assert found[0]["kickoff"] == "2022-08-06T14:00:00+00:00"
     assert content["dataset_sha256"] == hashlib.sha256(data).hexdigest()
-    assert len(content["schema_sha256"]) == 64
+    assert content["schema_sha256"] == schema.source_sha256
     assert content["feature_version"] == "pre_match-1"
     assert content["metric_version"] == "team_match_metrics-1"
     assert content["seeds"] == []
@@ -332,7 +332,7 @@ def test_the_dataset_and_its_manifest(engine, tmp_path):  # noqa: F811
     assert coverage["home_goals_for_avg_5"]["train"] == pytest.approx(14 / 24)
     assert coverage["home_goals_for_avg_5"]["validation"] == 1.0
     assert content["sufficiency"]["threshold"] == 0.8
-    assert content["sufficiency"]["features"]["home_elo"] == "active"
+    assert content["sufficiency"]["features"]["home_elo"] == "sufficient"
     assert content["sufficiency"]["features"]["home_goals_for_avg_5"] == "exploratory"
     folds = content["folds"]
     assert [f["month"] for f in folds] == ["2023-08", "2023-09", "2023-10"]

@@ -17,6 +17,7 @@ class LabelledMatch:
 @dataclass(frozen=True)
 class Fold:
     month: str
+    # Everything known before the block: the train season and earlier validation months.
     train: tuple[int, ...]
     validation: tuple[int, ...]
 

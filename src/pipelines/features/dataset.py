@@ -21,7 +21,7 @@ from src.analytics.cohort import COHORT, METRIC_VERSION
 from src.domain.feature_schema import FeatureSchema
 from src.domain.features import result_known_at
 from src.ml.splits import LabelledMatch, walk_forward_folds
-from src.pipelines.features.build import SCHEMA_PATH, build_rows
+from src.pipelines.features.build import build_rows
 from src.pipelines.manifest import (
     clear_manifest,
     git_state,
@@ -93,7 +93,7 @@ def _sufficiency(coverage: dict[str, dict]) -> dict[str, Any]:
         "threshold": SUFFICIENT_COVERAGE,
         "features": {
             name: (
-                "active"
+                "sufficient"
                 if all(
                     share is not None and share >= SUFFICIENT_COVERAGE
                     for share in by_split.values()
@@ -160,7 +160,7 @@ def write_dataset(engine: Engine, out: Path, schema: FeatureSchema) -> dict[str,
         {
             "git": git_state(),
             "feature_version": schema.version,
-            "schema_sha256": sha256(SCHEMA_PATH.read_bytes()),
+            "schema_sha256": schema.source_sha256,
             "metric_version": METRIC_VERSION,
             "dataset_sha256": sha256(data),
             "seeds": [],  # nothing is sampled

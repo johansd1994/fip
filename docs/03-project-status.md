@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
-**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 en revisión (probado sólo con datos sintéticos).**
+**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 listo para aceptación del usuario.**
 
 - [x] Adaptación del template y especificación inicial.
 - [x] Scaffold de liveness/readiness, DB local, pantalla técnica y migración inicial.
@@ -21,7 +21,7 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Revisar y aceptar S02; autorizar S03.
 - [x] Revisar y aceptar S03; autorizar S04.
 - [x] Validar S04 con una copia de los datos reales y revisar la cobertura.
-- [ ] Aplicar la migración 0009 y construir las features en la base principal.
+- [x] Aplicar la migración 0009 y construir las features en la base principal.
 - [ ] Revisar y aceptar S04.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 

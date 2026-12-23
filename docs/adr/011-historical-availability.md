@@ -10,6 +10,8 @@ Para construir features, un resultado se considera conocido en:
 - inicio del partido + 24 horas, si es la primera versión finalizada que recibió el sistema y se observó después de ese momento;
 - su `available_at` real en los demás casos, incluidas las correcciones.
 
+Ningún resultado se considera conocido antes de 90 minutos después del último inicio informado para ese partido desde su primer resultado. Si la fecha se corrige más tarde, las 24 horas se cuentan desde la fecha corregida.
+
 La regla vive en el cálculo de features y no modifica `available_at` en silver.
 
 ## Alternativas descartadas

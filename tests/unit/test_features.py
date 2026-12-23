@@ -309,9 +309,9 @@ def test_leagues_keep_separate_pools_and_relegation_does_not_update_them():
 
 
 def test_input_later_than_the_cutoff_raises():
-    impossible = match(1, 1, 3, day(10), seen=day(1))
+    # The request disagrees with the stored kickoff of the same fixture.
     with pytest.raises(FeatureLeak, match="DQ05"):
-        values([impossible], request(2, 1, 2, day(7)))
+        values([match(2, 1, 2, day(0))], request(2, 1, 2, day(7)))
 
 
 def _world():
@@ -360,3 +360,46 @@ def test_the_hash_does_not_depend_on_the_timezone_of_the_input():
     assert build([one], [target]) == build(
         [other], [request(2, 1, 2, day(7).astimezone(local))]
     )
+
+
+def test_corrections_seen_at_the_same_instant_apply_in_order():
+    later = DOWNLOADED + timedelta(days=1)
+    kept = match(1, 1, 3, day(0), (2, 1))
+    voided = match(1, 1, 3, day(0), None, status="CANC", seen=later, revision=2)
+    restored = match(1, 1, 3, day(0), (5, 0), seen=later, revision=3)
+    target = request(9, 1, 2, later + timedelta(days=2))
+    found = values([kept, voided, restored], target)
+    assert found == values([match(1, 1, 3, day(0), (5, 0))], target)
+    assert result_known_at([kept, voided, restored]) == {1: later}
+
+
+@pytest.mark.parametrize("status,score", [("FT", (2, 1)), ("NS", None)])
+def test_a_late_kickoff_correction_neither_blocks_nor_leaks(status, score):
+    moved = day(10)
+    history = [
+        match(1, 1, 3, day(0), (2, 1)),
+        match(
+            1,
+            1,
+            3,
+            moved,
+            score,
+            status=status,
+            seen=DOWNLOADED + timedelta(days=1),
+            revision=2,
+        ),
+    ]
+    found = build(
+        history,
+        [request(1, 1, 3, moved), request(2, 1, 2, day(5)), request(3, 1, 2, day(14))],
+    )
+    assert found[1].values["home_matches_known"] == 0
+    assert found[2].values["home_matches_known"] == 0  # played later, not known yet
+    assert found[3].values["home_matches_known"] == 1
+
+
+def test_a_result_dated_in_the_future_waits_for_its_match():
+    history = [match(1, 1, 3, day(10), seen=day(2))]
+    found = build(history, [request(2, 1, 2, day(5)), request(3, 1, 2, day(14))])
+    assert found[2].values["home_matches_known"] == 0
+    assert found[3].values["home_matches_known"] == 1
