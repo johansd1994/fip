@@ -12,6 +12,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from alembic import command
+from alembic.script import ScriptDirectory
 from pydantic import SecretStr
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
@@ -430,11 +431,12 @@ def test_downgrade_refuses_to_drop_repeated_content(engine, database):  # noqa: 
         store.save(run_id, observed(response, day))
     with pytest.raises(RuntimeError, match="repeated content"):
         command.downgrade(config, "0005")
-    # One transaction: the 0007 step is rolled back with the refused one.
+    # One transaction: the steps above 0005 are rolled back with the refused one.
     assert len(rows(engine, "bronze.raw_payloads")) == 3
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version"))
-        assert version.scalar_one() == "0007"
+        head = ScriptDirectory.from_config(config).get_current_head()
+        assert version.scalar_one() == head
 
 
 C = [{"n": 3}]

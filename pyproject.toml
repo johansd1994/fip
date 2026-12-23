@@ -18,6 +18,12 @@ dev = ["pytest>=8,<10", "ruff>=0.9,<1", "black>=25,<27", "mypy>=1.13,<2"]
 data = ["polars>=1,<2", "pandas>=2.2,<3", "pyarrow>=18,<24", "apscheduler>=3.11,<4"]
 ml = ["numpy>=1.26,<3", "scipy>=1.14,<2", "scikit-learn>=1.6,<2", "xgboost>=2.1,<4", "lightgbm>=4.5,<5", "mlflow>=2.20,<4"]
 graph = ["networkx>=3.4,<4"]
+analysis = [
+    "ipykernel>=6,<8",
+    "jupyterlab>=4,<5",
+    "matplotlib>=3.9,<4",
+    "nbconvert>=7,<8",
+]
 # Added after separate compatibility spike in Sprint 11/12: igraph, node2vec, torch, torch-geometric.
 
 [tool.uv]

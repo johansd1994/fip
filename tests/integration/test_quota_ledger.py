@@ -1,5 +1,6 @@
-"""PostgreSQL ledger tests. All rows are synthetic and live in football_test."""
+"""PostgreSQL ledger tests. All rows are synthetic and live in a _test database."""
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
@@ -18,8 +19,6 @@ from src.domain.quota import DenialReason, QuotaPolicy, RequestOutcome
 
 pytestmark = pytest.mark.integration
 
-TEST_DATABASE = "football_test"
-
 
 class Clock:
     def __init__(self) -> None:
@@ -34,9 +33,17 @@ def require_test_database(name: str | None) -> None:
         raise RuntimeError("Refusing to use a database whose name lacks _test")
 
 
+def database_name() -> str:
+    """One name per process lets parts of the suite run at the same time."""
+    name = os.environ.get("FIP_TEST_DATABASE", "football_test")
+    require_test_database(name)
+    return name
+
+
 @pytest.fixture(scope="module")
 def database():
-    url = make_url(get_settings().database_url).set(database=TEST_DATABASE)
+    name = database_name()
+    url = make_url(get_settings().database_url).set(database=name)
     require_test_database(url.database)
     admin = create_engine(
         url.set(database="postgres"), isolation_level="AUTOCOMMIT", hide_parameters=True
@@ -44,10 +51,10 @@ def database():
     with admin.connect() as connection:
         exists = connection.execute(
             text("SELECT 1 FROM pg_database WHERE datname = :name"),
-            {"name": TEST_DATABASE},
+            {"name": name},
         ).scalar()
         if not exists:
-            connection.execute(text(f'CREATE DATABASE "{TEST_DATABASE}"'))
+            connection.execute(text(f'CREATE DATABASE "{name}"'))
     admin.dispose()
 
     with pytest.MonkeyPatch.context() as patch:

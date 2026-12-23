@@ -25,7 +25,7 @@ Requisitos: Git, uv, Python 3.12, Node 22 LTS >=22.12, npm y Docker Desktop (Com
 cp .env.example .env
 # Cambiar POSTGRES_PASSWORD y DATABASE_URL de manera consistente antes de iniciar.
 docker compose up -d postgres
-uv sync --group dev
+uv sync --group dev --group analysis
 uv run alembic upgrade head
 uv run python -m uvicorn football_api.main:app --host 127.0.0.1 --port 8000 --reload --app-dir apps/api/src
 ```

@@ -21,7 +21,7 @@ jobs:
       - name: Resolve committed locks
         run: |
           python -m pip install uv
-          uv sync --locked --group dev
+          uv sync --locked --group dev --group analysis
           cd apps/web
           npm ci
       - name: Local quality checks (no live calls)
