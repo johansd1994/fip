@@ -2,7 +2,7 @@
 
 | Requisito | Sprint(s) | Evidencia esperada | Estado |
 |---|---|---|---|
-| RF-01 | 01,09 | coverage manifest, quota tests | Pendiente |
+| RF-01 | 01,09 | coverage manifest, quota tests | S01 completado; S09 pendiente |
 | RF-02 | 01,02,07,09 | fixture/injury revision demos | Pendiente |
 | RF-03 | 02 | migraciones, idempotencia, mapping review | Pendiente |
 | RF-04 | 03,07,08 | KPI validation + UI screenshots | Pendiente |

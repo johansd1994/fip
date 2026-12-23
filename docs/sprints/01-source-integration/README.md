@@ -1,6 +1,6 @@
 # Sprint 01 — Data Source Integration
 
-Estado: en curso desde 2026-12-22; términos, control de cuota, lector StatsBomb y primeras descargas reales autorizadas por el usuario.
+Estado: aceptado por el usuario el 2026-12-22. Resultado en [REVIEW](REVIEW.md).
 ## Objetivo
 Demostrar acceso autorizado y cobertura de una cohorte piloto.
 ## Dependencias
