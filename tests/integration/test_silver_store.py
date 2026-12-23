@@ -13,7 +13,7 @@ from src.adapters.db.raw_payload_store import PostgresRawPayloadStore
 from src.adapters.db.silver_store import PostgresSilverStore
 from src.adapters.providers.api_football_fixtures import ApiFootballFixtureParser
 from src.application.ports import PayloadSource, RawPayload
-from src.application.transform_fixtures import TransformFixtures
+from src.application.transform import TransformPayloads
 from src.config.settings import Settings
 from src.pipelines.transformation import cli
 from tests.fixture_rows import fixture_row
@@ -88,12 +88,12 @@ def save(engine, *rows, days=0, results=None, season=2024):
 
 
 def transform(engine):
-    use_case = TransformFixtures(
+    use_case = TransformPayloads(
         PostgresRawPayloadStore(engine),
         PostgresSilverStore(engine),
-        ApiFootballFixtureParser(),
+        (ApiFootballFixtureParser(),),
     )
-    return use_case.execute("api_football", "fixtures", "transform fixtures")
+    return use_case.execute("api_football", "transform fixtures")
 
 
 CURRENT = "SELECT * FROM silver.current_fixture_revisions"
@@ -104,8 +104,8 @@ def test_replay_changes_no_count(engine):
     first = transform(engine)
     before = counts(engine)
     second = transform(engine)
-    assert (first.payloads, first.fixtures_created, first.revisions_added) == (1, 2, 2)
-    assert (second.payloads, second.revisions_added) == (0, 0)
+    assert (first.payloads, first.created, first.added) == (1, 2, 2)
+    assert (second.payloads, second.added) == (0, 0)
     assert counts(engine) == before
     assert before["silver.fixtures"] == 2 and before["silver.teams"] == 4
     assert before["silver.venues"] == 1
@@ -114,7 +114,7 @@ def test_replay_changes_no_count(engine):
         engine, fixture_row(1001, home=3, away=4, venue_id=None), fixture_row(), days=1
     )
     third = transform(engine)
-    assert (third.payloads, third.revisions_added) == (1, 0)
+    assert (third.payloads, third.added) == (1, 0)
     # Only the lineage grows: the new observation is recorded.
     observed = {"silver.fixture_observations": 4}
     assert counts(engine) == before | observed
@@ -125,17 +125,17 @@ def test_a_parser_version_change_reprocesses_without_duplicates(engine):
     transform(engine)
     parser = ApiFootballFixtureParser()
     parser.version = "synthetic-next"
-    report = TransformFixtures(
-        PostgresRawPayloadStore(engine), PostgresSilverStore(engine), parser
-    ).execute("api_football", "fixtures", "synthetic")
-    assert (report.payloads, report.revisions_added) == (1, 0)
+    report = TransformPayloads(
+        PostgresRawPayloadStore(engine), PostgresSilverStore(engine), (parser,)
+    ).execute("api_football", "synthetic")
+    assert (report.payloads, report.added) == (1, 0)
 
 
 def test_a_correction_adds_revision_two_and_keeps_revision_one(engine):
     save(engine, fixture_row(fulltime=(2, 1)))
     save(engine, fixture_row(fulltime=(2, 2)), days=1)
     report = transform(engine)
-    assert (report.fixtures_created, report.revisions_added) == (1, 2)
+    assert (report.created, report.added) == (1, 2)
     revisions = query(
         engine, "SELECT * FROM silver.fixture_revisions ORDER BY revision_no"
     )
@@ -150,7 +150,7 @@ def test_an_older_payload_processed_later_is_not_current(engine):
     save(engine, fixture_row(fulltime=(3, 0), home_name="New Name"), days=5)
     transform(engine)
     save(engine, fixture_row(fulltime=(1, 0)))
-    assert transform(engine).revisions_added == 1
+    assert transform(engine).added == 1
     [current] = query(engine, CURRENT)
     assert current["ft_home"] == 3 and current["revision_no"] == 1
 
@@ -162,7 +162,7 @@ def test_a_late_payload_does_not_override_a_later_repeat_of_old_content(engine):
     )
     transform(engine)
     save(engine, fixture_row(fulltime=(9, 0)), days=1)
-    assert transform(engine).revisions_added == 2
+    assert transform(engine).added == 2
     [current] = query(
         engine,
         "SELECT r.* FROM silver.current_fixture_revisions r "
@@ -217,6 +217,67 @@ def test_one_id_with_two_names_is_one_team_and_the_latest_match_names_it(engine)
     assert counts(engine)["metadata.mapping_reviews"] == 0
 
 
+def named_row(label, kickoff, *, country="Nowhere", city="Town", fixture_id=1000):
+    row = fixture_row(
+        fixture_id, home_name=f"{label} Club", kickoff=f"2024-{kickoff}T12:00:00+00:00"
+    )
+    row["league"] |= {"name": f"{label} League", "country": country}
+    row["fixture"]["venue"] |= {"name": f"{label} Ground", "city": city}
+    return row
+
+
+def current_names(engine):
+    [league] = query(engine, "SELECT name, country FROM silver.leagues")
+    [venue] = query(engine, "SELECT name, city FROM silver.venues")
+    [team] = query(
+        engine,
+        "SELECT t.name FROM silver.teams t JOIN silver.team_external_ids x "
+        "USING (team_id) WHERE x.external_id = '1'",
+    )
+    return (*league.values(), *venue.values(), team["name"])
+
+
+def test_a_later_match_renames_league_venue_and_team(engine):
+    save(engine, named_row("Old", "08-01"))
+    transform(engine)
+    save(engine, named_row("New", "09-01", country="Elsewhere", city="City"), days=1)
+    transform(engine)
+    expected = ("New League", "Elsewhere", "New Ground", "City", "New Club")
+    assert current_names(engine) == expected
+
+
+def test_a_late_older_payload_renames_nothing(engine):
+    save(engine, named_row("New", "09-01"), days=5)
+    transform(engine)
+    save(engine, named_row("Old", "08-01", country="Elsewhere", city="City"))
+    transform(engine)
+    expected = ("New League", "Nowhere", "New Ground", "Town", "New Club")
+    assert current_names(engine) == expected
+
+
+@pytest.mark.parametrize("same_payload", [True, False])
+def test_a_newer_null_does_not_erase_country_or_city(engine, same_payload):
+    older = named_row("Old", "08-01")
+    newer = named_row("New", "09-01", country=None, city=None, fixture_id=1001)
+    if same_payload:
+        save(engine, older, newer)
+    else:
+        save(engine, older)
+        save(engine, newer, days=1)
+    transform(engine)
+    expected = ("New League", "Nowhere", "New Ground", "Town", "New Club")
+    assert current_names(engine) == expected
+
+
+def test_an_older_payload_fills_an_unknown_country_and_city(engine):
+    save(engine, named_row("New", "09-01", country=None, city=None), days=5)
+    transform(engine)
+    save(engine, named_row("Old", "08-01"))
+    transform(engine)
+    expected = ("New League", "Nowhere", "New Ground", "Town", "New Club")
+    assert current_names(engine) == expected
+
+
 def test_null_venue_null_score_and_zero_are_kept_apart(engine):
     save(
         engine,
@@ -259,7 +320,7 @@ def test_invalid_rows_are_quarantined_and_never_published(engine):
         missing,
     )
     report = transform(engine)
-    assert (report.fixtures_created, report.quarantined) == (1, 4)
+    assert (report.created, report.quarantined) == (1, 4)
     assert counts(engine)["silver.fixtures"] == 1
     assert counts(engine)["silver.teams"] == 2
     assert [
@@ -295,6 +356,8 @@ def test_an_invalid_envelope_quarantines_the_whole_payload(engine):
     assert counts(engine)["silver.fixtures"] == 0
     [rejected] = query(engine, "SELECT * FROM bronze.quarantine")
     assert rejected["row_index"] is None
+    quality = query(engine, "SELECT checked, failed FROM metadata.data_quality_results")
+    assert all(r["failed"] <= r["checked"] == 1 for r in quality)
     assert transform(engine).payloads == 0
 
 
@@ -302,7 +365,7 @@ def test_a_fixture_id_that_changes_teams_is_quarantined(engine):
     save(engine, fixture_row())
     save(engine, fixture_row(home=3, away=4), days=1)
     report = transform(engine)
-    assert (report.revisions_added, report.quarantined) == (1, 1)
+    assert (report.added, report.quarantined) == (1, 1)
     [rejected] = query(engine, "SELECT * FROM bronze.quarantine")
     assert (rejected["row_index"], rejected["rule_id"]) == (0, "DQ01")
     assert counts(engine)["silver.teams"] == 2
@@ -321,7 +384,7 @@ def test_a_failure_inside_a_payload_leaves_nothing_behind(engine, monkeypatch):
     assert set(counts(engine).values()) == {0}
     assert query(engine, "SELECT * FROM metadata.payload_transforms") == []
     assert query(engine, "SELECT * FROM metadata.data_quality_results") == []
-    assert transform(engine).fixtures_created == 1
+    assert transform(engine).created == 1
 
 
 def test_concurrent_runs_do_not_duplicate(engine):
@@ -340,7 +403,7 @@ def test_concurrent_runs_do_not_duplicate(engine):
     with ThreadPoolExecutor(3) as pool:
         reports = list(pool.map(run, range(3)))
     assert sum(r.payloads for r in reports) == 5
-    assert sum(r.fixtures_created for r in reports) == 50
+    assert sum(r.created for r in reports) == 50
     found = counts(engine)
     assert found["silver.fixtures"] == 50 and found["silver.teams"] == 2
     assert found["silver.fixture_revisions"] == 250

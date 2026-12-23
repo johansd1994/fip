@@ -167,6 +167,12 @@ def test_a_finished_fixture_needs_a_90_minute_score():
     assert rejection(row)[0] == "DQ02"
 
 
+def test_penalties_missing_after_pen_is_only_a_warning():
+    batch = parse(fixture_row(status="PEN", fulltime=(1, 1), goals=(1, 1)))
+    assert len(batch.fixtures) == 1
+    assert [w.rule_id for w in batch.warnings] == ["DQ_PENALTIES"]
+
+
 def test_valid_rows_survive_invalid_ones_and_repeats_are_rejected():
     batch = parse(
         fixture_row(), "not a row", fixture_row(), fixture_row(fixture_id=1001)
@@ -193,6 +199,7 @@ def test_an_invalid_envelope_rejects_the_whole_payload(response, params, results
     assert batch.fixtures == ()
     [rejected] = batch.rejected
     assert (rejected.row_index, rejected.rule_id) == (None, "DQ03")
+    assert batch.row_count == 1
 
 
 def test_names_are_compared_without_case_or_accents():

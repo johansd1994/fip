@@ -1,4 +1,4 @@
-"""Season fixtures previously saved to disk as fixtures_{league}_{season}.json."""
+"""Provider answers previously saved to disk, one file per season or fixture."""
 
 import json
 import math
@@ -7,9 +7,15 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from src.application.ports import FetchedPayload, LocalSeasonFile
-
-_NAME = re.compile(r"fixtures_([0-9]{1,9})_([0-9]{4})\.json")
+from src.adapters.providers.api_football import (
+    EVENTS_ENDPOINT,
+    FIXTURES_ENDPOINT,
+    INJURIES_ENDPOINT,
+    LINEUPS_ENDPOINT,
+    PLAYERS_ENDPOINT,
+    STATISTICS_ENDPOINT,
+)
+from src.application.ports import FetchedPayload, FileShape, LocalSeasonFile
 
 
 def _reject_constant(value: str) -> None:
@@ -49,14 +55,56 @@ def _read(path: Path) -> FetchedPayload | None:
         RecursionError,
     ):
         return None
-    # The file format holds a whole season, so it is a single page.
+    # A file holds a whole answer, so it is a single page.
     return FetchedPayload(response, results, 1, observed_at)
 
 
+def _season(match: re.Match[str]) -> dict[str, int]:
+    return {"league": int(match[1]), "season": int(match[2])}
+
+
+def _fixture(match: re.Match[str]) -> dict[str, int]:
+    return {"fixture": int(match[1])}
+
+
+_SEASON = r"_([0-9]{1,9})_([0-9]{4})\.json"
+_DETAIL = r"_([0-9]{1,12})\.json"
+_KINDS = (
+    (
+        re.compile("fixtures" + _SEASON),
+        _season,
+        FileShape.SEASON_FIXTURES,
+        FIXTURES_ENDPOINT,
+    ),
+    (
+        re.compile("injuries" + _SEASON),
+        _season,
+        FileShape.SEASON_INJURIES,
+        INJURIES_ENDPOINT,
+    ),
+    (
+        re.compile("events" + _DETAIL),
+        _fixture,
+        FileShape.FIXTURE_EVENTS,
+        EVENTS_ENDPOINT,
+    ),
+    *(
+        (re.compile(name + _DETAIL), _fixture, FileShape.FIXTURE_DETAIL, endpoint)
+        for name, endpoint in (
+            ("statistics", STATISTICS_ENDPOINT),
+            ("lineups", LINEUPS_ENDPOINT),
+            ("players", PLAYERS_ENDPOINT),
+        )
+    ),
+)
+
+
 def read_season_files(directory: Path) -> Iterator[LocalSeasonFile]:
-    """Season files in name order; other files are ignored."""
+    """Season and fixture files in name order; other files are ignored."""
     for path in sorted(directory.iterdir()):
-        match = _NAME.fullmatch(path.name)
-        if match and path.is_file():
-            params = {"league": int(match[1]), "season": int(match[2])}
-            yield LocalSeasonFile(path.name, params, _read(path))
+        for pattern, params, shape, endpoint in _KINDS:
+            match = pattern.fullmatch(path.name)
+            if match and path.is_file():
+                yield LocalSeasonFile(
+                    path.name, params(match), _read(path), shape, endpoint
+                )

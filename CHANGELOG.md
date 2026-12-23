@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Jugadores, lesiones, alineaciones, eventos y estadísticas en silver como fotos versionadas; coverage; migración 0005.
 - Carga de calendarios a silver con revisiones, cuarentena y mapping por proveedor; migración 0004.
 - Sprint 01 aceptado; carga de lesiones y detalle en bronze, coverage y quarantine pasan a S02.
 - Cobertura de lesiones y detalle por partido medida; lesiones excluidas de los modelos por no tener fecha de publicación.

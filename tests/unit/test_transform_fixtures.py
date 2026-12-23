@@ -7,7 +7,7 @@ import pytest
 
 from src.adapters.providers.api_football_fixtures import ApiFootballFixtureParser
 from src.application.ports import PublishResult, RunState, StoredPayload
-from src.application.transform_fixtures import TransformFixtures
+from src.application.transform import TransformPayloads
 from tests.fixture_rows import PARAMS, fixture_row
 
 NOW = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
@@ -52,8 +52,8 @@ class Silver:
 
 
 def execute(silver, runs):
-    use_case = TransformFixtures(runs, silver, ApiFootballFixtureParser())
-    return use_case.execute("api_football", "fixtures", "transform fixtures")
+    use_case = TransformPayloads(runs, silver, (ApiFootballFixtureParser(),))
+    return use_case.execute("api_football", "transform fixtures")
 
 
 def test_payloads_are_published_in_order_and_totalled():
@@ -66,8 +66,8 @@ def test_payloads_are_published_in_order_and_totalled():
     assert [p for p, _ in silver.published] == payloads
     assert (
         report.payloads,
-        report.fixtures_created,
-        report.revisions_added,
+        report.created,
+        report.added,
         report.quarantined,
         report.mapping_reviews,
         report.warnings,

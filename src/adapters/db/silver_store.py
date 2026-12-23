@@ -1,24 +1,26 @@
-"""Canonical fixtures in PostgreSQL. One transaction and one lock per payload."""
+"""Canonical fixtures in PostgreSQL."""
 
-import hashlib
 from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, text
 
+from src.adapters.db.silver_common import (
+    PayloadStore,
+    create_entities,
+    execute_many,
+    insert,
+    known_ids,
+)
 from src.application.ports import (
     FixtureBatch,
-    FixtureParserPort,
-    PublishResult,
     RejectedRow,
+    RowParserPort,
     StoredPayload,
 )
 from src.domain.fixtures import NormalisedFixture, normalise_name
 
-_LOCK_KEY = int.from_bytes(
-    hashlib.sha256(b"silver\0fixtures").digest()[:8], "big", signed=True
-)
 # What makes two observations of a fixture different.
 _CONTENT = (
     "kickoff_at",
@@ -43,108 +45,67 @@ _REVISION = (
 )
 
 
-def _insert(table: str, columns: Sequence[str], suffix: str = "") -> Any:
-    names = ", ".join(columns)
-    values = ", ".join(f":{column}" for column in columns)
-    return text(f"INSERT INTO {table} ({names}) VALUES ({values}) {suffix}")
-
-
-def _execute_many(connection: Connection, statement: Any, rows: list[dict]) -> None:
-    if rows:
-        connection.execute(statement, rows)
-
-
-def _known_ids(
-    connection: Connection, entity: str, provider: str, externals: Sequence[str]
-) -> dict[str, int]:
-    found = connection.execute(
-        text(
-            f"SELECT external_id, {entity}_id FROM silver.{entity}_external_ids "
-            "WHERE provider = :provider AND external_id = ANY(:externals)"
-        ),
-        {"provider": provider, "externals": list(externals)},
-    )
-    return {external: entity_id for external, entity_id in found}
-
-
-def _create_entities(
-    connection: Connection, entity: str, provider: str, rows: dict[str, dict]
-) -> dict[str, int]:
-    """A new provider id is always a new entity. Ids are reserved up front."""
-    if not rows:
-        return {}
-    ids = connection.execute(
-        text(
-            "SELECT nextval(pg_get_serial_sequence(:table, :column)) "
-            "FROM generate_series(1, :count)"
-        ),
-        {
-            "table": f"silver.{entity}s",
-            "column": f"{entity}_id",
-            "count": len(rows),
-        },
-    ).scalars()
-    created = dict(zip(rows, ids, strict=True))
-    columns = (f"{entity}_id", *next(iter(rows.values())))
-    connection.execute(
-        _insert(f"silver.{entity}s", columns),
-        [{f"{entity}_id": created[key], **row} for key, row in rows.items()],
-    )
-    connection.execute(
-        _insert(
-            f"silver.{entity}_external_ids",
-            ("provider", "external_id", f"{entity}_id"),
-        ),
-        [
-            {"provider": provider, "external_id": key, f"{entity}_id": entity_id}
-            for key, entity_id in created.items()
-        ],
-    )
-    return created
-
-
 def _resolve_named(
     connection: Connection,
     entity: str,
+    attribute: str,
     provider: str,
     seen: dict[str, dict],
 ) -> dict[str, int]:
-    """Leagues and venues: the name of the latest match is the current one."""
-    ids = _known_ids(connection, entity, provider, list(seen))
-    changes = ", ".join(
-        f"{column} = :{column}"
+    """Leagues and venues: the latest match gives the name and the attribute.
+
+    An unknown attribute never erases a known one, and an older match may only
+    fill it in.
+    """
+    ids = known_ids(connection, entity, provider, list(seen))
+    newer = (
+        "(name_kickoff_at, name_observed_at) < " "(:name_kickoff_at, :name_observed_at)"
+    )
+    changes = [
+        f"{column} = CASE WHEN {newer} THEN :{column} ELSE {column} END"
         for column in (
             "name",
             "normalized_name",
             "name_kickoff_at",
             "name_observed_at",
         )
+    ]
+    changes.append(
+        f"{attribute} = CASE WHEN {newer} THEN coalesce(:{attribute}, {attribute}) "
+        f"ELSE coalesce({attribute}, :{attribute}) END"
     )
-    _execute_many(
+    execute_many(
         connection,
         text(
-            f"UPDATE silver.{entity}s SET {changes} WHERE {entity}_id = :id AND "
-            "(name_kickoff_at, name_observed_at) < "
-            "(:name_kickoff_at, :name_observed_at)"
+            f"UPDATE silver.{entity}s SET {', '.join(changes)} "
+            f"WHERE {entity}_id = :id"
         ),
         [{"id": ids[key], **row} for key, row in seen.items() if key in ids],
     )
     new = {key: row for key, row in seen.items() if key not in ids}
-    return ids | _create_entities(connection, entity, provider, new)
+    return ids | create_entities(connection, entity, provider, new)
 
 
 def _named(
-    values: dict[str, dict], key: str, name: str, extra: dict, when: tuple
+    values: dict[str, dict],
+    key: str,
+    name: str,
+    attribute: str,
+    value: str | None,
+    when: tuple,
 ) -> None:
-    """Keep, per external id, the name seen with the latest kickoff."""
-    if key not in values or values[key]["name_kickoff_at"] < when[0]:
+    """Keep, per external id, what the latest kickoff says."""
+    kept = values.get(key)
+    if kept is None or kept["name_kickoff_at"] < when[0]:
         values[key] = {
             "name": name,
             "normalized_name": normalise_name(name),
-            **extra,
+            attribute: value if value is not None or kept is None else kept[attribute],
             "name_kickoff_at": when[0],
             "name_observed_at": when[1],
         }
+    elif kept[attribute] is None:
+        kept[attribute] = value
 
 
 def _restored(
@@ -169,92 +130,31 @@ def _restored(
     }
 
 
-class PostgresSilverStore:
-    def __init__(self, engine: Engine) -> None:
-        self._engine = engine
-
-    def pending_payload_ids(
-        self, provider: str, endpoint: str, parser_version: str
-    ) -> list[UUID]:
-        with self._engine.connect() as connection:
-            return list(
-                connection.execute(
-                    text(
-                        "SELECT payload_id FROM bronze.raw_payloads p "
-                        "WHERE provider = :provider AND endpoint = :endpoint "
-                        "AND NOT EXISTS (SELECT 1 FROM metadata.payload_transforms t "
-                        "WHERE t.payload_id = p.payload_id "
-                        "AND t.parser_version = :version) "
-                        "ORDER BY observed_at, payload_id"
-                    ),
-                    {
-                        "provider": provider,
-                        "endpoint": endpoint,
-                        "version": parser_version,
-                    },
-                ).scalars()
-            )
-
-    def load_payload(self, payload_id: UUID) -> StoredPayload:
-        with self._engine.connect() as connection:
-            row = connection.execute(
-                text(
-                    "SELECT payload_id, observed_at, canonical_params, results, "
-                    "payload FROM bronze.raw_payloads WHERE payload_id = :id"
-                ),
-                {"id": payload_id},
-            ).one()
-        return StoredPayload(*row)
-
-    def publish(
+class PostgresSilverStore(PayloadStore):
+    def _write(
         self,
-        run_id: UUID,
+        connection: Connection,
         provider: str,
-        parser: FixtureParserPort,
+        parser: RowParserPort,
         payload: StoredPayload,
         batch: FixtureBatch,
-    ) -> PublishResult | None:
-        # The checkpoint must be read after waiting for the lock, which needs
-        # READ COMMITTED (as in the quota ledger).
-        with (
-            self._engine.connect().execution_options(
-                isolation_level="READ COMMITTED"
-            ) as connection,
-            connection.begin(),
-        ):
-            connection.execute(
-                text("SELECT pg_advisory_xact_lock(:key)"), {"key": _LOCK_KEY}
-            )
-            done = connection.execute(
-                text(
-                    "SELECT 1 FROM metadata.payload_transforms "
-                    "WHERE payload_id = :id AND parser_version = :version"
-                ),
-                {"id": payload.payload_id, "version": parser.version},
-            ).first()
-            if done:
-                return None
-            fixtures, conflicts = self._split_conflicts(
-                connection, provider, batch.fixtures
-            )
-            rejected = (
-                *batch.rejected,
-                *(
-                    RejectedRow(
-                        batch.row_indexes[key],
-                        "DQ01",
-                        "fixture changed teams or season",
-                    )
-                    for key in conflicts
-                ),
-            )
-            created, revisions, reviews = self._publish_fixtures(
-                connection, provider, payload, fixtures
-            )
-            self._quarantine(connection, parser.version, payload, rejected)
-            self._record_quality(connection, run_id, parser, batch, rejected)
-            self._checkpoint(connection, run_id, parser.version, payload)
-        return PublishResult(created, revisions, len(rejected), reviews)
+    ) -> tuple[int, int, int, Sequence[RejectedRow]]:
+        fixtures, conflicts = self._split_conflicts(
+            connection, provider, batch.fixtures
+        )
+        rejected = (
+            *batch.rejected,
+            *(
+                RejectedRow(
+                    batch.row_indexes[key], "DQ01", "fixture changed teams or season"
+                )
+                for key in conflicts
+            ),
+        )
+        created, revisions, reviews = self._publish_fixtures(
+            connection, provider, payload, fixtures
+        )
+        return created, revisions, reviews, rejected
 
     def _split_conflicts(
         self,
@@ -310,11 +210,13 @@ class PostgresSilverStore:
         venues: dict[str, dict] = {}
         for f in fixtures:
             when = (f.kickoff_at, observed_at)
+            league = f.league
             _named(
                 leagues,
-                f.league.external_id,
-                f.league.name,
-                {"country": f.league.country},
+                league.external_id,
+                league.name,
+                "country",
+                league.country,
                 when,
             )
             if f.venue:
@@ -322,16 +224,24 @@ class PostgresSilverStore:
                     venues,
                     f.venue.external_id,
                     f.venue.name,
-                    {"city": f.venue.city},
+                    "city",
+                    f.venue.city,
                     when,
                 )
-        league_ids = _resolve_named(connection, "league", provider, leagues)
-        venue_ids = _resolve_named(connection, "venue", provider, venues)
-        team_ids = self._publish_teams(connection, provider, observed_at, fixtures)
+        league_ids = _resolve_named(connection, "league", "country", provider, leagues)
+        venue_ids = _resolve_named(connection, "venue", "city", provider, venues)
+        sightings: dict[tuple[str, str], Any] = {}
+        for f in fixtures:
+            for team in (f.home, f.away):
+                key = (team.external_id, team.name)
+                sightings[key] = max(sightings.get(key, f.kickoff_at), f.kickoff_at)
+        team_ids, _ = self._publish_names(
+            connection, "team", provider, observed_at, sightings
+        )
         season_ids = self._publish_seasons(connection, league_ids, fixtures)
 
         externals = [f.external_id for f in fixtures]
-        fixture_ids = _known_ids(connection, "fixture", provider, externals)
+        fixture_ids = known_ids(connection, "fixture", provider, externals)
         new = {
             f.external_id: {
                 "season_id": season_ids[
@@ -343,7 +253,7 @@ class PostgresSilverStore:
             for f in fixtures
             if f.external_id not in fixture_ids
         }
-        fixture_ids |= _create_entities(connection, "fixture", provider, new)
+        fixture_ids |= create_entities(connection, "fixture", provider, new)
         revisions = self._publish_revisions(
             connection, payload, fixtures, fixture_ids, venue_ids
         )
@@ -357,61 +267,6 @@ class PostgresSilverStore:
         )
         return len(new), revisions, reviews
 
-    def _publish_teams(
-        self,
-        connection: Connection,
-        provider: str,
-        observed_at: Any,
-        fixtures: Sequence[NormalisedFixture],
-    ) -> dict[str, int]:
-        names: dict[tuple[str, str], Any] = {}
-        first: dict[str, str] = {}
-        for f in fixtures:
-            for team in (f.home, f.away):
-                key = (team.external_id, team.name)
-                names[key] = max(names.get(key, f.kickoff_at), f.kickoff_at)
-                first.setdefault(team.external_id, team.name)
-        ids = _known_ids(connection, "team", provider, list(first))
-        new = {key: {"name": name} for key, name in first.items() if key not in ids}
-        ids |= _create_entities(connection, "team", provider, new)
-        connection.execute(
-            _insert(
-                "silver.team_names",
-                (
-                    "team_id",
-                    "name",
-                    "normalized_name",
-                    "latest_kickoff_at",
-                    "latest_observed_at",
-                ),
-                "ON CONFLICT (team_id, name) DO UPDATE SET latest_kickoff_at = "
-                "greatest(team_names.latest_kickoff_at, excluded.latest_kickoff_at), "
-                "latest_observed_at = greatest(team_names.latest_observed_at, "
-                "excluded.latest_observed_at)",
-            ),
-            [
-                {
-                    "team_id": ids[external],
-                    "name": name,
-                    "normalized_name": normalise_name(name),
-                    "latest_kickoff_at": kickoff,
-                    "latest_observed_at": observed_at,
-                }
-                for (external, name), kickoff in names.items()
-            ],
-        )
-        connection.execute(
-            text(
-                "UPDATE silver.teams t SET name = n.name FROM ("
-                "SELECT DISTINCT ON (team_id) team_id, name FROM silver.team_names "
-                "WHERE team_id = ANY(:ids) ORDER BY team_id, latest_kickoff_at DESC, "
-                "latest_observed_at DESC, name) n "
-                "WHERE t.team_id = n.team_id AND t.name <> n.name"
-            ),
-            {"ids": list(ids.values())},
-        )
-        return ids
-
     def _publish_seasons(
         self,
         connection: Connection,
@@ -420,7 +275,7 @@ class PostgresSilverStore:
     ) -> dict[tuple[int, str], int]:
         wanted = {(league_ids[f.league.external_id], f.season_label) for f in fixtures}
         connection.execute(
-            _insert(
+            insert(
                 "silver.seasons",
                 ("league_id", "label"),
                 "ON CONFLICT (league_id, label) DO NOTHING",
@@ -512,10 +367,10 @@ class PostgresSilverStore:
             observations.append(
                 {**seen, "observed_at": observed_at, "revision_no": revision_no}
             )
-        _execute_many(connection, _insert("silver.fixture_revisions", _REVISION), added)
-        _execute_many(
+        execute_many(connection, insert("silver.fixture_revisions", _REVISION), added)
+        execute_many(
             connection,
-            _insert(
+            insert(
                 "silver.fixture_observations",
                 ("fixture_id", "payload_id", "observed_at", "revision_no"),
                 "ON CONFLICT (fixture_id, payload_id) "
@@ -524,7 +379,7 @@ class PostgresSilverStore:
             observations,
         )
         # A restored revision now is what its later observation saw.
-        _execute_many(
+        execute_many(
             connection,
             text(
                 "UPDATE silver.fixture_observations SET revision_no = :revision_no "
@@ -552,107 +407,3 @@ class PostgresSilverStore:
             },
         ).mappings()
         return {row["fixture_id"]: row for row in found}
-
-    def _open_reviews(
-        self,
-        connection: Connection,
-        entity: str,
-        ids: Any,
-        payload_id: UUID,
-    ) -> int:
-        """Record same-name pairs once. Nothing is ever merged here."""
-        table = "team_names" if entity == "team" else f"{entity}s"
-        opened = connection.execute(
-            text(
-                "INSERT INTO metadata.mapping_reviews (entity_type, first_id, "
-                "second_id, normalized_name, payload_id, created_at) "
-                f"SELECT :entity, a.{entity}_id, b.{entity}_id, a.normalized_name, "
-                f":payload_id, now() FROM silver.{table} a "
-                f"JOIN silver.{table} b ON a.normalized_name = b.normalized_name "
-                f"AND a.{entity}_id < b.{entity}_id "
-                f"WHERE a.{entity}_id = ANY(:ids) OR b.{entity}_id = ANY(:ids) "
-                "ON CONFLICT (entity_type, first_id, second_id) DO NOTHING "
-                "RETURNING review_id"
-            ),
-            {"entity": entity, "ids": list(ids), "payload_id": payload_id},
-        )
-        return len(opened.all())
-
-    def _quarantine(
-        self,
-        connection: Connection,
-        parser_version: str,
-        payload: StoredPayload,
-        rejected: Sequence[RejectedRow],
-    ) -> None:
-        _execute_many(
-            connection,
-            text(
-                "INSERT INTO bronze.quarantine (payload_id, row_index, rule_id, "
-                "reason, parser_version, created_at) VALUES (:payload_id, "
-                ":row_index, :rule_id, :reason, :parser_version, now())"
-            ),
-            [
-                {
-                    "payload_id": payload.payload_id,
-                    "row_index": r.row_index,
-                    "rule_id": r.rule_id,
-                    "reason": r.reason,
-                    "parser_version": parser_version,
-                }
-                for r in rejected
-            ],
-        )
-
-    def _record_quality(
-        self,
-        connection: Connection,
-        run_id: UUID,
-        parser: FixtureParserPort,
-        batch: FixtureBatch,
-        rejected: Sequence[RejectedRow],
-    ) -> None:
-        """One row per rule and run, accumulated payload by payload."""
-        failures = [r.rule_id for r in rejected]
-        failures += [w.rule_id for w in batch.warnings]
-        connection.execute(
-            text(
-                "INSERT INTO metadata.data_quality_results AS q (run_id, rule_id, "
-                "severity, checked, failed, passed) VALUES (:run_id, :rule_id, "
-                ":severity, :checked, :failed, :failed = 0) "
-                "ON CONFLICT (run_id, rule_id) DO UPDATE SET "
-                "checked = q.checked + excluded.checked, "
-                "failed = q.failed + excluded.failed, "
-                "passed = q.passed AND excluded.passed"
-            ),
-            [
-                {
-                    "run_id": run_id,
-                    "rule_id": rule_id,
-                    "severity": severity,
-                    "checked": batch.row_count,
-                    "failed": failures.count(rule_id),
-                }
-                for rule_id, severity in parser.rules
-            ],
-        )
-
-    def _checkpoint(
-        self,
-        connection: Connection,
-        run_id: UUID,
-        parser_version: str,
-        payload: StoredPayload,
-    ) -> None:
-        connection.execute(
-            text(
-                "INSERT INTO metadata.payload_transforms (payload_id, "
-                "parser_version, run_id, processed_at) "
-                "VALUES (:payload_id, :version, :run_id, now())"
-            ),
-            {
-                "payload_id": payload.payload_id,
-                "version": parser_version,
-                "run_id": run_id,
-            },
-        )

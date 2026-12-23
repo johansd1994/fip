@@ -17,6 +17,7 @@ from src.application.errors import (
 )
 from src.application.ports import (
     FetchedPayload,
+    FileShape,
     LocalSeasonFile,
     Params,
     PayloadSource,
@@ -131,6 +132,15 @@ def _ensure_storable(value: object) -> None:
             stack.extend((part, depth + 1) for part in item)
 
 
+def _complete_rows(fetched: FetchedPayload) -> list[Any]:
+    rows = fetched.response
+    if fetched.page_total != 1:
+        raise ProviderContractError("Answer is paginated")
+    if not isinstance(rows, list) or fetched.results != len(rows):
+        raise ProviderContractError("Answer is incomplete")
+    return rows
+
+
 def validate_season(fetched: FetchedPayload, params: Params) -> list[Any]:
     """The rows of one complete season, or ProviderContractError."""
     rows = fetched.response
@@ -229,6 +239,47 @@ class IngestSeasons:
         )
 
 
+def validate_injuries(fetched: FetchedPayload, params: Params) -> list[Any]:
+    """The rows of one season of injuries, or ProviderContractError."""
+    rows = _complete_rows(fetched)
+    for row in rows:
+        league = row.get("league") if isinstance(row, dict) else None
+        if not (
+            isinstance(league, dict)
+            and _is_int(league.get("id"))
+            and _is_int(league.get("season"))
+            and (league["id"], league["season"]) == (params["league"], params["season"])
+        ):
+            raise ProviderContractError("Unexpected injury row")
+    if not rows:
+        raise ProviderContractError("Injury answer is empty")
+    _ensure_storable(rows)
+    return rows
+
+
+def validate_detail(fetched: FetchedPayload, *, may_be_empty: bool) -> list[Any]:
+    """Team entries or events of one fixture, or ProviderContractError."""
+    rows = _complete_rows(fetched)
+    if not rows and not may_be_empty:
+        raise ProviderContractError("Detail answer is empty")
+    for row in rows:
+        team = row.get("team") if isinstance(row, dict) else None
+        if not (isinstance(team, dict) and _is_int(team.get("id"))):
+            raise ProviderContractError("Unexpected detail row")
+    _ensure_storable(rows)
+    return rows
+
+
+def _validate_file(
+    shape: FileShape, fetched: FetchedPayload, params: Params
+) -> list[Any]:
+    if shape is FileShape.SEASON_FIXTURES:
+        return validate_season(fetched, params)
+    if shape is FileShape.SEASON_INJURIES:
+        return validate_injuries(fetched, params)
+    return validate_detail(fetched, may_be_empty=shape is FileShape.FIXTURE_EVENTS)
+
+
 def import_seasons(
     store: RawPayloadStore,
     provider: str,
@@ -245,13 +296,13 @@ def import_seasons(
             try:
                 if file.fetched is None:
                     raise ProviderContractError("Unreadable file")
-                rows = validate_season(file.fetched, file.params)
+                rows = _validate_file(file.shape, file.fetched, file.params)
             except ProviderContractError:
                 invalid.append(file.name)
                 continue
             payload = RawPayload(
                 provider,
-                endpoint,
+                file.endpoint or endpoint,
                 file.params,
                 file.fetched.observed_at,
                 PayloadSource.LOCAL_IMPORT,

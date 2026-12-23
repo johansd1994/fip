@@ -2,15 +2,22 @@
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 
 from sqlalchemy import Engine
 
 from src.adapters.db.raw_payload_store import PostgresRawPayloadStore
+from src.adapters.db.silver_snapshot_store import PostgresSnapshotStore
 from src.adapters.db.silver_store import PostgresSilverStore
-from src.adapters.providers.api_football import FIXTURES_ENDPOINT, PROVIDER_NAME
+from src.adapters.providers.api_football import PROVIDER_NAME
+from src.adapters.providers.api_football_details import (
+    DETAIL_PARSERS,
+    ApiFootballInjuryParser,
+)
 from src.adapters.providers.api_football_fixtures import ApiFootballFixtureParser
-from src.application.transform_fixtures import TransformFixtures
+from src.application.ports import RowParserPort, SilverStorePort
+from src.application.transform import TransformPayloads
 from src.config.settings import Settings, get_settings
 from src.pipelines.cli_support import (
     CONFIG_ERROR,
@@ -22,27 +29,67 @@ from src.pipelines.cli_support import (
 )
 
 
+@dataclass(frozen=True)
+class _Step:
+    help: str
+    label: str
+    store: Callable[[Engine], SilverStorePort]
+    parsers: tuple[RowParserPort, ...]
+    created: str
+    added: str
+
+
+# In dependency order: injuries and details need the fixtures.
+def _steps() -> dict[str, _Step]:
+    return {
+        "fixtures": _Step(
+            "Publica en silver los calendarios.",
+            "Calendarios",
+            PostgresSilverStore,
+            (ApiFootballFixtureParser(),),
+            "Partidos creados",
+            "Revisiones agregadas",
+        ),
+        "injuries": _Step(
+            "Publica las lesiones (y antes los calendarios pendientes).",
+            "Lesiones",
+            PostgresSnapshotStore,
+            (ApiFootballInjuryParser(),),
+            "Jugadores creados",
+            "Filas agregadas",
+        ),
+        "details": _Step(
+            "Publica el detalle por partido (y antes los calendarios pendientes).",
+            "Detalle",
+            PostgresSnapshotStore,
+            DETAIL_PARSERS,
+            "Jugadores creados",
+            "Filas agregadas",
+        ),
+    }
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m src.pipelines.transformation.cli",
         description="Normalización de datos almacenados.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("fixtures", help="Publica en silver los calendarios.")
+    for name, step in _steps().items():
+        commands.add_parser(name, help=step.help)
+    commands.add_parser("all", help="Ejecuta las tres en orden.")
     return parser
 
 
-def _fixtures(engine: Engine) -> int:
-    use_case = TransformFixtures(
-        PostgresRawPayloadStore(engine),
-        PostgresSilverStore(engine),
-        ApiFootballFixtureParser(),
+def _run(engine: Engine, name: str, step: _Step) -> int:
+    use_case = TransformPayloads(
+        PostgresRawPayloadStore(engine), step.store(engine), step.parsers
     )
-    report = use_case.execute(PROVIDER_NAME, FIXTURES_ENDPOINT, "transform fixtures")
+    report = use_case.execute(PROVIDER_NAME, f"transform {name}")
     print(
-        f"Payloads procesados: {report.payloads}. "
-        f"Partidos creados: {report.fixtures_created}. "
-        f"Revisiones agregadas: {report.revisions_added}. "
+        f"{step.label}: Payloads procesados: {report.payloads}. "
+        f"{step.created}: {report.created}. "
+        f"{step.added}: {report.added}. "
         f"En cuarentena: {report.quarantined}. "
         f"Revisiones de mapeo: {report.mapping_reviews}. "
         f"Advertencias: {report.warnings}."
@@ -54,13 +101,19 @@ def _fixtures(engine: Engine) -> int:
 
 
 def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None) -> int:
-    _parser().parse_args(argv)
+    args = _parser().parse_args(argv)
     try:
         settings = settings or get_settings()
     except Exception:  # validation errors can echo configured values
         print_error(CONFIG_ERROR)
         return EXIT_CONFIG
-    return run_with_engine(settings, _fixtures)
+    steps = _steps()
+    # Rows of a fixture that is not in silver yet would end in quarantine.
+    chosen = [n for n in steps if n == "fixtures" or args.command in (n, "all")]
+    return run_with_engine(
+        settings,
+        lambda engine: max([_run(engine, name, steps[name]) for name in chosen]),
+    )
 
 
 if __name__ == "__main__":

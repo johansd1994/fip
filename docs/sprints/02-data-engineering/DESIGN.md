@@ -59,3 +59,52 @@ Códigos de salida: 0 completo, 1 fallo o filas en cuarentena, 2 configuración.
 Un payload con filas en cuarentena se marca como procesado: la ejecución siguiente termina con 0. Consultar `bronze.quarantine`; reprocesar requiere una versión nueva del parser.
 
 Bronze no guarda dos veces un contenido idéntico. Si el proveedor corrige una temporada y luego vuelve al contenido anterior, ese regreso no se registra. Resolver en T02-04.
+
+## Segunda entrega: jugadores, lesiones y detalle
+Alcance: los 23 archivos locales de 2024/25 (7 de lesiones y 16 de detalle de cuatro partidos), sin llamadas nuevas. Entrenadores, planteles, traspasos y clasificaciones quedan fuera hasta que un caso de uso los necesite.
+
+### Semántica comprobada en los cuatro partidos
+- Cambios: `player` es quien sale y `assist` quien entra (38 de 38 contra las alineaciones). En goles, `assist` es el asistente.
+- `passes.accuracy` por jugador es una cantidad de pases acertados, no un porcentaje: la suma coincide con el total del equipo en los 8 casos.
+- `shots.total` por jugador excluye los tiros bloqueados: la diferencia con el total del equipo es igual a `Blocked Shots` en los 8 casos. No comparar ambos sin ajustar.
+- Un jugador puede tener dos ausencias en el mismo partido con motivos distintos; ambas se conservan.
+- Los nombres suelen llegar abreviados: 172 jugadores tienen más de una forma y 31 nombres se repiten entre IDs.
+
+### Bronze
+`import-local` acepta también `injuries_{league}_{season}.json` y `{events,statistics,lineups,players}_{fixture}.json`, con SHA-256 y run como los calendarios. Los demás archivos se ignoran.
+
+### Tablas (migración 0005)
+| Tabla | Decisión |
+|---|---|
+| silver.players, player_names, player_external_ids | Igual que equipos. Un ID nuevo es siempre un jugador nuevo |
+| silver.snapshots | Una foto por payload; si el contenido se repite apunta a las filas anteriores. `observed_at`, `available_at` y `payload_id` viven aquí y las vistas los exponen |
+| silver.injury_observations | Una fila por ausencia informada; `report_kind` y motivo tal como llegan; `reported_at` siempre nulo |
+| silver.fixture_lineups | Partido, equipo, jugador, titular, posición, dorsal, cuadrícula y formación |
+| silver.fixture_events | Orden dentro del payload, sin inventar un ID de evento; jugador y jugador relacionado con su papel (`assist` o `player_in`) |
+| silver.fixture_statistics, player_statistics | Formato largo: código, valor nullable y unidad |
+| metadata.coverage | Por proveedor, competición, temporada, capacidad y fecha: partidos con datos sobre partidos totales |
+
+### Reglas
+- Cada payload es una foto completa de un partido (o de las lesiones de una temporada). Sus filas se guardan enteras con `payload_id`, y una vista `current_*` toma la última foto observada. No se comparan eventos uno a uno: el proveedor no da un ID estable.
+- Un detalle o lesión de un partido que no está en silver va a cuarentena; no crea partidos.
+- Un código de estadística o tipo de evento desconocido se guarda con advertencia.
+- `goals_prevented` no se publica: trae el mismo valor para ambos equipos. Queda en bronze.
+- Un vacío se guarda como nulo, nunca como cero, aunque los totales sugieran que lo es.
+- Las lesiones conservan `available_at = observed_at`, por lo que no pueden usarse en un backtest de 2024/25.
+- Un nombre de jugador repetido abre revisión sólo si no está abreviado; en ningún caso se fusiona.
+- Un partido sin filas de lesiones es desconocido, no "sin bajas".
+
+### Comandos
+```bash
+uv run python -m src.pipelines.transformation.cli all       # calendarios, lesiones y detalle
+uv run python -m src.pipelines.transformation.cli injuries  # calendarios pendientes y lesiones
+uv run python -m src.pipelines.transformation.cli details   # calendarios pendientes y detalle
+```
+
+### Limitaciones conocidas
+- Un archivo de detalle con un equipo ajeno al partido se rechaza entero, porque el ID del partido sólo está en el nombre del archivo.
+- Si una foto tiene filas en cuarentena, el resto se publica y pasa a ser la vigente: consultar `bronze.quarantine` antes de usarla.
+- Coverage se actualiza al publicar un payload nuevo de esa capacidad, no al agregar partidos.
+
+### Correcciones de la primera entrega
+País de la liga y ciudad de la sede se actualizan junto con el nombre; aviso cuando un partido `PEN` no trae penaltis; un sobre inválido cuenta como revisado; pruebas de cambios de nombre y de payloads tardíos.

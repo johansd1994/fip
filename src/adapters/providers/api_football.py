@@ -29,6 +29,11 @@ from src.domain.quota import RequestOutcome
 API_HOST = "v3.football.api-sports.io"
 PROVIDER_NAME = "api_football"
 FIXTURES_ENDPOINT = "fixtures"
+INJURIES_ENDPOINT = "injuries"
+EVENTS_ENDPOINT = "fixtures/events"
+STATISTICS_ENDPOINT = "fixtures/statistics"
+LINEUPS_ENDPOINT = "fixtures/lineups"
+PLAYERS_ENDPOINT = "fixtures/players"
 LEAGUE_IDS = {
     "premier_league": 39,
     "la_liga": 140,

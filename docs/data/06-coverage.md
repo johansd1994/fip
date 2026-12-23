@@ -62,7 +62,7 @@ Cuatro partidos: 1208213 (Premier League), 1224129 (Bundesliga), 1299034 (Champi
 - Eventos, estadísticas, alineaciones y jugadores presentes en los cuatro, con xG por equipo, formación, 11 titulares y posición en la cuadrícula.
 - `Red Cards` llega vacío en tres partidos y como 0 en el cuarto. En los tres, los eventos no registran rojas: verificar siempre contra eventos, no convertir el vacío en cero.
 - `goals_prevented` trae el mismo valor para ambos equipos en los cuatro partidos: no usar.
-- Por jugador faltan muchos valores (por ejemplo, tiros en 14 a 23 de unos 32 jugadores con minutos). No se sabe si el vacío equivale a cero.
+- Por jugador faltan muchos valores (por ejemplo, tiros en 14 a 23 de unos 32 jugadores con minutos). En tiros al arco, faltas, fueras de juego, atajadas y pases, tratar el vacío como cero reproduce el total del equipo en los 8 casos comparados. Es un indicio fuerte en cuatro partidos, no una garantía: se guarda como nulo y la imputación se decide en S04.
 - No hay xG por jugador.
 - Tiempo de respuesta del proveedor: entre 0,2 y 0,8 segundos en 23 solicitudes. No mide la demora de publicación en vivo.
 

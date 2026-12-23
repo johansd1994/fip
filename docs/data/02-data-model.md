@@ -28,7 +28,7 @@ erDiagram
 |---|---|---|
 | metadata.ingestion_runs | run_id UUID | provider, command, state, started_at, finished_at, request_count (temporadas consultadas, sin reintentos HTTP), stored_count, error_code (nombre de clase, sin texto del proveedor). Implementada en 0003 |
 | metadata.quota_ledger | request_id UUID | provider, account_alias, endpoint, attempted_at, completed_at, outcome, http_status, daily_remaining, minute_remaining, blocked_until; reserva atómica antes de request; ventanas móviles sin day key (ADR 010). Implementada en 0002 |
-| metadata.coverage | provider + league_ext + season_ext + capability + observed_at | available boolean/null, count, coverage_note |
+| metadata.coverage | provider + season_id + capability + observed_at | fixtures_covered, fixtures_total. Implementada en 0005 |
 | metadata.data_quality_results | run_id + rule_id | severity, checked, failed, passed. Implementada en 0004 |
 | metadata.payload_transforms | payload_id + parser_version | run_id, processed_at; checkpoint. Implementada en 0004 |
 | metadata.jobs | job_id | type, idempotency_key unique, status, lease, attempts, params JSONB, updated_at |
@@ -40,19 +40,21 @@ erDiagram
 | silver.seasons | season_id; unique league_id + label | Implementada en 0004, sin fechas |
 | silver.teams | team_id | name vigente. Implementada en 0004 |
 | silver.team_names | team_id + name | normalized_name, latest_kickoff_at, latest_observed_at. Implementada en 0004 |
-| silver.players | player_id | display_name, birth_date nullable, nationality |
+| silver.players | player_id | name vigente. Implementada en 0005 |
+| silver.player_names | player_id + name | normalized_name, latest_kickoff_at, latest_observed_at. Implementada en 0005 |
+| silver.snapshots | snapshot_id; unique payload_id + parser_version | kind, season_id o fixture_id, observed_at, available_at, content_sha256, content_snapshot_id. Implementada en 0005 |
 | silver.venues | venue_id | name, normalized_name, city nullable. Implementada en 0004 |
 | silver.coaches | coach_id | name |
 | silver.rosters | roster_id | player_id, team_id, valid_from/to, available_at, source |
-| silver.{league,team,venue,fixture}_external_ids | unique(provider, external_id) | FK a la entidad. Implementadas en 0004 |
+| silver.{league,team,venue,fixture,player}_external_ids | unique(provider, external_id) | FK a la entidad. Implementadas en 0004 y 0005 |
 | silver.fixtures | fixture_id | season_id, home_team_id, away_team_id. Revisión vigente en la vista `silver.current_fixture_revisions`. Implementada en 0004 |
 | silver.fixture_revisions | fixture_id + revision_no | kickoff_at, status, round, stage, venue_id nullable, ft/et/pen por separado (et sin los goles de los 90 minutos), observed_at, available_at, payload_id. Implementada en 0004 |
 | silver.fixture_observations | fixture_id + payload_id | observed_at, revision_no. Implementada en 0004 |
-| silver.fixture_events | event_record_id | fixture_id, provider/event key if known, team_id/player_id, receiver_id nullable, period, elapsed/minute, second nullable, event_type, start/end coords + frame, outcome, raw_payload_id, revision, is_retracted, observed_at, available_at |
-| silver.lineups | fixture_id + team_id + player_id + revision | is_starter, position, jersey, announced_at nullable, available_at |
-| silver.fixture_statistics | fixture + team + stat_code + observed_at + source | value numeric nullable, unit, quality_flag |
-| silver.player_statistics | fixture + player + stat_code + observed_at + source | team_id, minutes, value nullable, unit |
-| silver.injury_observations | injury_obs_id | player/team/fixture nullable, report_kind, label, reported_at nullable, observed_at, available_at, provider, revision; do not infer healthy |
+| silver.fixture_events | snapshot_id + row_no | fixture_id, team_id, player_id nullable, related_player_id nullable y related_role (assist/player_in), event_type, detail, comments, elapsed, extra. Sin ID de evento del proveedor. Vista current_fixture_events. Implementada en 0005; coordenadas y StatsBomb en S10 |
+| silver.fixture_lineups | snapshot_id + row_no | fixture_id, team_id, player_id, is_starter, position, shirt_number, grid, formation. Vista current_fixture_lineups. Implementada en 0005 |
+| silver.fixture_statistics | snapshot_id + row_no | fixture_id, team_id, stat_code, value numeric nullable, unit. Vista current_fixture_statistics. Implementada en 0005 |
+| silver.player_statistics | snapshot_id + row_no | fixture_id, team_id, player_id, stat_code, value nullable, unit. Vista current_player_statistics. Implementada en 0005 |
+| silver.injury_observations | snapshot_id + row_no | fixture_id, team_id, player_id, report_kind, reason, reported_at siempre nulo; no inferir que un jugador está sano. Vista current_injury_observations. Implementada en 0005 |
 | silver.transfers | transfer_obs_id | player, origin, destination, transfer_date nullable, available_at |
 | silver.standings | season + team + observed_at + provider | points, rank, played, goals |
 | gold.team_match_metrics | fixture + team + feature_version | goals, shots, xG if available, denominator and source flags |

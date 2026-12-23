@@ -6,6 +6,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from src.domain.fixtures import NormalisedFixture
+from src.domain.match_detail import MatchRow, SnapshotKind
 from src.domain.quota import RequestOutcome
 
 
@@ -68,11 +69,22 @@ class RawPayload:
     response: list[Any]
 
 
+class FileShape(StrEnum):
+    """What a local file must look like to be stored."""
+
+    SEASON_FIXTURES = "season_fixtures"
+    SEASON_INJURIES = "season_injuries"
+    FIXTURE_DETAIL = "fixture_detail"
+    FIXTURE_EVENTS = "fixture_events"  # a match may have none
+
+
 @dataclass(frozen=True)
 class LocalSeasonFile:
     name: str
     params: Params
     fetched: FetchedPayload | None  # None when the file cannot be read
+    shape: FileShape = FileShape.SEASON_FIXTURES
+    endpoint: str | None = None  # None: the endpoint given to the import
 
 
 class SeasonFixturesPort(Protocol):
@@ -125,15 +137,6 @@ class FixtureBatch:
     row_indexes: Mapping[str, int]  # fixture external id to row
 
 
-class FixtureParserPort(Protocol):
-    version: str
-    rules: tuple[tuple[str, str], ...]  # (rule_id, severity)
-
-    def parse(
-        self, response: object, params: Mapping[str, Any], results: int
-    ) -> FixtureBatch: ...
-
-
 @dataclass(frozen=True)
 class StoredPayload:
     payload_id: UUID
@@ -144,9 +147,41 @@ class StoredPayload:
 
 
 @dataclass(frozen=True)
+class SnapshotBatch:
+    """Rows of one complete picture of a fixture, or of a season's injuries."""
+
+    kind: SnapshotKind
+    rows: tuple[MatchRow, ...]
+    rejected: tuple[RejectedRow, ...]
+    warnings: tuple[RowWarning, ...]
+    row_count: int
+
+
+class RowBatch(Protocol):
+    @property
+    def rejected(self) -> tuple[RejectedRow, ...]: ...
+
+    @property
+    def warnings(self) -> tuple[RowWarning, ...]: ...
+
+    @property
+    def row_count(self) -> int: ...
+
+
+class RowParserPort(Protocol):
+    endpoint: str
+    version: str
+    rules: tuple[tuple[str, str], ...]  # (rule_id, severity)
+
+    def parse(
+        self, response: object, params: Mapping[str, Any], results: int
+    ) -> RowBatch: ...
+
+
+@dataclass(frozen=True)
 class PublishResult:
-    fixtures_created: int
-    revisions_added: int
+    created: int  # fixtures or players
+    added: int  # revisions or snapshot rows
     quarantined: int
     mapping_reviews: int
 
@@ -164,9 +199,9 @@ class SilverStorePort(Protocol):
         self,
         run_id: UUID,
         provider: str,
-        parser: FixtureParserPort,
+        parser: RowParserPort,
         payload: StoredPayload,
-        batch: FixtureBatch,
+        batch: Any,
     ) -> PublishResult | None:
         """One transaction. None when another run already transformed it."""
         ...

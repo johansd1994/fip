@@ -3,7 +3,7 @@
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from src.application.transform_fixtures import TransformReport
+from src.application.transform import TransformReport
 from src.config.settings import Settings
 from src.pipelines.transformation import cli
 
@@ -25,7 +25,7 @@ class FakeUseCase:
 
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch):
-    monkeypatch.setattr(cli, "TransformFixtures", FakeUseCase)
+    monkeypatch.setattr(cli, "TransformPayloads", FakeUseCase)
     monkeypatch.setattr(FakeUseCase, "error", None)
 
 
@@ -74,3 +74,21 @@ def test_invalid_configuration_exits_two(capsys, monkeypatch):
     monkeypatch.setattr(cli, "get_settings", broken)
     assert cli.main(["fixtures"]) == 2
     assert "hunter2" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "command,expected",
+    [
+        ("fixtures", ["fixtures"]),
+        ("injuries", ["fixtures", "injuries"]),
+        ("details", ["fixtures", "details"]),
+        ("all", ["fixtures", "injuries", "details"]),
+    ],
+)
+def test_pending_fixtures_always_go_first(monkeypatch, command, expected):
+    """Otherwise good injuries and details would end in quarantine."""
+    done = []
+    monkeypatch.setattr(cli, "_run", lambda engine, name, step: done.append(name) or 0)
+    settings = Settings(_env_file=None, database_url=SECRET_URL)
+    assert cli.main([command], settings=settings) == 0
+    assert done == expected
