@@ -74,6 +74,10 @@ _TABLES = {
 }
 
 
+# A picture of one team only must not replace a complete one.
+_BOTH_TEAMS = {SnapshotKind.STATISTICS, SnapshotKind.LINEUPS, SnapshotKind.PLAYERS}
+
+
 @dataclass(frozen=True)
 class _Fixture:
     fixture_id: int
@@ -109,15 +113,19 @@ class PostgresSnapshotStore(PayloadStore):
             external = str(payload.params.get("fixture"))
             fixtures = self._fixtures(connection, provider, [external])
             fixture = fixtures.get(external)
+            teams = {r.team_external_id for r in batch.rows}
             problem = None
             if fixture is None:
-                problem = "unknown fixture"
-            elif any(r.team_external_id not in fixture.teams for r in batch.rows):
+                problem = "DQ01", "unknown fixture"
+            elif not teams <= fixture.teams.keys():
                 # The id comes from the file name, so the whole file is suspect.
-                problem = "a team is not in the fixture"
-            if fixture is None or problem:
-                rejected.append(RejectedRow(None, "DQ01", problem or ""))
+                problem = "DQ01", "a team is not in the fixture"
+            elif batch.kind in _BOTH_TEAMS and teams != fixture.teams.keys():
+                problem = "DQ03", "a team has no usable rows"
+            if problem:
+                rejected.append(RejectedRow(None, *problem))
                 return 0, 0, 0, rejected
+            assert fixture is not None  # otherwise there is a problem
             rows = list(batch.rows)
             fixture_id, season_id = fixture.fixture_id, fixture.season_id
         # An all-rejected payload must not hide an earlier good snapshot.

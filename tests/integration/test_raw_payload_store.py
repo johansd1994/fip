@@ -5,7 +5,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from itertools import permutations
+from itertools import groupby, permutations
 from threading import Barrier
 from uuid import uuid4
 
@@ -430,7 +430,82 @@ def test_downgrade_refuses_to_drop_repeated_content(engine, database):  # noqa: 
         store.save(run_id, observed(response, day))
     with pytest.raises(RuntimeError, match="repeated content"):
         command.downgrade(config, "0005")
+    # One transaction: the 0007 step is rolled back with the refused one.
     assert len(rows(engine, "bronze.raw_payloads")) == 3
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version"))
-        assert version.scalar_one() == "0006"
+        assert version.scalar_one() == "0007"
+
+
+C = [{"n": 3}]
+
+
+def history(engine):
+    """Contents in observation order, consecutive repeats merged."""
+    with engine.connect() as connection:
+        found = connection.execute(
+            text("SELECT payload FROM bronze.raw_payloads ORDER BY observed_at")
+        ).scalars()
+        return [content for content, _ in groupby(found)]
+
+
+def test_a_late_payload_restores_the_content_it_interrupted(engine):
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    assert store.save(run_id, observed(A, 0))
+    assert not store.save(run_id, observed(A, 3))
+    assert store.save(run_id, observed(B, 1))
+    saved = rows(engine, "bronze.raw_payloads")
+    assert sorted((r["observed_at"], r["payload"]) for r in saved) == [
+        (NOW, A),
+        (NOW + timedelta(days=1), B),
+        (NOW + timedelta(days=3), A),
+    ]
+    assert len({r["sha256"] for r in saved}) == 2
+
+
+def test_any_import_order_gives_the_same_history_and_reimports_nothing(engine):
+    store = PostgresRawPayloadStore(engine)
+    seen = [
+        observed(A, 0),
+        observed(B, 1),
+        observed(A, 1.5),
+        observed(C, 2),
+        observed(A, 3),
+    ]
+    for order in permutations(seen):
+        with engine.begin() as connection:
+            connection.execute(text(TRUNCATE))
+        run_id = store.start_run("api_football", "synthetic")
+        for item in order:
+            store.save(run_id, item)
+        assert history(engine) == [A, B, A, C, A]
+        count = len(rows(engine, "bronze.raw_payloads"))
+        assert not any(store.save(run_id, item) for item in reversed(order))
+        assert len(rows(engine, "bronze.raw_payloads")) == count
+
+
+def test_a_repeat_at_the_late_instant_restores_nothing(engine):
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    seen = [observed(A, 0), observed(A, 1), observed(B, 1)]
+    assert [store.save(run_id, item) for item in seen] == [True, False, True]
+    assert [store.save(run_id, item) for item in seen] == [False] * 3
+    assert len(rows(engine, "bronze.raw_payloads")) == 2
+
+
+def test_downgrade_0007_keeps_payloads_and_upgrade_backfills(
+    engine, database  # noqa: F811
+):
+    config = database[1]
+    store = PostgresRawPayloadStore(engine)
+    run_id = store.start_run("api_football", "synthetic")
+    seen = [observed(A, 0), observed(B, 1)]
+    for item in seen:
+        store.save(run_id, item)
+    command.downgrade(config, "0006")
+    assert not inspect(engine).has_table("raw_observations", schema="bronze")
+    assert len(rows(engine, "bronze.raw_payloads")) == 2
+    command.upgrade(config, "head")
+    assert len(rows(engine, "bronze.raw_observations")) == 2
+    assert not any(store.save(run_id, item) for item in seen)

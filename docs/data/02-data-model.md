@@ -34,6 +34,7 @@ erDiagram
 | metadata.jobs | job_id | type, idempotency_key unique, status, lease, attempts, params JSONB, updated_at |
 | metadata.mapping_reviews | review_id; unique entity_type + first_id + second_id | normalized_name, payload_id, created_at, decision, reviewed_at. Implementada en 0004 |
 | bronze.raw_payloads | payload_id | run_id, provider, endpoint, canonical_params, observed_at, source (api/local_import), sha256 del JSON canónico, results, payload JSONB; guarda cada cambio de contenido, aunque vuelva a uno anterior; sin cabeceras. Implementada en 0003, historia completa en 0006 |
+| bronze.raw_observations | provider + endpoint + canonical_params + observed_at + sha256 | run_id. Sólo se agrega; incluye las repeticiones que no guardan payload. Implementada en 0007 |
 | bronze.quarantine | quarantine_id | payload_id, row_index nullable, rule_id, reason (sin valores), parser_version, created_at, resolved_at. Implementada en 0004 |
 | silver.countries | country_id | name, code nullable |
 | silver.leagues | league_id | name, normalized_name, country texto nullable. Implementada en 0004 |

@@ -3,7 +3,7 @@ import json
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Connection, Engine, text
 
 from src.application.ports import RawPayload, RunState
 
@@ -89,7 +89,9 @@ class PostgresRawPayloadStore:
     def save(self, run_id: UUID, payload: RawPayload) -> bool:
         """Store the payload unless it repeats what was last observed before it.
 
-        Content that comes back after a different one is a new observation.
+        Content that comes back after a different one is a new observation. So
+        is content seen again after the instant of a payload that arrives late:
+        it is stored once more, at the first such instant.
         """
         content = _canonical(payload.response)
         key = {
@@ -98,6 +100,12 @@ class PostgresRawPayloadStore:
             "params": _canonical(dict(payload.params)),
         }
         digest = hashlib.sha256(content.encode()).hexdigest()
+        observation = {
+            **key,
+            "observed_at": payload.observed_at,
+            "sha256": digest,
+            "run_id": run_id,
+        }
         # The previous payload must be read after waiting for the lock, which
         # needs READ COMMITTED (as in the quota ledger).
         with (
@@ -110,6 +118,18 @@ class PostgresRawPayloadStore:
                 text("SELECT pg_advisory_xact_lock(:lock)"),
                 {"lock": _lock_key(*key.values())},
             )
+            # An observation already on record is a re-import.
+            recorded = connection.execute(
+                text(
+                    "INSERT INTO bronze.raw_observations (provider, endpoint, "
+                    "canonical_params, observed_at, sha256, run_id) VALUES "
+                    "(:provider, :endpoint, CAST(:params AS jsonb), :observed_at, "
+                    ":sha256, :run_id) ON CONFLICT DO NOTHING RETURNING 1"
+                ),
+                observation,
+            ).scalar()
+            if not recorded:
+                return False
             # Among payloads of the same instant, an equal one wins the tie.
             repeated = connection.execute(
                 text(
@@ -119,7 +139,7 @@ class PostgresRawPayloadStore:
                     "AND observed_at <= :observed_at "
                     "ORDER BY observed_at DESC, (sha256 = :sha256) DESC LIMIT 1"
                 ),
-                {**key, "observed_at": payload.observed_at, "sha256": digest},
+                observation,
             ).scalar()
             if repeated:
                 return False
@@ -142,4 +162,41 @@ class PostgresRawPayloadStore:
                     "content": content,
                 },
             )
+            self._restore_interrupted(connection, observation)
         return True
+
+    def _restore_interrupted(
+        self, connection: Connection, late: dict[str, Any]
+    ) -> None:
+        """Store again the content observed after a late payload, if any.
+
+        Between a payload and the next one, every other observation on record
+        repeats the content before it, which the late payload now hides.
+        """
+        connection.execute(
+            text(
+                "WITH resumed AS (SELECT observed_at, sha256 "
+                "FROM bronze.raw_observations o "
+                "WHERE provider = :provider AND endpoint = :endpoint "
+                "AND canonical_params = CAST(:params AS jsonb) "
+                "AND observed_at > :observed_at AND NOT EXISTS ("
+                "SELECT 1 FROM bronze.raw_payloads n "
+                "WHERE n.provider = o.provider AND n.endpoint = o.endpoint "
+                "AND n.canonical_params = o.canonical_params "
+                "AND n.observed_at > :observed_at "
+                "AND n.observed_at <= o.observed_at) "
+                "ORDER BY observed_at LIMIT 1) "
+                "INSERT INTO bronze.raw_payloads (payload_id, run_id, provider, "
+                "endpoint, canonical_params, observed_at, source, sha256, "
+                "results, payload) "
+                "SELECT :payload_id, :run_id, p.provider, p.endpoint, "
+                "p.canonical_params, r.observed_at, p.source, p.sha256, "
+                "p.results, p.payload FROM bronze.raw_payloads p "
+                "JOIN resumed r USING (sha256) "
+                "WHERE p.provider = :provider AND p.endpoint = :endpoint "
+                "AND p.canonical_params = CAST(:params AS jsonb) "
+                "AND p.observed_at < r.observed_at "
+                "ORDER BY p.observed_at DESC LIMIT 1"
+            ),
+            {**late, "payload_id": uuid4()},
+        )

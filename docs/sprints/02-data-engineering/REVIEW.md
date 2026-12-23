@@ -1,5 +1,5 @@
 # Sprint 02 — Review
-Estado: LISTO PARA ACEPTACIÓN. Evidencia al 2026-12-23. Las dos entregas están aplicadas a la base principal; la migración 0006 está verificada sólo en `football_test`. La tabla de Premier League 2024/25 calculada desde silver da 84, 74 y 71 puntos a los tres primeros.
+Estado: ACEPTADO por el usuario. Fecha: 2026-12-23. Las dos entregas y la migración 0006 están aplicadas a la base principal; 0006 no modificó datos (mismos conteos y huella). La tabla de Premier League 2024/25 calculada desde silver da 84, 74 y 71 puntos a los tres primeros.
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
 | A02-01 | Migraciones 0004 a 0006: upgrade, downgrade y upgrade en DB de prueba; FK, unique y check probados. 0006 no se revierte si hay contenido repetido | PASS |
@@ -28,4 +28,4 @@ Migraciones 0004 a 0006, reglas de dominio, parsers de API-Football, repositorio
 - `metadata.mapping_reviews` no tiene FK porque sus IDs apuntan a tablas distintas según `entity_type`.
 - Las limitaciones están en [DESIGN](DESIGN.md).
 ## Aceptación
-Pendiente de revisión del usuario; no se autoriza el siguiente sprint automáticamente.
+Aceptado por el usuario el 2026-12-23, con dos correcciones posteriores: la importación tardía después de una repetición descartada (migración 0007) y el detalle parcial que reemplazaba a uno completo. Verificadas en `football_test`: 366 pruebas unitarias y 116 de integración; 0007 no está aplicada a la base principal. El usuario autorizó iniciar Sprint 03.

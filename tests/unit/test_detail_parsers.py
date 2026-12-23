@@ -225,18 +225,12 @@ EMPTY_KINDS = [
 
 
 @pytest.mark.parametrize("kind,parser,full", EMPTY_KINDS)
-def test_empty_inner_lists_reject_every_team(kind, parser, full):
-    batch = parse(parser, empty_team(kind, 1), empty_team(kind, 2))
-    assert batch.rows == () and rules(batch.rejected) == ["DQ03", "DQ03"]
-    assert batch.row_count == 2
-
-
-@pytest.mark.parametrize("kind,parser,full", EMPTY_KINDS)
-def test_one_empty_team_is_rejected_and_the_other_kept(kind, parser, full):
+def test_an_empty_team_gives_no_rows_and_leaves_the_decision_to_the_store(
+    kind, parser, full
+):
     batch = parse(parser, full, empty_team(kind, 2))
     assert batch.rows and {r.team_external_id for r in batch.rows} == {"1"}
-    assert rules(batch.rejected) == ["DQ03"]
-    assert batch.rejected[0].row_index == len(batch.rows)
+    assert batch.rejected == ()
 
 
 def test_a_lineup_without_substitutes_is_valid():

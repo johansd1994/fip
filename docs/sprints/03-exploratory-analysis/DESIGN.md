@@ -1,8 +1,41 @@
 # Sprint 03 — Diseño técnico y visual
-Estado: especificación inicial; antes de código revisar con estado existente y registrar modificaciones.
+Estado: propuesta revisada el 2026-12-23 con los datos cargados; pendiente de aprobación del usuario antes del código.
 
 ## Diseño técnico
 Notebooks reproducibles + src/analytics queries. Gold team_match_metrics (goles regulación, tiros, xG separado por provider). Denominadores por stat/fixture y minutes. Export charts only authorized derived. Cohort manifest y hash de SQL.
+## Datos disponibles (API-Football, 2022/23 a 2024/25)
+| Grupo | 2022/23 | 2023/24 | 2024/25 | Total |
+|---|---|---|---|---|
+| Cinco ligas, temporada regular | 1.826 | 1.752 | 1.752 | 5.330 |
+| Descenso o desempate de liga | 3 | 4 | 4 | 11 |
+| Champions y Europa League, todas las fases | 389 | 389 | 548 | 1.326 |
+
+- Los 6.667 partidos terminaron y tienen marcador a los 90 minutos: 6.604 en tiempo regular, 30 en prórroga y 33 en penaltis.
+- Ligue 1 pasa de 380 a 306 partidos por temporada, y las copas cambian de grupos a fase de liga en 2024/25: ningún conteo se compara entre temporadas sin normalizar.
+- Tiros, xG y estadísticas de jugador sólo existen en cuatro partidos: no hay distribución que estimar.
+
+## Cohorte y split propuestos
+| Conjunto | Temporada | Uso |
+|---|---|---|
+| Entrenamiento | 2022/23 | Ajuste inicial |
+| Validación | 2023/24 | Walk-forward por fecha; hiperparámetros y calibración |
+| Test | 2024/25 | Sellado hasta la evaluación final de S05/S06 |
+
+- Cohorte principal: temporada regular de las cinco ligas. Descenso y copas se analizan aparte: tienen eliminatorias, sedes neutrales y equipos con muy pocos partidos.
+- El objetivo es el resultado a los 90 minutos; prórroga y penaltis no cuentan.
+- El EDA de resultados usa sólo 2022/23 y 2023/24. De 2024/25 se informan conteos y calidad, no goles ni resultados.
+- Exposición previa: al preparar este diseño se consultaron las medias de goles y la proporción de local, empate y visitante de 2024/25 por competición, y en S02 los puntos de tres equipos de Premier League. Ninguna decisión de este diseño se basa en ellas; se declara porque el test ya no es completamente ciego.
+
+## Entrega
+1. `src/analytics`: funciones deterministas para tasas con denominador, intervalo de confianza y tamaño de muestra. Un valor ausente no es cero.
+2. Migración `gold.team_match_metrics`: una fila por partido y equipo con goles a favor y en contra a 90 minutos, localía, puntos y banderas de fuente. Tiros y xG nulos cuando no hay dato.
+3. Comando que genera el reporte y un manifest con versión de código, hash de cada consulta, hash de los payloads de origen, cohorte y conteos. Dos ejecuciones sobre los mismos datos producen los mismos hashes.
+4. Notebook que lee esas funciones; no contiene lógica propia. Se versiona sin outputs.
+5. Reporte en español con tablas agregadas. No incluye filas del proveedor.
+
+## Comparación entre fuentes (T03-03)
+Las temporadas completas de StatsBomb descargables no coinciden con 2022/23 a 2024/25, y el mapping está en S10. Aquí se documentan las diferencias de definición; la comparación numérica queda bloqueada hasta S10.
+
 ## Diseño UX / criterio visual
 Dashboard y Team/Player Analytics: calendario/datos, tendencias/series y comparación. Diseñar filtros y empty states; tablas accesibles.
 ## Integración

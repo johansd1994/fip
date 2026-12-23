@@ -70,10 +70,10 @@ def counts(engine):
     return {t: query(engine, f"SELECT count(*) AS n FROM {t}")[0]["n"] for t in tables}
 
 
-def save(engine, *rows, days=0, results=None, season=2024):
+def save(engine, *rows, days=0, results=None, season=2024, stored=True):
     store = PostgresRawPayloadStore(engine)
     run_id = store.start_run("api_football", "synthetic")
-    assert store.save(
+    assert stored is store.save(
         run_id,
         RawPayload(
             "api_football",
@@ -479,3 +479,22 @@ def test_a_reverted_result_is_a_third_revision_and_current(engine):
     ]
     [current] = query(engine, CURRENT)
     assert (current["revision_no"], current["ft_away"]) == (3, 1)
+
+
+@pytest.mark.parametrize("transform_between", [False, True])
+def test_a_late_payload_after_a_discarded_repeat_is_not_current(
+    engine, transform_between
+):
+    save(engine, fixture_row(fulltime=(2, 1)))
+    save(engine, fixture_row(fulltime=(2, 1)), days=3, stored=False)
+    if transform_between:
+        transform(engine)
+    save(engine, fixture_row(fulltime=(2, 2)), days=1)
+    transform(engine)
+    [current] = query(engine, CURRENT)
+    assert current["ft_away"] == 1
+    assert current["observed_at"] == NOW + timedelta(days=3)
+    history = query(
+        engine, "SELECT ft_away FROM silver.fixture_revisions ORDER BY observed_at"
+    )
+    assert [r["ft_away"] for r in history] == [1, 2, 1]

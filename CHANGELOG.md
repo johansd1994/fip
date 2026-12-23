@@ -1,6 +1,8 @@
 # Changelog
 
 ## Sin publicar
+- Sprint 03 iniciado: propuesta de cohorte y split.
+- Una importación tardía ya no reemplaza el contenido vigente (migración 0007); un detalle parcial ya no reemplaza a uno completo.
 - Bronze conserva el regreso a un contenido anterior; migración 0006. Los detalles vacíos van a cuarentena.
 - Jugadores, lesiones, alineaciones, eventos y estadísticas en silver como fotos versionadas; coverage; migración 0005.
 - Carga de calendarios a silver con revisiones, cuarentena y mapping por proveedor; migración 0004.

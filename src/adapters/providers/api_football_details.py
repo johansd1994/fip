@@ -263,11 +263,8 @@ class _TeamEntryParser(_SnapshotParser):
             try:
                 team = _object(entry, "row")
                 team_id = _team_id(team)
-                rows = list(self._team_rows(team, team_id))
-                # An empty picture must not replace an earlier good one.
-                if not rows:
-                    raise InvalidFixture("DQ03", "team entry has no rows")
-                yield from rows
+                # Listed first: a malformed entry rejects the whole team.
+                yield from list(self._team_rows(team, team_id))
             except InvalidFixture as error:
                 yield _fail(error.rule_id, error.reason)
 

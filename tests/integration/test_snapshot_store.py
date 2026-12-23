@@ -26,6 +26,7 @@ from tests.detail_rows import (
     event,
     injury,
     lineup,
+    player_stats,
     stats,
     team_players,
 )
@@ -84,7 +85,7 @@ def counts(engine):
     return {t: query(engine, f"SELECT count(*) AS n FROM {t}")[0]["n"] for t in TABLES}
 
 
-def save(engine, endpoint, params, rows, days=0):
+def save(engine, endpoint, params, rows, days=0, stored=True):
     store = PostgresRawPayloadStore(engine)
     run_id = store.start_run("api_football", "synthetic")
     payload = RawPayload(
@@ -96,11 +97,11 @@ def save(engine, endpoint, params, rows, days=0):
         len(rows),
         list(rows),
     )
-    assert store.save(run_id, payload)
+    assert store.save(run_id, payload) is stored
 
 
-def detail(engine, kind, *rows, days=0, fixture=1000):
-    save(engine, f"fixtures/{kind}", {"fixture": fixture}, rows, days)
+def detail(engine, kind, *rows, days=0, fixture=1000, stored=True):
+    save(engine, f"fixtures/{kind}", {"fixture": fixture}, rows, days, stored)
 
 
 def injuries(engine, *rows, days=0):
@@ -142,7 +143,8 @@ def every_kind(engine, days=0):
     detail(engine, "events", event(10, kind="subst", assist=11), days=days)
     detail(engine, "statistics", stats(1, Fouls=0), stats(2, Fouls=None), days=days)
     detail(engine, "lineups", lineup(1), lineup(2, (20,), (21,)), days=days)
-    detail(engine, "players", team_players(1), days=days)
+    away = team_players(2, player_stats(20))
+    detail(engine, "players", team_players(1), away, days=days)
 
 
 def test_every_kind_is_published_and_a_replay_changes_nothing(season):
@@ -446,18 +448,69 @@ def test_an_all_empty_detail_is_rejected_and_hides_nothing(season, kind):
     # A fixture with nothing but the empty payload is not covered either.
     detail(season, kind, *empty_teams(kind), fixture=1001, days=1)
     report = transform(season)
-    assert (report.added, report.quarantined) == (0, 4)
+    assert (report.added, report.quarantined) == (0, 2)
     assert query(season, current) == before
-    assert counts(season) == found | {"bronze.quarantine": 4}
+    assert counts(season) == found | {"bronze.quarantine": 2}
     assert {
         r["rule_id"] for r in query(season, "SELECT rule_id FROM bronze.quarantine")
     } == {"DQ03"}
 
 
-def test_one_empty_team_is_quarantined_and_the_rest_published(season):
-    detail(season, "lineups", lineup(1), empty_teams("lineups")[1])
+def partial_detail(kind, variant):
+    """Team 1 is usable; team 2 is empty, absent or has only rejected rows."""
+    full, rejected = {
+        "statistics": (stats(1, Fouls=9), stats(2, Fouls=-1)),
+        "lineups": (lineup(1, (12,), ()), lineup(2, (0,), ())),
+        "players": (
+            team_players(1, player_stats(12)),
+            team_players(2, player_stats(0)),
+        ),
+    }[kind]
+    other = {"empty": [empty_teams(kind)[1]], "absent": [], "rejected": [rejected]}
+    return [full, *other[variant]]
+
+
+@pytest.mark.parametrize("variant", ["empty", "absent", "rejected"])
+@pytest.mark.parametrize("kind", ["statistics", "lineups", "players"])
+def test_a_partial_detail_does_not_replace_a_complete_one(season, kind, variant):
+    every_kind(season)
+    transform(season)
+    view = {
+        "statistics": "current_fixture_statistics",
+        "lineups": "current_fixture_lineups",
+        "players": "current_player_statistics",
+    }[kind]
+    current = f"SELECT * FROM silver.{view} ORDER BY row_no"
+    coverage = "SELECT * FROM metadata.coverage ORDER BY capability, observed_at"
+    before, covered = query(season, current), query(season, coverage)
+    found = counts(season)
+    detail(season, kind, *partial_detail(kind, variant), days=1)
     report = transform(season)
-    assert (report.added, report.quarantined) == (2, 1)
+    assert report.added == 0 and report.created == 0
+    assert query(season, current) == before
+    assert query(season, coverage) == covered
+    quarantined = query(season, "SELECT * FROM bronze.quarantine")
+    assert [r["rule_id"] for r in quarantined if r["row_index"] is None] == ["DQ03"]
+    assert counts(season) == found | {"bronze.quarantine": len(quarantined)}
+
+
+def test_events_and_injuries_of_one_team_are_published(season):
+    injuries(season, injury(10))
+    detail(season, "events", event(10))
+    report = transform(season)
+    assert (report.added, report.quarantined) == (2, 0)
+
+
+def test_a_late_detail_after_a_discarded_repeat_is_not_current(season):
+    detail(season, "events", event(10))
+    detail(season, "events", event(10), days=3, stored=False)
+    transform(season)
+    detail(season, "events", event(12), days=1)
+    transform(season)
+    assert players_in(season, "current_fixture_events") == ["10"]
+    [current] = query(season, "SELECT * FROM silver.current_fixture_events")
+    assert current["observed_at"] == NOW + timedelta(days=3)
+    assert counts(season)["silver.snapshots"] == 3
 
 
 def test_content_that_returns_is_current_again_without_new_rows(season):
