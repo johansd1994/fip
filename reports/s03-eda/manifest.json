@@ -1,0 +1,101 @@
+{
+  "content": {
+    "git": {
+      "commit": "86476c450e81807abbc40b4aacff94182972527e",
+      "dirty": false
+    },
+    "metric_version": "team_match_metrics-1",
+    "seed": 42,
+    "bootstrap_replicates": 1000,
+    "cohort": {
+      "provider": "api_football",
+      "competitions": {
+        "39": {
+          "name": "Premier League",
+          "cup": false
+        },
+        "140": {
+          "name": "La Liga",
+          "cup": false
+        },
+        "135": {
+          "name": "Serie A",
+          "cup": false
+        },
+        "61": {
+          "name": "Ligue 1",
+          "cup": false
+        },
+        "78": {
+          "name": "Bundesliga",
+          "cup": false
+        },
+        "2": {
+          "name": "Champions League",
+          "cup": true
+        },
+        "3": {
+          "name": "Europa League",
+          "cup": true
+        }
+      },
+      "seasons": {
+        "2022": "train",
+        "2023": "validation",
+        "2024": "test"
+      },
+      "sealed_seasons": [
+        "2024"
+      ],
+      "main": "regular_season of the leagues",
+      "apart": [
+        "relegation of the leagues",
+        "every stage of the cups"
+      ]
+    },
+    "sql": {
+      "coverage": "808da873666b5bd59c989c5563338c31797a0c50670fc16647d2072bef8becb1",
+      "statuses": "04bc9f07f606e05d9670fa746a4b7ad840fefcc6dfe9edda8b69cb18f4dd9bd0",
+      "team_matches": "4cd62f0ff1ac37af9acec105b3db8d25d540ceafaf0e0ffe7e6ddf70aa869ee5",
+      "quality": "7a24932e080bb531b41b21f34eec1c78e4122f4e39d81c2901e73af0f07d781c",
+      "results": "7514b523b864d387692216b8d60923d6b947c007f911e325ccd8d3dcef9256c5",
+      "observed": "26de33e45342715d32aad749e8dfed5cc1d7a515cc1f7ddf6c001181fe9010b9",
+      "payloads": "89ad23520ddc395d270a0488dfa3a32bdc49b112dd9ea443fe40ebc93ba51fcc",
+      "gold_source": "e1f4f3546753273442203f4c10f9ed7cd4a29bb9262da9024a67f059f2b4b277"
+    },
+    "source": {
+      "provider": "API-Football",
+      "payloads": 44,
+      "payloads_sha256": "f8f5afba83b3677256c030dfab9a998181a8a4283d66cb947ef9ab03b1dd6033",
+      "observed_from": "2026-12-23",
+      "observed_to": "2026-12-23"
+    },
+    "counts": {
+      "fixtures": 6667,
+      "main": 5330,
+      "relegation": 11,
+      "cups": 1326,
+      "other": 0,
+      "with_metrics": 6667,
+      "open_results": 4363
+    },
+    "quality": {
+      "duplicate_external_ids": 0,
+      "duplicate_matches": 0,
+      "without_revision": 0,
+      "finished_without_score": 0,
+      "gold_out_of_date": 0,
+      "open_quarantine": 0,
+      "open_mapping_reviews": 8
+    },
+    "outputs": {
+      "report.md": "ae272880d8cf3bcbc8d12bd38826695d4fabc78912ec03f8d1a69df85665a953",
+      "goals_per_match.png": "c1af7b1b959067c7d7aa778d11381b96fd03c0d74fb6c18660d21003b08902ee",
+      "outcome_shares.png": "739689c1504762b8bb84197119e640663ca0084ef5db3007b87b4b8923dfef1f",
+      "goal_distribution.png": "6e3b72e4a01d1a8bae9ac11f497bd5200fa2e1d95a69c9ef44bfb829852de8a5",
+      "goals_by_month.png": "58523263fd8c1c69338e2a917ff10abb15849b5f8ea763d3f558718b6a87bb1d"
+    }
+  },
+  "content_sha256": "20b1a50fca193c84d0d0d318a5e18ea66005f1d8488505457a9d23ba12097738",
+  "generated_at": "2026-12-23T22:27:54.762681+00:00"
+}
