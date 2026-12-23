@@ -7,7 +7,7 @@ Duración propuesta: 1–2 semanas por sprint como referencia, no compromiso. S0
 | [01](sprints/01-source-integration/README.md) | Data Source Integration | S00 | Adaptadores, manifest de datos, coverage report, metadata/bronze inicial, fixtures de contrato, permisos. | Completado |
 | [02](sprints/02-data-engineering/README.md) | Data Engineering | S01 | DDL/migrations, ORM, pipelines, DQ report, data dictionary físico y muestra autorizada. | Aceptado |
 | [03](sprints/03-exploratory-analysis/README.md) | Exploratory Data Analysis | S02 | Notebook EDA, reporte de calidad/cohorte, gold marts iniciales, bocetos de KPIs. | Aceptado |
-| [04](sprints/04-feature-engineering/README.md) | Feature Engineering | S02,S03 | Feature builder, schema catalog, dataset manifests, split plan, leakage report. | En revisión |
+| [04](sprints/04-feature-engineering/README.md) | Feature Engineering | S02,S03 | Feature builder, schema catalog, dataset manifests, split plan, leakage report. | Aceptado |
 | [05](sprints/05-statistical-models/README.md) | Statistical Models | S04 | Baselines, reporte backtest, model cards y predicción derivada. | Pendiente |
 | [06](sprints/06-machine-learning/README.md) | Machine Learning + MLOps | S04,S05 | Training/eval, MLflow runs, model registry, model cards y benchmark. | Pendiente |
 | [07](sprints/07-backend-api/README.md) | Backend API | S02,S03,S05,S06 | API routers, OpenAPI snapshot, API test report y ejemplos reales/sintéticos etiquetados. | Pendiente |
