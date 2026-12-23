@@ -42,6 +42,9 @@ def test_reads_only_season_files_in_name_order(tmp_path):
         GOOD | {"results": "1"},
         GOOD | {"response": {}},
         '{"observed_at": "2026-01-10T07:00:00Z", "results": 1, "response": [NaN]}',
+        '{"observed_at": "2026-01-10T07:00:00Z", "results": 1, "response": [1e400]}',
+        '{"observed_at": "2026-01-10T07:00:00Z", "results": 1, "response": [-1e400]}',
+        GOOD | {"observed_at": "0001-01-01T00:00:00+05:00"},
     ],
 )
 def test_unreadable_file_has_no_payload(tmp_path, content):

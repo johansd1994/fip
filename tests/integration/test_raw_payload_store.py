@@ -236,6 +236,82 @@ def test_exhausted_daily_budget_exits_stopped(engine, policy, capsys):
     assert len(rows(engine, "bronze.raw_payloads")) == 1
 
 
+def season_file(directory, league, extra="1"):
+    body = json.dumps(
+        {
+            "observed_at": NOW.isoformat(),
+            "results": 1,
+            "response": [season_rows(league, 2024)[0] | {"extra": "EXTRA"}],
+        }
+    ).replace('"EXTRA"', extra)
+    (directory / f"fixtures_{league}_2024.json").write_text(body, encoding="utf-8")
+
+
+@pytest.mark.parametrize("extra", ["1e400", '"a\\u0000b"', '"\\ud800"'])
+def test_import_skips_an_unstorable_file_and_continues(
+    engine, policy, tmp_path, capsys, extra
+):
+    season_file(tmp_path, 140, extra)  # sorts before the good one
+    season_file(tmp_path, 39)
+    code = cli.main(
+        ["import-local", "--dir", str(tmp_path)],
+        settings=app_settings(engine),
+        policy_path=policy,
+    )
+    output = capsys.readouterr()
+    assert code == 1
+    assert "Archivo inválido, omitido: fixtures_140_2024.json" in output.err
+    assert "Guardados: 1." in output.out
+    [saved] = rows(engine, "bronze.raw_payloads")
+    assert saved["canonical_params"]["league"] == 39
+
+
+def plan_error(request):
+    if request.url.params["league"] != "39":
+        return reply(request)
+    return httpx.Response(
+        200,
+        json={
+            "errors": {"plan": KEY},
+            "results": 0,
+            "paging": {"current": 1, "total": 1},
+            "response": [],
+        },
+    )
+
+
+def test_plan_error_rejects_one_season_and_exits_failed(engine, policy, capsys):
+    code = cli.main(
+        ["seasons", "--execute"],
+        settings=app_settings(engine),
+        policy_path=policy,
+        transport=httpx.MockTransport(plan_error),
+    )
+    output = capsys.readouterr()
+    assert code == 1
+    assert "Rechazadas: 1" in output.out
+    assert "premier_league 2024: ProviderPlanError" in output.out
+    assert "La ingesta falló: ProviderPlanError." in output.err
+    assert KEY not in output.out + output.err
+    [saved] = rows(engine, "bronze.raw_payloads")
+    assert saved["canonical_params"]["league"] == 140
+
+
+def test_quota_stop_after_a_rejection_exits_stopped(engine, policy, capsys):
+    settings = app_settings(engine).model_copy(update={"api_football_daily_budget": 1})
+    code = cli.main(
+        ["seasons", "--execute"],
+        settings=settings,
+        policy_path=policy,
+        transport=httpx.MockTransport(plan_error),
+    )
+    output = capsys.readouterr().out
+    assert code == 3
+    assert "premier_league 2024: ProviderPlanError" in output
+    assert "Detenido por cuota" in output
+    assert [r["state"] for r in rows(engine, "metadata.ingestion_runs")] == ["stopped"]
+
+
 def test_minute_budget_waits_with_the_real_ledger(engine):
     clock = Clock()
     sleeps = []

@@ -1,5 +1,7 @@
 """Download or import season fixtures into the raw payload store."""
 
+import math
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -9,6 +11,7 @@ from uuid import UUID
 from src.application.errors import (
     DailyLimitReached,
     ProviderContractError,
+    ProviderPlanError,
     QuotaExceeded,
     RateLimited,
 )
@@ -30,6 +33,12 @@ _MINUTE_REASONS = frozenset(
 _MAX_WAITS_PER_SEASON = 5
 # Sleep a little past retry_at so an early wake does not burn another wait.
 _WAIT_MARGIN_SECONDS = 1.0
+# A changed provider contract must not burn the quota on every season.
+_MAX_CONSECUTIVE_REJECTIONS = 3
+# Far above any real payload, far below what the database parser can take.
+_MAX_DEPTH = 100
+# PostgreSQL jsonb accepts neither NUL nor unpaired surrogates.
+_UNSTORABLE_TEXT = re.compile("[\\x00\\ud800-\\udfff]")
 
 
 @dataclass(frozen=True)
@@ -37,6 +46,13 @@ class SeasonRequest:
     competition: str
     season: int
     params: Params
+
+
+@dataclass(frozen=True)
+class RejectedSeason:
+    competition: str
+    season: int
+    error: str  # exception class name only
 
 
 @dataclass(frozen=True)
@@ -50,6 +66,7 @@ class RunReport:
     pending: tuple[SeasonRequest, ...]
     retry_at: datetime | None = None
     error_code: str | None = None
+    rejected: tuple[RejectedSeason, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -95,6 +112,25 @@ def _fixture_id(row: object, params: Params) -> int:
     raise ProviderContractError("Unexpected fixture row")
 
 
+def _ensure_storable(value: object) -> None:
+    """Reject parsed JSON that cannot be stored, whatever its source."""
+    stack = [(value, 0)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > _MAX_DEPTH:
+            raise ProviderContractError("Content is nested too deeply")
+        if isinstance(item, str):
+            if _UNSTORABLE_TEXT.search(item):
+                raise ProviderContractError("Text holds unstorable characters")
+        elif isinstance(item, float):
+            if not math.isfinite(item):
+                raise ProviderContractError("Number is not finite")
+        elif isinstance(item, dict):
+            stack.extend((part, depth + 1) for pair in item.items() for part in pair)
+        elif isinstance(item, list):
+            stack.extend((part, depth + 1) for part in item)
+
+
 def validate_season(fetched: FetchedPayload, params: Params) -> list[Any]:
     """The rows of one complete season, or ProviderContractError."""
     rows = fetched.response
@@ -104,6 +140,7 @@ def validate_season(fetched: FetchedPayload, params: Params) -> list[Any]:
         raise ProviderContractError("Season answer is empty or incomplete")
     if len({_fixture_id(row, params) for row in rows}) != len(rows):
         raise ProviderContractError("Repeated fixture id")
+    _ensure_storable(rows)
     return rows
 
 
@@ -125,45 +162,60 @@ class IngestSeasons:
         run_id = self._store.start_run(self._provider.name, command)
         requests = stored = done = waits = 0
         state, retry_at, error_code = RunState.SUCCEEDED, None, None
+        rejected: list[RejectedSeason] = []
+        consecutive = 0
         try:
-            while done < len(pending):
-                params = pending[done].params
+            while done < len(pending) and consecutive < _MAX_CONSECUTIVE_REJECTIONS:
+                request = pending[done]
                 try:
-                    fetched = self._provider.fetch(params)
-                except QuotaExceeded as error:
-                    if (
-                        error.reason not in _MINUTE_REASONS
-                        or error.retry_at is None
-                        or waits == _MAX_WAITS_PER_SEASON
-                    ):
+                    try:
+                        fetched = self._provider.fetch(request.params)
+                    except QuotaExceeded as error:
+                        if (
+                            error.reason not in _MINUTE_REASONS
+                            or error.retry_at is None
+                            or waits == _MAX_WAITS_PER_SEASON
+                        ):
+                            raise
+                        waits += 1
+                        delay = (error.retry_at - self._clock()).total_seconds()
+                        self._sleep(max(delay, 0.0) + _WAIT_MARGIN_SECONDS)
+                        continue
+                    except Exception:
+                        requests += 1
                         raise
-                    waits += 1
-                    delay = (error.retry_at - self._clock()).total_seconds()
-                    self._sleep(max(delay, 0.0) + _WAIT_MARGIN_SECONDS)
-                    continue
-                except Exception:
                     requests += 1
-                    raise
-                requests += 1
-                rows = validate_season(fetched, params)
-                stored += self._store.save(
-                    run_id,
-                    RawPayload(
-                        self._provider.name,
-                        self._provider.endpoint,
-                        params,
-                        fetched.observed_at,
-                        PayloadSource.API,
-                        fetched.results,
-                        rows,
-                    ),
-                )
+                    rows = validate_season(fetched, request.params)
+                except (ProviderPlanError, ProviderContractError) as error:
+                    rejected.append(
+                        RejectedSeason(
+                            request.competition, request.season, type(error).__name__
+                        )
+                    )
+                    consecutive += 1
+                else:
+                    stored += self._store.save(
+                        run_id,
+                        RawPayload(
+                            self._provider.name,
+                            self._provider.endpoint,
+                            request.params,
+                            fetched.observed_at,
+                            PayloadSource.API,
+                            fetched.results,
+                            rows,
+                        ),
+                    )
+                    consecutive = 0
                 done += 1
                 waits = 0
         except (QuotaExceeded, RateLimited, DailyLimitReached) as error:
             state, retry_at = RunState.STOPPED, error.retry_at
         except Exception as error:
             state, error_code = RunState.FAILED, type(error).__name__
+        # A quota stop or a fatal error explains the end of the run better.
+        if rejected and state is RunState.SUCCEEDED:
+            state, error_code = RunState.FAILED, rejected[0].error
         self._store.finish_run(run_id, state, requests, stored, error_code)
         return RunReport(
             run_id,
@@ -173,6 +225,7 @@ class IngestSeasons:
             tuple(pending[done:]),
             retry_at,
             error_code,
+            tuple(rejected),
         )
 
 

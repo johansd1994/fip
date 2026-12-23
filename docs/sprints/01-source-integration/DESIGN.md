@@ -57,6 +57,8 @@ uv run python -m src.pipelines.ingestion.cli import-local --dir data/raw/api_foo
 - Alcance leído de `configs/policies.yaml`; sólo se piden temporadas que no estén guardadas.
 - Espera por límite de minuto; se detiene ante límite diario o 429 y continúa en la ejecución siguiente.
 - Valida página única, número de filas, liga, temporada e IDs únicos antes de guardar. Cada temporada se confirma por separado.
+- Una temporada rechazada por plan o contrato se informa y no frena a las demás; tres rechazos seguidos detienen la ejecución para no gastar cuota. Autenticación, red y base de datos la detienen de inmediato.
+- El contenido que PostgreSQL no puede guardar (números infinitos, NUL, sustitutos sueltos, más de 100 niveles) se trata como inválido.
 - Contenido idéntico no se duplica; contenido distinto se agrega como fila nueva.
 - Códigos de salida: 0 completo, 1 fallo, 2 configuración, 3 detenido por cuota.
 - Alias de cuenta único: `default`.

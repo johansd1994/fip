@@ -7,6 +7,9 @@ import pytest
 
 from src.application.errors import (
     DailyLimitReached,
+    ProviderAuthError,
+    ProviderContractError,
+    ProviderHTTPError,
     ProviderPlanError,
     ProviderUnavailable,
     QuotaExceeded,
@@ -14,8 +17,10 @@ from src.application.errors import (
 )
 from src.application.ingest_seasons import (
     IngestSeasons,
+    RejectedSeason,
     import_seasons,
     plan_pending,
+    validate_season,
 )
 from src.application.ports import (
     FetchedPayload,
@@ -183,12 +188,15 @@ GOOD = {"league": 1, "season": 2023}
         "not-a-list",
     ],
 )
-def test_invalid_season_is_a_contract_error_and_stores_nothing(bad):
+def test_invalid_season_is_rejected_and_the_next_ones_continue(bad):
     report, store, _, _ = execute(bad)
     assert report.state is RunState.FAILED
     assert report.error_code == "ProviderContractError"
-    assert store.saved == []
-    assert store.finished == [(RunState.FAILED, 1, 0, "ProviderContractError")]
+    assert report.rejected == (RejectedSeason("alpha", 2023, "ProviderContractError"),)
+    assert report.pending == ()
+    assert (report.request_count, report.stored_count) == (4, 3)
+    assert {"league": 1, "season": 2023} not in [p.params for p in store.saved]
+    assert store.finished == [(RunState.FAILED, 4, 3, "ProviderContractError")]
 
 
 @pytest.mark.parametrize(
@@ -240,8 +248,9 @@ def test_zero_minute_budget_stops_instead_of_waiting():
 @pytest.mark.parametrize(
     "error",
     [
-        ProviderPlanError("synthetic"),
+        ProviderAuthError("synthetic"),
         ProviderUnavailable("synthetic"),
+        ProviderHTTPError(500),
         RuntimeError("secret"),
     ],
 )
@@ -250,6 +259,79 @@ def test_other_errors_fail_with_the_class_name_only(error):
     name = type(error).__name__
     assert (report.state, report.error_code) == (RunState.FAILED, name)
     assert store.finished == [(RunState.FAILED, 1, 0, name)]
+    assert report.rejected == ()
+    assert len(report.pending) == 4
+
+
+def test_three_consecutive_rejections_end_the_run():
+    errors = [ProviderPlanError("x"), ProviderContractError("x")] * 2
+    report, store, provider, _ = execute(*errors)
+    assert len(provider.calls) == 3
+    assert (report.state, report.error_code) == (RunState.FAILED, "ProviderPlanError")
+    assert [r.error for r in report.rejected] == [
+        "ProviderPlanError",
+        "ProviderContractError",
+        "ProviderPlanError",
+    ]
+    assert keys(report.pending) == [("beta", 2022)]
+    assert store.finished == [(RunState.FAILED, 3, 0, "ProviderPlanError")]
+
+
+def test_a_successful_save_resets_the_rejection_count():
+    error = ProviderPlanError("x")
+    report, _, provider, _ = execute(
+        error, error, None, error, error, None, seasons=(2021, 2022, 2023)
+    )
+    assert len(provider.calls) == 6
+    assert (len(report.rejected), report.stored_count, report.pending) == (4, 2, ())
+
+
+def test_quota_stop_keeps_its_state_and_reports_rejections():
+    report, store, _, _ = execute(
+        ProviderPlanError("x"), QuotaExceeded(DenialReason.DAILY_BUDGET, NOW)
+    )
+    assert (report.state, report.error_code) == (RunState.STOPPED, None)
+    assert [(r.competition, r.season) for r in report.rejected] == [("alpha", 2023)]
+    assert keys(report.pending)[0] == ("beta", 2023)
+    assert store.finished == [(RunState.STOPPED, 1, 0, None)]
+
+
+def test_fatal_error_after_a_rejection_reports_the_fatal_code():
+    report, _, provider, _ = execute(ProviderPlanError("x"), ProviderUnavailable("x"))
+    assert len(provider.calls) == 2
+    assert (report.state, report.error_code) == (RunState.FAILED, "ProviderUnavailable")
+    assert [r.error for r in report.rejected] == ["ProviderPlanError"]
+    assert len(report.pending) == 3
+
+
+def nested(depth):
+    value = "x"
+    for _ in range(depth):
+        value = [value]
+    return value
+
+
+UNSTORABLE = {
+    "infinity": float("inf"),
+    "nan": float("nan"),
+    "nul": "a\x00b",
+    "lone-surrogate": "\ud800",
+    "nul-key": {"a\x00": 1},
+    "nested-list": [[{"x": float("-inf")}]],
+    "too-deep": nested(500),
+}
+
+
+@pytest.mark.parametrize("value", UNSTORABLE.values(), ids=UNSTORABLE.keys())
+def test_unstorable_content_is_a_contract_error(value):
+    bad = row(1, 2023, 1) | {"extra": value}
+    with pytest.raises(ProviderContractError):
+        validate_season(fetched(GOOD, rows=[bad]), GOOD)
+
+
+def test_ordinary_unicode_and_numbers_are_storable():
+    good = row(1, 2023, 1) | {"extra": ["Atlético \U0001f600", 1.5, None, True]}
+    assert validate_season(fetched(GOOD, rows=[good]), GOOD) == [good]
 
 
 def test_import_keeps_observed_at_and_skips_invalid_files():

@@ -150,6 +150,10 @@ def _seasons(
         f"Pendientes: {len(report.pending)}."
     )
     _print_pending(report.pending)
+    if report.rejected:
+        print(f"Rechazadas: {len(report.rejected)}.")
+        for rejected in report.rejected:
+            print(f"  {rejected.competition} {rejected.season}: {rejected.error}")
     if report.state is RunState.STOPPED:
         retry = "sin fecha de reintento"
         if report.retry_at is not None:
