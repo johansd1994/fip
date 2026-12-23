@@ -1,6 +1,6 @@
 # Sprint 03 — Exploratory Data Analysis
 
-Estado: listo para aceptación del usuario; iniciado el 2026-12-23. Resultado en [REVIEW](REVIEW.md).
+Estado: aceptado por el usuario el 2026-12-23. Resultado en [REVIEW](REVIEW.md) y [reporte](../../../reports/s03-eda/report.md).
 ## Objetivo
 Comprender calidad y distribución antes de definir features.
 ## Dependencias

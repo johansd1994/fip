@@ -1,5 +1,5 @@
 # Sprint 03 — Review
-Estado: LISTO PARA ACEPTACIÓN. Evidencia al 2026-12-23. La migración 0008 y las métricas están aplicadas a la base principal, con respaldo previo y sin cambios en bronze ni silver. El reporte generado desde ella coincide con el de la copia temporal usada para validar.
+Estado: ACEPTADO por el usuario. Fecha: 2026-12-23. La migración 0008 y las métricas están aplicadas a la base principal, con respaldo previo y sin cambios en bronze ni silver. El reporte generado desde ella coincide con el de la copia temporal usada para validar.
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
 | A03-01 | Dos ejecuciones sobre los 6.667 partidos: mismo hash de contenido; reporte y gráfico mensual comparados byte a byte. El manifest registra commit, SQL, payloads, cohorte y seed | PASS |
@@ -27,7 +27,7 @@ Funciones en `src/analytics`, tabla `gold.team_match_metrics` (migración 0008),
 - El manifest se escribe al final: si falta, la ejecución quedó incompleta. Probado con un fallo de escritura.
 - Calidad: 0 duplicados, 0 partidos sin marcador, 0 en cuarentena y 8 revisiones de mapeo abiertas.
 ## Documentación y diseño
-[DESIGN](DESIGN.md), [BACKLOG](BACKLOG.md) y [modelo de datos](../../data/02-data-model.md).
+[Reporte definitivo](../../../reports/s03-eda/report.md), con gráficas y manifest; [DESIGN](DESIGN.md), [BACKLOG](BACKLOG.md) y [modelo de datos](../../data/02-data-model.md).
 ## Riesgos, deuda y acciones
 - Tiros y xG existen en cuatro partidos: no se analizan ni pueden ser features todavía.
 - Los resultados de 2023/24 ya se miraron en este análisis: la validación sirve para elegir, no para estimar el error final.
@@ -35,4 +35,4 @@ Funciones en `src/analytics`, tabla `gold.team_match_metrics` (migración 0008),
 - Las métricas no registran una ejecución en `metadata.ingestion_runs`; se identifican por versión y `computed_at`.
 - La temporada 2025/26 y la actual no están disponibles en el plan gratuito.
 ## Aceptación
-Pendiente de revisión del usuario; no se autoriza el siguiente sprint automáticamente.
+Aceptado por el usuario el 2026-12-23. La comparación entre fuentes queda para S10. El usuario autorizó iniciar Sprint 04 por el diseño.
