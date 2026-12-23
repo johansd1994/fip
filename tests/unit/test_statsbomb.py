@@ -196,6 +196,19 @@ def test_replay_is_local_and_identical(tmp_path):
     assert manifest(tmp_path) == recorded
 
 
+def test_manifest_keeps_earlier_files_for_offline_replay(tmp_path):
+    first, _ = make(tmp_path, reply([MATCH]), reply(EVENTS), reply(LINEUPS))
+    parsed = (first.matches(1, 2), first.events(10), first.lineups(10))
+    assert sorted(manifest(tmp_path)["files"]) == [
+        "data/events/10.json",
+        "data/lineups/10.json",
+        "data/matches/1/2.json",
+    ]
+    second, requests = make(tmp_path)
+    assert (second.matches(1, 2), second.events(10), second.lineups(10)) == parsed
+    assert requests == []
+
+
 def populated(tmp_path):
     make(tmp_path, reply([COMPETITION]))[0].competitions()
     return tmp_path / COMMIT / "data" / "competitions.json"

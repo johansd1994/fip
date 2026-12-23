@@ -35,7 +35,7 @@ Fuente: texto de https://www.api-football.com/terms aportado por el usuario el 2
 | Calidad | Datos "tal cual", con posibles errores | Reglas de calidad de datos |
 | Almacenamiento local y ML | **No mencionados**: ni autorizados ni prohibidos expresamente | Interpretación: uso personal local. Revisar antes de publicar datos o modelos |
 
-Datos técnicos de resúmenes de búsqueda, por confirmar en la primera respuesta: 100 solicitudes/día y 10/min; cabeceras `x-ratelimit-requests-remaining` (día) y `X-RateLimit-Remaining` (minuto); `/status` no consumiría cuota diaria, aunque FIP lo cuenta; `/fixtures?ids=` aceptaría hasta 20 partidos con detalle, según plan.
+Comprobado el 2026-12-22 (ver [cobertura](06-coverage.md)): 100/día, cabeceras de saldo y `ids` no disponible en Free. Datos previos de resúmenes de búsqueda: 100 solicitudes/día y 10/min; cabeceras `x-ratelimit-requests-remaining` (día) y `X-RateLimit-Remaining` (minuto); `/status` no consumiría cuota diaria, aunque FIP lo cuenta; `/fixtures?ids=` aceptaría hasta 20 partidos con detalle, según plan.
 
 ## Estado
 - StatsBomb: revisado; uso local, no comercial y sin redistribución.

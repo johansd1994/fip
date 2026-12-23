@@ -16,7 +16,7 @@ data_sources:
     enabled: false
 scope:
   timezone: America/Bogota
-  # Provider IDs are resolved and verified in S01.
+  # API-Football IDs verified 2026-12-22; see docs/data/06-coverage.md.
   league_allowlist:
     - premier_league
     - la_liga
@@ -25,7 +25,7 @@ scope:
     - bundesliga
     - uefa_champions_league
     - uefa_europa_league
-  season_allowlist: []
+  season_allowlist: [2022, 2023, 2024]  # Free plan limit.
 features:
   pre_match_cutoff_minutes: 60
   history_windows: [5, 10, 15]

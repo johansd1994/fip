@@ -15,11 +15,12 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Revisar y aceptar S00.
 - [x] Autorizar el inicio de S01 (términos y control de cuota).
 - [x] Confirmar términos de API-Football.
-- [ ] Cargar la clave y autorizar llamadas reales.
+- [x] Cargar la clave y autorizar llamadas reales.
+- [ ] Medir lesiones, detalle por partido y latencia.
 
 | Decisión abierta | Gate |
 |---|---|
-| Temporadas accesibles en el plan Free y permisos de almacenamiento | S01 |
+| Estrategia ante el hueco 2025/26 y la temporada actual en Free | S03/S05 |
 | Commit StatsBomb, atribución y competiciones coincidentes | S01 |
 | Cobertura real de lesiones y correspondencia de IDs | S01/S02 |
 | Tamaño, ventana, split y baselines de evaluación | S03/S04 |

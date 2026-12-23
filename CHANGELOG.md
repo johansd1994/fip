@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Cobertura real medida: Free permite temporadas 2022–2024; calendarios descargados sólo en local.
 - Lector de StatsBomb Open Data con commit fijo y manifest verificable, probado con datos sintéticos.
 - Control de cuota: usa el saldo por minuto informado y tolera cabeceras anómalas.
 - Términos de API-Football revisados; cuenta sólo en su dashboard.

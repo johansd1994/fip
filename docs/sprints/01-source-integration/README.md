@@ -1,6 +1,6 @@
 # Sprint 01 — Data Source Integration
 
-Estado: en curso desde 2026-12-22; autorizados términos y control de cuota. Sin llamadas reales a API-Football.
+Estado: en curso desde 2026-12-22; términos, control de cuota, lector StatsBomb y primeras descargas reales autorizadas por el usuario.
 ## Objetivo
 Demostrar acceso autorizado y cobertura de una cohorte piloto.
 ## Dependencias

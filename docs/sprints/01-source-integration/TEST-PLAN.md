@@ -4,8 +4,8 @@ Estado parcial al 2026-12-22; detalle en [REVIEW](REVIEW.md). Usar fixtures sint
 |---|---|---|---|
 | A01-01 | Permisos, fuente, commit y cohorte documentados | Revisión manual terms + coverage; si no autorizado sólo sintético y estado blocked. | PARCIAL |
 | A01-02 | Cuotas y errores controlados | Mock 429, timeout, 401, empty, envelope errors, pagination. Ninguna retry fuera de budget. | PASS sintético |
-| A01-03 | Manifest y raw rastreable sin secretos | Replay hash igual, ledger observa todos intentos; comparar sample real autorizado y schema. | PARCIAL: sintético, falta muestra real |
-| A01-04 | Límites de lesiones/live explícitos | Coverage matrix con unknown; informe de latencia observada o no medida. | PENDING |
+| A01-03 | Manifest y raw rastreable sin secretos | Replay hash igual, ledger observa todos intentos; comparar sample real autorizado y schema. | PARCIAL: StatsBomb validado con muestra real; falta manifest de API-Football |
+| A01-04 | Límites de lesiones/live explícitos | Coverage matrix con unknown; informe de latencia observada o no medida. | PARCIAL |
 ## Checks transversales
 - Ruff, Black, pytest (unit), integration cuando aplique y tests API/contratos.
 - Si cambia frontend: npm run typecheck, npm test, npm run build y capturas/e2e cuando esté disponible.
