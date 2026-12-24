@@ -3,7 +3,6 @@
 from matplotlib import style
 
 from src.ml.baselines.contract import OUTCOMES
-from src.ml.evaluation.walk import ORDER
 from src.pipelines.models.summary import ALL, Summary
 from src.pipelines.reporting.charts import new_figure, png
 
@@ -19,6 +18,12 @@ LABELS = {
     "m2": "M2 Poisson",
     "m3": "M3 Dixon-Coles",
     "m4": "M4 Logística",
+    "m5": "M5 XGBoost",
+    "m6": "M6 LightGBM",
+    "m5_elo": "M5 XGBoost, sólo Elo",
+    "m5_all": "M5 XGBoost, todas las activas",
+    "m6_elo": "M6 LightGBM, sólo Elo",
+    "m6_all": "M6 LightGBM, todas las activas",
 }
 OUTCOME_NAMES = {"H": "Local", "D": "Empate", "A": "Visitante"}
 
@@ -26,7 +31,8 @@ OUTCOME_NAMES = {"H": "Local", "D": "Empate", "A": "Visitante"}
 def _log_loss(summary: Summary) -> bytes:
     """One series: a dot and its interval per model, no legend."""
     figure, [axis] = new_figure()
-    for x, name in enumerate(ORDER):
+    order = tuple(summary.official)
+    for x, name in enumerate(order):
         found = summary.official[name][ALL].log_loss
         assert found.value is not None
         if found.low is not None and found.high is not None:
@@ -40,8 +46,8 @@ def _log_loss(summary: Summary) -> bytes:
             color=_INK,
             fontsize=9,
         )
-    axis.set_xticks(range(len(ORDER)), [LABELS[name] for name in ORDER])
-    axis.set_xlim(-0.5, len(ORDER) - 0.3)
+    axis.set_xticks(range(len(order)), [LABELS[name] for name in order])
+    axis.set_xlim(-0.5, len(order) - 0.3)
     axis.set_ylabel("LogLoss (menor es mejor)")
     axis.set_title(f"LogLoss sin calibrar, IC 95 % (n={len(summary.matches)})")
     return png(figure)
@@ -49,9 +55,12 @@ def _log_loss(summary: Summary) -> bytes:
 
 def _calibration(summary: Summary) -> bytes:
     figure, axes = new_figure(len(OUTCOMES), 14)
+    order = tuple(summary.official)
+    n = len(order)  # strict: a model without its own style is an error
+    styles = list(zip(order, _COLOURS[:n], _MARKERS[:n], strict=True))
     for axis, outcome in zip(axes, OUTCOMES, strict=True):
         axis.plot((0, 1), (0, 1), color=_REFERENCE, linewidth=1, linestyle="--")
-        for name, colour, marker in zip(ORDER, _COLOURS, _MARKERS, strict=True):
+        for name, colour, marker in styles:
             bins = [b for b in summary.reliability[name][outcome] if b.n >= _MIN_BIN]
             axis.plot(
                 [b.predicted for b in bins],

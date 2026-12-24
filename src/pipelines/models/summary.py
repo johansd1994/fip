@@ -104,7 +104,56 @@ def _goals(matches: Sequence[Match], result: Evaluation, name: str) -> Goals:
     )
 
 
-def summarise(data_matches: Sequence[Match], result: Evaluation) -> Summary:
+def paired_difference(
+    matches: Sequence[Match], result: Evaluation, candidate: str, current: str
+) -> Mean:
+    """LogLoss of the candidate minus the current model, match by match."""
+
+    def one(match: Match) -> float:
+        assert match.outcome is not None
+        found = [
+            log_loss(
+                result.predictions[name][match.fixture_id].probabilities, match.outcome
+            )
+            for name in (candidate, current)
+        ]
+        return found[0] - found[1]
+
+    return _mean(matches, one)
+
+
+def ablation(
+    matches: Sequence[Match],
+    result: Evaluation,
+    variants: Sequence[tuple[str, str]],
+) -> list[dict[str, Any]]:
+    """`variants` are (model, base); the base has no difference to itself."""
+    rows = []
+    for name, base in variants:
+        found = _scores(
+            matches, lambda m: result.predictions[name][m.fixture_id].probabilities
+        )
+        difference = (
+            None if name == base else paired_difference(matches, result, name, base)
+        )
+        rows.append(
+            {
+                "model": name,
+                "log_loss": asdict(found.log_loss),
+                "difference": None if difference is None else asdict(difference),
+            }
+        )
+    return rows
+
+
+def summarise(
+    data_matches: Sequence[Match],
+    result: Evaluation,
+    order: Sequence[str] = ORDER,
+    compared: Sequence[str] | None = None,
+) -> Summary:
+    """`order` is what gets reported; `compared`, what the decision rule reads."""
+    compared = order if compared is None else compared
     matches = tuple(
         m
         for m in data_matches
@@ -123,7 +172,7 @@ def summarise(data_matches: Sequence[Match], result: Evaluation) -> Summary:
 
     scores = {
         name: {key: _scores(found, official(name)) for key, found in groups.items()}
-        for name in ORDER
+        for name in order
     }
     curves = {
         name: {
@@ -133,21 +182,11 @@ def summarise(data_matches: Sequence[Match], result: Evaluation) -> Summary:
             )
             for i, outcome in enumerate(OUTCOMES)
         }
-        for name in ORDER
+        for name in order
     }
-
-    def difference(candidate: str, current: str) -> Mean:
-        def one(match: Match) -> float:
-            assert match.outcome is not None
-            return log_loss(official(candidate)(match), match.outcome) - log_loss(
-                official(current)(match), match.outcome
-            )
-
-        return _mean(matches, one)
-
-    losses = {name: scores[name][ALL].log_loss.value for name in ORDER}
+    losses = {name: scores[name][ALL].log_loss.value for name in compared}
     flags: dict[str, dict[str, int]] = {}
-    for name in ORDER:
+    for name in order:
         found: dict[str, int] = {}
         for match in matches:
             for flag in result.predictions[name][match.fixture_id].flags:
@@ -156,13 +195,13 @@ def summarise(data_matches: Sequence[Match], result: Evaluation) -> Summary:
     return Summary(
         matches,
         scores,
-        {name: _scores(matches, calibrated(name)) for name in ORDER},
-        {name: _goals(matches, result, name) for name in GOAL_MODELS},
+        {name: _scores(matches, calibrated(name)) for name in order},
+        {name: _goals(matches, result, name) for name in GOAL_MODELS if name in order},
         curves,
         decide(
-            ORDER,
+            compared,
             {name: value for name, value in losses.items() if value is not None},
-            difference,
+            lambda a, b: paired_difference(matches, result, a, b),
         ),
         flags,
     )
@@ -181,7 +220,8 @@ def counts(
             "block": block.key,
             "n": sizes[block.key],
             "temperature": {
-                name: result.temperatures[name].get(block.key) for name in ORDER
+                name: found.get(block.key)
+                for name, found in result.temperatures.items()
             },
         }
         for block in blocks

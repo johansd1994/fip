@@ -1,16 +1,88 @@
-# Sprint 06 — Diseño técnico y visual
-Estado: especificación inicial; antes de código revisar con estado existente y registrar modificaciones.
+# Sprint 06 — Diseño técnico
+Estado: aprobado por el usuario el 2026-12-23. La apertura de 2024/25 exige una autorización aparte.
 
-## Diseño técnico
-Train CLI con experiment config; pipelines train-only transforms; MLflow local con artifacts en disco, registry DB ml.model_versions + metrics + champion. Promotion manual transaccional por target/phase; inference carga artefacto verificado y fallback. Plan RF/CatBoost sólo si justificado.
-## Diseño UX / criterio visual
-Model Lab: tabla comparativa LogLoss/Brier/MAE, calibration curve, cohort/split, runtime, model detail y promoción explícita.
-## Integración
-- Revisar [arquitectura](../../architecture/01-system.md), [módulos](../../architecture/03-modules.md), [modelo data](../../data/02-data-model.md), [contrato API](../../api/01-contract.md), [UX/UI](../../design/01-ux-ui.md) y ADR relevantes.
-- Fuente/versión/cutoff explícitos, errores visibles, no datos inventados. Cambios de esquema con migración, cambios de features con versión y cambios de contrato con pruebas.
-- Diseño visual base: [prototipo](../../design/prototype.html). Cuando aplique UI, actualizar pantallas y capturas; si sprint no tiene UI, entregar esquema CLI/reporte y no fingir dashboard listo.
+## Pregunta
+¿Un modelo de boosting mejora a M1 Elo (LogLoss 0,9829 en 1.752 partidos de 2023/24)? «No» es un resultado válido: S05 mostró que tres modelos más complejos no lo superaron.
+
+## Candidatos
+| Modelo | Entrada | Observación |
+|---|---|---|
+| M5 XGBoost | Las 15 features con cobertura suficiente, como M4 | Árboles poco profundos |
+| M6 LightGBM | Las mismas | Árboles poco profundos |
+
+Los faltantes se pasan como faltantes: no se imputan ni se convierten en cero. CatBoost y Random Forest quedan fuera.
+
+**Ablación, sólo informativa:** los mismos hiperparámetros con tres conjuntos: sólo Elo, 15 features y las 23. Muestra qué aporta cada grupo y no decide.
+
+## Protocolo, fijado antes de ver resultados
+- Mismos bloques, partidos, cortes y métricas de S05. Los hiperparámetros se eligen sólo con enero a junio de 2023.
+- Grilla de ambos: 100, 200 o 400 árboles; tasa 0,03; profundidad 2 o 3 (3 o 7 hojas en LightGBM); mínimo por hoja 20 o 60. Son 12 combinaciones por modelo. Semilla 42 y un hilo por ajuste. Sin parada temprana, que exigiría otra partición.
+- Si la elección queda en un borde de la grilla, se informa; la grilla no se amplía.
+- Comparación oficial sin calibrar; la calibrada por temperatura es secundaria.
+- **Regla de promoción:** se compara en orden M1 → M5 → M6. Un candidato reemplaza al elegido sólo si su LogLoss es menor y el IC del 95 % de la diferencia pareada excluye el cero. Si ninguno lo logra, M1 es el campeón.
+
+## Evaluación final con 2024/25
+La temporada sigue sellada durante todo el desarrollo. El comando `final` se construye y se prueba con datos sintéticos, y exige una autorización explícita del usuario para usarse con datos reales.
+
+- Se abre **una vez**, con código, hiperparámetros y campeón ya congelados y subidos.
+- Usa bloques mensuales, reajustando con lo conocido a cada corte, e informa todos los modelos.
+- Sirve para medir, no para elegir: si otro modelo resulta mejor allí, se informa sin cambiar el campeón. Si el campeón no mejora a M0 con un IC que excluya el cero, se retira y M0 ocupa su lugar.
+- Antes de abrir hay que ampliar las features y los controles de temporada a 2024/25; esa apertura queda registrada.
+- **Consecuencia:** después no queda una temporada limpia. S11 y S12 sólo podrían comparar en forma exploratoria. Hoy el costo es bajo, porque las temporadas completas de StatsBomb no coinciden con 2022/23 a 2024/25.
+- La exposición previa documentada en S03 (medias de goles y proporciones de 2024/25) se declara en el reporte.
+
+## Registro de modelos
+Migración 0010, esquema `ml`:
+
+| Tabla | Contenido |
+|---|---|
+| `ml.model_versions` | Familia, objetivo, fase, estado (candidate, champion, retired), hashes de dataset, esquema y artefacto, commit y run de MLflow |
+| `ml.model_metrics` | Métrica por versión, split y segmento, con n e intervalo |
+| `ml.model_promotions` | Historial append-only: quién reemplaza a quién, fecha y motivo |
+
+- Un índice único parcial permite un solo campeón por objetivo y fase.
+- Promover y volver atrás son manuales y transaccionales. Antes de promover se verifican hashes, esquema de features y que el modelo cargado reproduzca sus predicciones.
+- `predict` usa el campeón. Si el artefacto falta o no coincide, usa M0 con aviso visible.
+- `ml.predictions` se aplaza a S07, su primer consumidor.
+
+## MLflow
+- Registra parámetros, métricas y artefactos de cada corrida en una base SQLite local bajo `artifacts/mlflow`, ignorada por Git. El campeón lo decide PostgreSQL, no MLflow.
+- MLflow envía estadísticas de uso por defecto desde la 3.2. El código las desactiva antes de importarlo (`MLFLOW_DISABLE_TELEMETRY` y `DO_NOT_TRACK`) y una prueba lo comprueba.
+- Los modelos se guardan en JSON (XGBoost) y texto (LightGBM), nunca en pickle.
+- La interfaz de MLflow es opcional y sólo escucha en `127.0.0.1`.
+
+## Dependencias
+Grupo `ml` ya declarado, sin servicios de pago. Prueba con datos sintéticos (3.500 filas, 23 columnas, 200 árboles) en un entorno aparte con Python 3.12:
+
+| Librería | Resultado |
+|---|---|
+| XGBoost 3.5.0 | 2,7 s por ajuste, repetible, mismo resultado al recargar |
+| LightGBM 4.7.0 | 1,0 s por ajuste, repetible, mismo resultado al recargar |
+| MLflow 3.19.0 | Funciona con SQLite; el primer uso tardó 21 s |
+
+`mlflow` se importa sólo al registrar, para no demorar los demás comandos.
+
+## Fuera de alcance
+Interfaz Model Lab (S08), API (S07), modelos en vivo (S09) y llamadas al proveedor. El plan Free no incluye la temporada actual, así que todavía no se predicen partidos futuros.
+
+También se corrige el pendiente de S05: el aviso de versión de `predict` comparará el código de los modelos, no cualquier commit.
+
+## Entregas
+1. Boosting, ablación y comparación con datos reales de 2023/24.
+2. MLflow, migración 0010, registro, promoción y vuelta atrás.
+3. Comando `final` probado con datos sintéticos. **Pausa: autorización para abrir 2024/25.**
+4. Evaluación final, reporte y fichas.
 
 ## Riesgos
-Overfitting/recursos; usar smaller search o baseline; no prometer mejora.
-## Validación del diseño
-Registrar cambios respecto a esta propuesta, diagramas/decisiones y ejemplos de contratos antes de implementar. Revisar dependencias de S04,S05, pruebas y cobertura.
+- Unos 1.800 partidos de entrenamiento son pocos para boosting: puede sobreajustar. Por eso los árboles son chicos y la grilla corta.
+- 2023/24 ya se usó para elegir M1; seguir comparando allí favorece un poco al ganador. 2024/25 da la medida limpia.
+
+## Precisiones de implementación (entrega 1)
+- **Árboles:** 100, 200 o 400 son rondas de boosting; en tres clases cada ronda crea tres árboles. LightGBM fija a la vez `max_depth` (2 o 3) y `num_leaves` (3 o 7). El resto son valores por defecto de cada librería.
+- **Mínimo por hoja en XGBoost:** `min_child_weight` es una suma de hessianos, no de filas. Se usa `filas × media de 2p(1−p)` con las proporciones de las clases de train, que equivale a 20 o 60 filas al inicio del boosting y se aleja a medida que las probabilidades se afinan. No es lo mismo que el `min_data_in_leaf` de LightGBM.
+- **Faltantes en LightGBM:** si una feature no faltó nunca en train, el árbol no tiene rama para el faltante y la librería lo leería como 0. Cuando los árboles usan esa feature y falta en un partido, se predice con M0 y se marca `fallback_m0`.
+- **Probabilidades de XGBoost:** se calculan en doble precisión desde los márgenes, porque las de la librería no suman 1 con tolerancia 1e-9.
+- **Ablación:** «sólo Elo» usa la `elo_diff` guardada en las features, no el K ni la ventaja local elegidos para M1; «15 features» es el candidato mismo.
+- **Procesos:** los ajustes de boosting corren en hasta 8 procesos de un hilo; los resultados se asignan en el orden pedido. M0 y M1 se ajustan en el proceso principal.
+- **Archivos:** `reports/generated/boosting` y `artifacts/boosting`. Los tiempos van en `runtime.md`, fuera del contenido con hash.
+- **Aviso de `predict`:** el manifest guarda el hash de `src/ml/**`, `src/domain/features.py` y `src/pipelines/models/data.py`, que son el código que convierte datos y parámetros guardados en una predicción.

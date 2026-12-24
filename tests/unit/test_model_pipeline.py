@@ -11,6 +11,9 @@ import pytest
 from src.analytics.cohort import SealedSeason
 from src.domain.features import FeatureRequest
 from src.pipelines.features.build import load_schema
+from src.pipelines.manifest import write_manifest
+from src.pipelines.models import cli
+from src.pipelines.models.artifacts import model_source_sha256
 from src.pipelines.models.cli import blocks_with_fallback
 from src.pipelines.models.data import assemble
 from src.pipelines.models.evaluate import write_evaluation
@@ -102,21 +105,82 @@ def test_the_report_states_its_limits_and_publishes_no_fixtures(done):
     assert not days & set(re.findall(r"\d{4}-\d{2}-\d{2}", published))
 
 
-def test_a_prediction_warns_when_the_code_or_the_libraries_changed():
+def test_a_prediction_warns_when_the_model_code_or_the_libraries_changed():
     content = {
         "git": {"commit": "a", "dirty": False},
+        "model_source_sha256": "x",
         "libraries": {"python": "3.12.1", "numpy": "2.0", "matplotlib": "3.9"},
     }
     now = {"python": "3.12.1", "numpy": "2.0"}
-    assert version_warnings(content, {"commit": "a", "dirty": False}, now) == []
-    assert version_warnings(content, {"commit": "b", "dirty": False}, now) == [
-        "la evaluación es de otro commit"
+    clean = {"commit": "b", "dirty": False}  # another commit alone says nothing
+    assert version_warnings(content, clean, now, "x") == []
+    assert version_warnings(content, clean, now, "y") == [
+        "el código de los modelos cambió desde la evaluación"
     ]
-    assert version_warnings(content, {"commit": "a", "dirty": True}, now) == [
-        "hay cambios sin commit en la evaluación o ahora"
+    assert version_warnings(content, {**clean, "dirty": True}, now, "x") == [
+        "hay cambios sin commit en el árbol actual"
     ]
-    changed = version_warnings(content, content["git"], {**now, "numpy": "2.1"})
+    dirty = {**content, "git": {"commit": "a", "dirty": True}}
+    assert version_warnings(dirty, clean, now, "x") == [
+        "la evaluación se hizo con cambios sin commit"
+    ]
+    changed = version_warnings(content, clean, {**now, "numpy": "2.1"}, "x")
     assert changed == ["otra versión de numpy (2.0 en la evaluación, 2.1 ahora)"]
+
+
+def test_the_model_source_hash_follows_only_the_model_code(tmp_path):
+    for name in (
+        "src/ml/a.py",
+        "src/domain/features.py",
+        "src/pipelines/models/data.py",
+        "src/pipelines/models/report.py",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_bytes(b"one\n")
+    first = model_source_sha256(tmp_path)
+    (tmp_path / "src/pipelines/models/report.py").write_bytes(b"two\n")
+    (tmp_path / "src/ml/a.py").write_bytes(b"one\r\n")  # line endings are not code
+    assert model_source_sha256(tmp_path) == first
+    for name in (
+        "src/ml/a.py",
+        "src/domain/features.py",
+        "src/pipelines/models/data.py",
+    ):
+        (tmp_path / name).write_bytes(b"two\n")
+        assert model_source_sha256(tmp_path) != first
+        (tmp_path / name).write_bytes(b"one\n")
+    (tmp_path / "src/ml/new.py").write_bytes(b"")
+    assert model_source_sha256(tmp_path) != first
+
+
+def printed_prediction(done, monkeypatch, capsys, out):
+    """The text of `predict`, with the data served without a database."""
+    data, path, _ = done
+    monkeypatch.setattr(cli, "run_with_engine", lambda _, action: action(None))
+    monkeypatch.setattr(cli, "load_data", lambda *_: data)
+    command = ["predict", "--fixture-id", str(data.matches[-1].fixture_id)]
+    command += ["--out", str(out), "--artifacts", str(path / "art")]
+    assert cli.main(command, settings=object()) == 0
+    return capsys.readouterr().out
+
+
+def test_predict_prints_the_version_warnings(done, tmp_path, monkeypatch, capsys):
+    manifest = done[2]
+    content = manifest["content"]
+    assert content["model_source_sha256"] == model_source_sha256()
+    monkeypatch.setattr(cli, "git_state", lambda: {"commit": "z", "dirty": False})
+    out = done[1] / "out"
+    printed = printed_prediction(done, monkeypatch, capsys, out)
+    assert "el código de los modelos" not in printed
+    monkeypatch.setattr(cli, "model_source_sha256", lambda: "other")
+    printed = printed_prediction(done, monkeypatch, capsys, out)
+    assert "Aviso de versión: " in printed
+    assert "el código de los modelos cambió desde la evaluación" in printed
+
+    old = {k: v for k, v in content.items() if k != "model_source_sha256"}
+    write_manifest(tmp_path, old)  # as S05 wrote it
+    printed = printed_prediction(done, monkeypatch, capsys, tmp_path)
+    assert "no guardó el hash del código de los modelos" in printed
 
 
 def test_the_report_names_hyperparameters_at_the_edge_of_their_grid(done):

@@ -4,15 +4,23 @@ import csv
 import io
 import json
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from src.analytics.cohort import COHORT
+from src.config.settings import ROOT
 from src.ml.baselines.contract import OUTCOMES, Data
-from src.ml.evaluation.walk import ORDER, Block, Evaluation
+from src.ml.evaluation.walk import Block, Evaluation
 from src.pipelines.manifest import sha256
 
 NUMERIC_LIBRARIES = ("numpy", "scipy", "scikit-learn")  # can move a prediction
 PREFIX = "artifacts/"  # manifest names of the files under the artifacts folder
+# The code that turns stored data and parameters into a prediction.
+MODEL_SOURCES = (
+    "src/ml/**/*.py",
+    "src/domain/features.py",
+    "src/pipelines/models/data.py",
+)
 _COLUMNS = (
     "model",
     "block",
@@ -37,6 +45,24 @@ _COLUMNS = (
 
 def params_name(model: str, block: str) -> str:
     return f"params/{model}/{block}.json"
+
+
+def model_source_sha256(root: Path = ROOT) -> str:
+    paths = sorted(
+        {path for pattern in MODEL_SOURCES for path in root.glob(pattern)},
+        key=lambda p: p.relative_to(root).as_posix(),
+    )
+    return sha256(
+        json.dumps(
+            [
+                [
+                    path.relative_to(root).as_posix(),
+                    sha256(path.read_bytes().replace(b"\r\n", b"\n")),
+                ]
+                for path in paths
+            ]
+        )
+    )
 
 
 def dataset_sha256(data: Data) -> str:
@@ -66,7 +92,7 @@ def _predictions(data: Data, blocks: Sequence[Block], result: Evaluation) -> byt
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(_COLUMNS)
-    for name in ORDER:
+    for name in result.predictions:
         for block in blocks:
             for match in block.targets:
                 found = result.predictions[name][match.fixture_id]
@@ -96,7 +122,7 @@ def artifact_files(
     data: Data, blocks: Sequence[Block], result: Evaluation
 ) -> dict[str, bytes]:
     files = {"predictions.csv": _predictions(data, blocks, result)}
-    for name in ORDER:
+    for name in result.predictions:
         for block in blocks:
             stored: dict[str, Any] = {
                 "model": name,

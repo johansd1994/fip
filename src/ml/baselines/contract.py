@@ -72,7 +72,8 @@ def first_cutoff(block: Sequence[Match]) -> datetime:
 class Data:
     matches: tuple[Match, ...]  # open seasons, in (kickoff, fixture) order
     elo_differences: Callable[[EloParameters], Mapping[int, float]]
-    features: tuple[str, ...]  # the ones M4 may use
+    features: tuple[str, ...]  # the ones M4, M5 and M6 may use
+    active: tuple[str, ...] = ()  # every active one, for the ablation
 
 
 @dataclass(frozen=True)

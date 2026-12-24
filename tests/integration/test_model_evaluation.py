@@ -1,4 +1,4 @@
-"""`models evaluate` and `predict` on a test database. All data is synthetic."""
+"""The model commands on a test database. All data is synthetic."""
 
 import csv
 import json
@@ -10,7 +10,7 @@ from sqlalchemy import text
 from src.adapters.db.gold_store import refresh_team_match_metrics
 from src.config.settings import Settings
 from src.pipelines.features.build import build_features_table, load_schema
-from src.pipelines.models import cli
+from src.pipelines.models import boosting, cli
 from tests.fixture_rows import fixture_row
 from tests.integration.test_gold_metrics import (
     CLEAN,
@@ -21,6 +21,7 @@ from tests.integration.test_gold_metrics import (
 from tests.integration.test_quota_ledger import (
     database,  # noqa: F401  (fixture: guarded, migrated test database)
 )
+from tests.unit.test_boosting_walk import GRIDS
 
 pytestmark = pytest.mark.integration
 
@@ -104,20 +105,39 @@ def test_evaluate_then_predict(engine, settings, tmp_path, capsys):  # noqa: F81
     assert f"Modelo: {content['decision']['choice']}" in capsys.readouterr().out
 
 
+@pytest.fixture
+def small_grids(monkeypatch):
+    """The full grids take minutes."""
+    monkeypatch.setattr(boosting, "DEFAULT_BOOSTING_GRIDS", GRIDS)
+
+
+def test_evaluate_boosting(
+    engine, settings, small_grids, tmp_path, capsys  # noqa: F811
+):
+    seed(engine)
+    assert cli.main(["evaluate-boosting", *paths(tmp_path)], settings=settings) == 0
+    assert "Comparación de boosting generada" in capsys.readouterr().out
+    assert {r["season"] for r in predictions(tmp_path)} == {"2022", "2023"}
+    assert manifest(tmp_path)["content"]["n"]["comparison"] == 2 * ROUNDS
+
+
+@pytest.mark.parametrize("command", ["evaluate", "evaluate-boosting"])
 def test_sealed_results_cannot_change_the_evaluation(
-    engine, settings, tmp_path, capsys  # noqa: F811
+    command, engine, settings, small_grids, tmp_path, capsys  # noqa: F811
 ):
     seed(engine, sealed=(7, 7))
-    assert cli.main(["evaluate", *paths(tmp_path / "a")], settings=settings) == 0
+    assert cli.main([command, *paths(tmp_path / "a")], settings=settings) == 0
     with engine.begin() as connection:
         connection.execute(text(CLEAN))
     seed(engine, sealed=(0, 3))
-    assert cli.main(["evaluate", *paths(tmp_path / "b")], settings=settings) == 0
+    assert cli.main([command, *paths(tmp_path / "b")], settings=settings) == 0
     first, second = manifest(tmp_path / "a"), manifest(tmp_path / "b")
     assert first["content_sha256"] == second["content_sha256"]
     assert (tmp_path / "a" / "art" / "predictions.csv").read_bytes() == (
         tmp_path / "b" / "art" / "predictions.csv"
     ).read_bytes()
+    if command == "evaluate-boosting":
+        return  # predict serves the S05 models only
     capsys.readouterr()
     sealed = external(engine)[2024_00]
     command = ["predict", "--fixture-id", str(sealed), *paths(tmp_path / "b")]

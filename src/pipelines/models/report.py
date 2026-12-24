@@ -23,6 +23,11 @@ _DESCRIPTIONS = {
     "El ajuste es en dos pasos: rho se estima con las intensidades fijas.",
     "m4": "Regresión logística multinomial L2 sobre las features con cobertura "
     "suficiente, estandarizadas e imputadas con medianas de train.",
+    "m5": "Gradient boosting de árboles poco profundos (XGBoost) sobre las features "
+    "con cobertura suficiente. Los faltantes entran como faltantes.",
+    "m6": "Gradient boosting de árboles poco profundos (LightGBM) sobre las features "
+    "con cobertura suficiente. Los faltantes entran como faltantes; si una no faltó "
+    "nunca en train y los árboles la usan, el partido pasa a M0.",
 }
 _LIMITATIONS = (
     "- Los hiperparámetros se eligieron con medio año (enero a junio de 2023): "
@@ -34,6 +39,20 @@ _LIMITATIONS = (
     "secundaria, no corresponde a la matriz de marcadores y su temperatura usa "
     "también las predicciones con que se eligieron los hiperparámetros.",
     "- Dixon-Coles se ajusta en dos pasos, no por verosimilitud conjunta.",
+    "- No es asesoramiento de apuestas.",
+)
+_BOOSTING_LIMITATIONS = (
+    "- Hay pocos partidos de entrenamiento para boosting: puede sobreajustar.",
+    "- Los hiperparámetros se eligieron con medio año (enero a junio de 2023): "
+    "pueden ser inestables.",
+    "- 2023/24 ya se usó para elegir M1; volver a comparar allí favorece un poco al "
+    "ganador.",
+    "- La temporada 2024/25 sigue sellada y no se evaluó.",
+    "- La comparación oficial usa probabilidades sin calibrar.",
+    "- El mínimo por hoja de XGBoost es una suma de hessianos equivalente a 20 o 60 "
+    "filas al inicio del boosting, no un conteo de filas.",
+    "- La ablación es sólo informativa. «Sólo Elo» usa la `elo_diff` guardada en las "
+    "features, no el K ni la ventaja local ajustados para M1.",
     "- No es asesoramiento de apuestas.",
 )
 
@@ -74,10 +93,10 @@ def grid_edges(
     return edges
 
 
-def _edge_note(result: Evaluation) -> str:
+def _edge_note(result: Evaluation, order: Sequence[str] = ORDER) -> str:
     found = [
         f"{LABELS[name]} ({', '.join(edges)})"
-        for name in ORDER
+        for name in order
         if (edges := grid_edges(result.hyperparameters[name], result.grid[name]))
     ]
     if not found:
@@ -166,13 +185,12 @@ def _decision(summary: Summary) -> str:
     )
 
 
-def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> str:
-    n = content["n"]
-    comparison = []
-    for name in ORDER:
+def _comparison(summary: Summary) -> str:
+    rows = []
+    for name in summary.official:
         scores = summary.official[name][ALL]
         calibrated = summary.calibrated[name]
-        comparison.append(
+        rows.append(
             [
                 LABELS[name],
                 scores.log_loss.n,
@@ -182,11 +200,15 @@ def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> 
                 _number(calibrated.brier),
             ]
         )
-    parts = [
-        "# Modelos estadísticos de referencia (Sprint 05)",
-        f"Modelo elegido por la regla de decisión: "
-        f"**{LABELS[summary.decision.choice]}**.",
-        "## Datos y protocolo",
+    return table(
+        ["Modelo", "n", "LogLoss", "Brier", "LogLoss calibrado", "Brier calibrado"],
+        rows,
+    )
+
+
+def _protocol(content: Mapping[str, Any]) -> list[str]:
+    n = content["n"]
+    return [
         f"Ajuste de hiperparámetros: n = {n['tuning']} partidos (enero a junio de "
         f"2023). Comparación: n = {n['comparison']} partidos de 2023/24 en bloques "
         "mensuales. Todos los modelos predicen los mismos partidos. Intervalos del "
@@ -196,23 +218,57 @@ def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> 
             ["Bloque", "n"],
             [[b["block"], b["n"]] for b in n["blocks"]],
         ),
+    ]
+
+
+def _grid(result: Evaluation, name: str) -> list[str]:
+    return [
+        f"### {LABELS[name]}: {_hyper(result.hyperparameters[name])}",
+        table(
+            ["Hiperparámetros", "n", "LogLoss de ajuste", "Predichos con M0"],
+            [
+                [
+                    _hyper(row["hyperparameters"]),
+                    row["n"],
+                    f"{row['log_loss']:.5f}",
+                    row["fallbacks"],
+                ]
+                for row in result.grid[name]
+            ],
+        ),
+    ]
+
+
+def _flags(summary: Summary) -> str:
+    return table(
+        ["Modelo", "Aviso", "Partidos"],
+        [
+            [LABELS[name], flag, count]
+            for name, found in summary.flags.items()
+            for flag, count in found.items()
+        ],
+    )
+
+
+_RULE = (
+    "Un modelo reemplaza al elegido sólo si su LogLoss es menor y el intervalo "
+    "de la diferencia, partido a partido, excluye el cero."
+)
+
+
+def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> str:
+    parts = [
+        "# Modelos estadísticos de referencia (Sprint 05)",
+        f"Modelo elegido por la regla de decisión: "
+        f"**{LABELS[summary.decision.choice]}**.",
+        "## Datos y protocolo",
+        *_protocol(content),
         "## Comparación",
         "La comparación oficial usa las probabilidades sin calibrar.",
-        table(
-            [
-                "Modelo",
-                "n",
-                "LogLoss",
-                "Brier",
-                "LogLoss calibrado",
-                "Brier calibrado",
-            ],
-            comparison,
-        ),
+        _comparison(summary),
         "![LogLoss](log_loss.png)",
         "## Regla de decisión",
-        "Un modelo reemplaza al elegido sólo si su LogLoss es menor y el intervalo "
-        "de la diferencia, partido a partido, excluye el cero.",
+        _RULE,
         _decision(summary),
         "## Por liga y equipos nuevos",
     ]
@@ -232,32 +288,10 @@ def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> 
     )
     parts.append(_edge_note(result))
     for name in ORDER:
-        chosen = result.hyperparameters[name]
-        parts += [
-            f"### {LABELS[name]}: {_hyper(chosen)}",
-            table(
-                ["Hiperparámetros", "n", "LogLoss de ajuste", "Predichos con M0"],
-                [
-                    [
-                        _hyper(row["hyperparameters"]),
-                        row["n"],
-                        f"{row['log_loss']:.5f}",
-                        row["fallbacks"],
-                    ]
-                    for row in result.grid[name]
-                ],
-            ),
-        ]
+        parts += _grid(result, name)
     parts += [
         "## Avisos y fallbacks",
-        table(
-            ["Modelo", "Aviso", "Partidos"],
-            [
-                [LABELS[name], flag, count]
-                for name in ORDER
-                for flag, count in summary.flags[name].items()
-            ],
-        ),
+        _flags(summary),
         _fallbacks(result.fallbacks),
         "## Limitaciones",
         "\n".join(_LIMITATIONS),
@@ -265,8 +299,108 @@ def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> 
     return "\n\n".join(parts) + "\n"
 
 
-def model_card(
+def _ablation(content: Mapping[str, Any]) -> str:
+    def number(found: Mapping[str, Any] | None) -> str:
+        return "referencia" if found is None else _number(Mean(**found))
+
+    base = f"Diferencia con {len(content['features'])} features [IC 95 %]"
+    return table(
+        ["Modelo", "n", "LogLoss [IC 95 %]", base],
+        [
+            [
+                LABELS[row["model"]],
+                row["log_loss"]["n"],
+                number(row["log_loss"]),
+                number(row["difference"]),
+            ]
+            for row in content["ablation"]
+        ],
+    )
+
+
+def render_boosting(
+    summary: Summary, result: Evaluation, content: Mapping[str, Any]
+) -> str:
+    order = tuple(summary.official)
+    parts = [
+        "# Boosting frente a Elo (Sprint 06)",
+        f"Modelo elegido por la regla de decisión: "
+        f"**{LABELS[summary.decision.choice]}**.",
+        "## Datos y protocolo",
+        *_protocol(content),
+        "## Comparación",
+        "La comparación oficial usa las probabilidades sin calibrar. M0 es la "
+        "referencia y el fallback; la regla compara M1, M5 y M6 en ese orden.",
+        _comparison(summary),
+        "![LogLoss](log_loss.png)",
+        "## Regla de decisión",
+        _RULE,
+        _decision(summary),
+        "## Por liga y equipos nuevos",
+    ]
+    for name in order:
+        parts += [f"### {LABELS[name]}", _scores(summary, name)]
+    parts += [
+        "## Ablación",
+        "Es sólo informativa: no interviene en la decisión. Cada candidato conserva "
+        f"sus hiperparámetros con sólo Elo, {len(content['features'])} features "
+        f"(la referencia) y las {len(content['ablation_features'])} activas. Una "
+        "diferencia positiva es peor que la referencia.",
+        _ablation(content),
+        "## Calibración",
+        "![Curvas de calibración](calibration.png)",
+    ]
+    for name in order:
+        parts += [f"### {LABELS[name]}", _reliability(summary, name)]
+    parts += [
+        "## Hiperparámetros y sensibilidad",
+        "Elegidos sólo con el LogLoss de los bloques de ajuste.",
+        _edge_note(result, order),
+        "En M5 y M6, la profundidad y el mínimo por hoja sólo tienen dos valores: "
+        "cualquiera que se elija queda en un borde.",
+    ]
+    for name in order:
+        parts += _grid(result, name)
+    parts += [
+        "## Avisos y fallbacks",
+        _flags(summary),
+        _fallbacks(result.fallbacks),
+        "## Tiempos",
+        "Los tiempos de ajuste por modelo están en [runtime.md](runtime.md), fuera "
+        "del contenido con hash.",
+        "## Limitaciones",
+        "\n".join(_BOOSTING_LIMITATIONS),
+    ]
+    return "\n\n".join(parts) + "\n"
+
+
+def render_runtime(seconds: Mapping[str, float], total: float) -> str:
+    rows = [[LABELS[name], f"{spent:.1f}"] for name, spent in sorted(seconds.items())]
+    return (
+        "\n\n".join(
+            (
+                "# Tiempos de ejecución",
+                "Segundos de ajuste sumados entre procesos; no incluyen la predicción.",
+                table(["Modelo", "Segundos de ajuste"], rows),
+                f"Tiempo total de la evaluación: {total:.1f} s.",
+            )
+        )
+        + "\n"
+    )
+
+
+def boosting_card(
     name: str, summary: Summary, result: Evaluation, content: Mapping[str, Any]
+) -> str:
+    return model_card(name, summary, result, content, _BOOSTING_LIMITATIONS)
+
+
+def model_card(
+    name: str,
+    summary: Summary,
+    result: Evaluation,
+    content: Mapping[str, Any],
+    limitations: Sequence[str] = _LIMITATIONS,
 ) -> str:
     chosen = summary.decision.choice == name
     libraries = ", ".join(f"{k} {v}" for k, v in content["libraries"].items())
@@ -287,7 +421,7 @@ def model_card(
     ]
     if name in GOAL_MODELS:
         parts += ["## Goles", _goals(summary, (name,))]
-    if name == "m4":
+    if name in ("m4", "m5", "m6"):
         parts += ["## Features", ", ".join(content["features"])]
     parts += [
         "## Hiperparámetros",
@@ -305,6 +439,6 @@ def model_card(
         "## Fallbacks",
         _fallbacks(result.fallbacks, name),
         "## Limitaciones",
-        "\n".join(_LIMITATIONS),
+        "\n".join(limitations),
     ]
     return "\n\n".join(parts) + "\n"

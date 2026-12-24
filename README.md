@@ -47,7 +47,7 @@ npm run dev
 | «No disponible» en la pantalla | El backend no está corriendo: revisa la terminal 1 y recarga la página |
 | `"database":false` | Docker está cerrado o la base aún inicia: `docker compose ps` debe decir `healthy` |
 | Puerto 8000 o 5173 ocupado | Ya hay otra copia abierta: ciérrala con `Ctrl+C` en su terminal |
-| Error de módulo o paquete tras actualizar el código | Repite `uv sync --group dev --group analysis --group models` y `npm ci` en `apps/web` |
+| Error de módulo o paquete tras actualizar el código | Repite `uv sync --group dev --group analysis --group models --group ml` y `npm ci` en `apps/web` |
 
 Para ver el diseño previsto de la aplicación, abre el [prototipo](docs/design/prototype.html) en el navegador: usa datos sintéticos. Los primeros resultados reales están en el [reporte exploratorio](reports/s03-eda/report.md).
 
@@ -62,6 +62,14 @@ uv run python -m src.pipelines.models.cli predict --fixture-id N
 
 El reporte queda en `reports/generated/models` (ignorado por Git). El publicado está en [reports/s05-models](reports/s05-models/report.md) y las fichas de los modelos en `models/statistical/`. No es asesoramiento de apuestas.
 
+## Boosting (Sprint 06)
+
+```bash
+uv run python -m src.pipelines.models.cli evaluate-boosting
+```
+
+Compara XGBoost y LightGBM con Elo usando el protocolo del Sprint 05 y añade una ablación informativa. El reporte queda en `reports/generated/boosting`. En 2023/24 ninguno superó a Elo; `predict` sigue sirviendo sólo los modelos de S05.
+
 ## Instalación inicial (una sola vez, Git Bash en Windows)
 
 Requisitos: Git, uv, Python 3.12, Node 22 LTS >=22.12 o Node >=24, npm y Docker Desktop (Compose v2). Desde la raíz:
@@ -70,7 +78,7 @@ Requisitos: Git, uv, Python 3.12, Node 22 LTS >=22.12 o Node >=24, npm y Docker 
 cp -n .env.example .env   # -n: no reemplaza un .env existente
 # Cambiar POSTGRES_PASSWORD y DATABASE_URL de manera consistente antes de iniciar.
 docker compose up -d postgres
-uv sync --group dev --group analysis --group models
+uv sync --group dev --group analysis --group models --group ml
 uv run alembic upgrade head
 (cd apps/web && npm ci)
 ```

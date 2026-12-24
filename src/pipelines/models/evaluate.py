@@ -23,6 +23,7 @@ from src.pipelines.models.artifacts import (
     PREFIX,
     artifact_files,
     dataset_sha256,
+    model_source_sha256,
 )
 from src.pipelines.models.charts import render_charts
 from src.pipelines.models.report import model_card, render
@@ -44,6 +45,7 @@ def write_evaluation(
     blocks = build_blocks(data)
     content: dict[str, Any] = {
         "git": git_state(),
+        "model_source_sha256": model_source_sha256(),
         "feature_version": schema.version,
         "schema_sha256": schema.source_sha256,
         "dataset_sha256": dataset_sha256(data),

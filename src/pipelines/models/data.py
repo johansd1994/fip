@@ -73,7 +73,7 @@ def assemble(
         )
         return {r.fixture_id: float(r.values["elo_diff"] or 0.0) for r in found}
 
-    return Data(tuple(matches), differences, names)
+    return Data(tuple(matches), differences, names, tuple(active))
 
 
 def load_data(engine: Engine, schema: FeatureSchema) -> Data:

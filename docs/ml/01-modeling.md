@@ -15,6 +15,8 @@
 
 S05 implementa M0 a M4 (frecuencias, Elo, Poisson, Dixon-Coles en dos pasos y regresión logística) sobre los mismos partidos; los detalles están en el [diseño del sprint](../sprints/05-statistical-models/DESIGN.md). Calibración por temperatura con predicciones anteriores; la comparación oficial usa probabilidades sin calibrar. BTS, over y Monte Carlo no se implementaron.
 
+S06 añade M5 (XGBoost) y M6 (LightGBM) con el mismo protocolo, comparados en orden M1 → M5 → M6, y una ablación informativa; ver el [diseño del sprint](../sprints/06-machine-learning/DESIGN.md). En 2023/24 ninguno superó a M1 ([resultados](../sprints/06-machine-learning/REVIEW.md)).
+
 ## Protocolo de entrenamiento
 1. Congelar manifest, cohorte, cutoff, target y version de features. Persistir hashes y seed (42 propuesto). Agrupar por fixture, no dividir revisiones o estados live del mismo partido entre splits.
 2. Orden cronológico: train anterior, validación walk-forward (mín. tres bloques si cobertura), test temporal final sellado. Para ligas múltiples verificar disponibilidad entre todas; no random kfold. Fit transformaciones/hyperparams en train; calibración en validación separada o predicciones out-of-fold temporales. Test nunca en selección de hiperparámetros.

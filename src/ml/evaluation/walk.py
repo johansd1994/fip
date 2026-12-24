@@ -5,7 +5,7 @@ Comparison blocks are the validation months. Each block is fitted on what was
 known at its first cutoff, and every model predicts the same matches.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -33,6 +33,9 @@ from src.ml.splits import LabelledMatch, month_key, walk_forward_folds
 TUNING_MONTHS = tuple(f"2023-{month:02d}" for month in range(1, 7))
 ORDER = ("m0", "m1", "m2", "m3", "m4")  # simplest first
 Hyper = Mapping[str, float]
+# Models in evaluation order, M0 first, each with its grid; or the name of an
+# earlier model whose chosen hyperparameters it takes.
+Plan = Sequence[tuple[str, Sequence[Hyper] | str]]
 
 
 class NotEnoughData(ValueError):
@@ -140,6 +143,17 @@ def _predict(
     }
 
 
+Request = tuple[str, Block, Hyper]  # model, block, hyperparameters
+# Fits in the order requested, whatever order they finish in.
+Fitter = Callable[[Mapping[str, Model], Data, Sequence[Request]], list[Params]]
+
+
+def fit_serially(
+    models: Mapping[str, Model], data: Data, requests: Sequence[Request]
+) -> list[Params]:
+    return [_fit(models[n], data, block, hyper) for n, block, hyper in requests]
+
+
 def _select(
     models: Mapping[str, Model],
     name: str,
@@ -147,14 +161,18 @@ def _select(
     data: Data,
     tuning: Sequence[Block],
     m0: Mapping[str, Params],
+    fitter: Fitter,
 ) -> tuple[Hyper, list[dict]]:
     """Lowest pooled LogLoss on the tuning blocks; the first one wins a tie."""
     rows: list[dict] = []
     scores: list[float] = []
+    fitted = iter(
+        fitter(models, data, [(name, block, h) for h in grid for block in tuning])
+    )
     for hyper in grid:
         losses, fallbacks = [], 0
         for block in tuning:
-            params = _fit(models[name], data, block, hyper)
+            params = next(fitted)
             base = params if name == "m0" else m0[block.key]
             found = _predict(models, name, params, base, block)
             for match in block.targets:
@@ -215,8 +233,13 @@ def _calibrate(result: Evaluation, name: str, blocks: Sequence[Block]) -> None:
         earlier += [m for m in block.targets if m.outcome is not None]
 
 
-def evaluate(data: Data, grids: Grids = DEFAULT_GRIDS) -> Evaluation:
-    models = default_models(data)
+def walk_forward(
+    data: Data,
+    models: Mapping[str, Model],
+    plan: Plan,
+    fitter: Fitter = fit_serially,
+) -> Evaluation:
+    """Tune, fit every block and calibrate; the first model of the plan is M0."""
     blocks = build_blocks(data)
     tuning = [b for b in blocks if b.kind == "tuning"]
     if not tuning or len(tuning) == len(blocks):
@@ -224,40 +247,45 @@ def evaluate(data: Data, grids: Grids = DEFAULT_GRIDS) -> Evaluation:
             "faltan partidos para el ajuste (enero a junio de 2023) o la comparación"
         )
     result = Evaluation()
-    # M0 first: every other model falls back to it.
-    hyper, result.grid["m0"] = _select(
-        models, "m0", grids.frequencies, data, tuning, {}
-    )
-    result.hyperparameters["m0"] = hyper
-    m0 = {b.key: _fit(models["m0"], data, b, hyper) for b in blocks}
-    for name, grid in (
-        ("m1", grids.elo),
-        ("m2", grids.poisson),
-        ("m3", None),
-        ("m4", grids.logistic),
-    ):
-        # M3 has no grid of its own: it takes the intensities chosen for M2.
+    m0: dict[str, Params] = {}
+    for name, grid in plan:
+        if isinstance(grid, str):
+            grid = [result.hyperparameters[grid]]
         chosen, result.grid[name] = _select(
-            models,
-            name,
-            [result.hyperparameters["m2"]] if grid is None else grid,
-            data,
-            tuning,
-            m0,
+            models, name, grid, data, tuning, m0, fitter
         )
         result.hyperparameters[name] = chosen
-    for name in ORDER:
+        if not m0:  # M0 goes first: every other model falls back to it
+            first = fitter(models, data, [(name, b, chosen) for b in blocks])
+            m0 = {b.key: params for b, params in zip(blocks, first, strict=True)}
+    for name, _ in plan:
         result.params[name], result.predictions[name] = {}, {}
         result.calibrated[name], result.temperatures[name] = {}, {}
-        for block in blocks:
-            params = (
-                m0[block.key]
-                if name == "m0"
-                else _fit(models[name], data, block, result.hyperparameters[name])
+        fitted = (
+            [m0[b.key] for b in blocks]
+            if name == "m0"
+            else fitter(
+                models,
+                data,
+                [(name, b, result.hyperparameters[name]) for b in blocks],
             )
+        )
+        for block, params in zip(blocks, fitted, strict=True):
             found = _predict(models, name, params, m0[block.key], block)
             result.params[name][block.key] = params
             result.predictions[name] |= found
             result.fallbacks += _record_fallbacks(name, block, params, found)
         _calibrate(result, name, blocks)
     return result
+
+
+def evaluate(data: Data, grids: Grids = DEFAULT_GRIDS) -> Evaluation:
+    plan: Plan = (
+        ("m0", grids.frequencies),
+        ("m1", grids.elo),
+        ("m2", grids.poisson),
+        # M3 has no grid of its own: it takes the intensities chosen for M2.
+        ("m3", "m2"),
+        ("m4", grids.logistic),
+    )
+    return walk_forward(data, default_models(data), plan)

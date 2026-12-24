@@ -23,7 +23,7 @@ docker compose config --quiet
 docker compose up -d postgres
 docker compose ps
 docker compose exec postgres pg_isready -U fip -d football
-uv sync --group dev --group analysis --group models
+uv sync --group dev --group analysis --group models --group ml
 uv run alembic upgrade head
 uv run alembic current
 ```
@@ -55,7 +55,7 @@ git status --short
 bash ops/scripts/check.sh
 uv run mypy src/config src/application
 ```
-Generar y revisar locks (uv.lock, apps/web/package-lock.json) después de instalación exitosa; luego `uv sync --locked --group dev --group analysis --group models` y `npm ci`. Opcionales: agregar `--group data --group ml --group graph` sólo al sprint aplicable. No lanzar live tests automáticamente.
+Generar y revisar locks (uv.lock, apps/web/package-lock.json) después de instalación exitosa; luego `uv sync --locked --group dev --group analysis --group models --group ml` y `npm ci`. Desde S06 las pruebas necesitan el grupo `ml` (XGBoost y LightGBM). Opcionales: agregar `--group data --group graph` sólo al sprint aplicable. No lanzar live tests automáticamente.
 
 ## Parar
 Ctrl+C en terminales. `docker compose stop` conserva volumen. `docker compose down` conserva volumen por defecto. Nunca agregar -v sin respaldo y confirmación. Ver runbook.

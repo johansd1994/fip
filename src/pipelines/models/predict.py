@@ -45,15 +45,25 @@ def _manifest(out: Path) -> dict[str, Any]:
 
 
 def version_warnings(
-    content: Mapping[str, Any], git: Mapping[str, Any], libraries: Mapping[str, str]
+    content: Mapping[str, Any],
+    git: Mapping[str, Any],
+    libraries: Mapping[str, str],
+    source: str,
 ) -> list[str]:
     """Stored parameters read by other code or libraries may predict differently."""
-    then = content["git"]
     found = []
-    if then["commit"] != git["commit"]:
-        found.append("la evaluación es de otro commit")
-    if then["dirty"] or git["dirty"]:
-        found.append("hay cambios sin commit en la evaluación o ahora")
+    before = content.get("model_source_sha256")
+    if before is None:
+        found.append(
+            "la evaluación no guardó el hash del código de los modelos "
+            "(es de una versión anterior)"
+        )
+    elif before != source:
+        found.append("el código de los modelos cambió desde la evaluación")
+    if content["git"]["dirty"]:
+        found.append("la evaluación se hizo con cambios sin commit")
+    if git["dirty"]:
+        found.append("hay cambios sin commit en el árbol actual")
     for name, now in libraries.items():
         before = content["libraries"].get(name)
         if before != now:

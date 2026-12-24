@@ -4,6 +4,7 @@ import argparse
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 import numpy as np
@@ -25,7 +26,7 @@ from src.pipelines.cli_support import (
 from src.pipelines.features.build import load_schema
 from src.pipelines.features.load import MetricsOutOfDate, StaleFeatures
 from src.pipelines.manifest import git_state, library_versions
-from src.pipelines.models.artifacts import NUMERIC_LIBRARIES
+from src.pipelines.models.artifacts import NUMERIC_LIBRARIES, model_source_sha256
 from src.pipelines.models.data import load_data
 from src.pipelines.models.predict import (
     Predicted,
@@ -40,19 +41,26 @@ TOP_SCORES = 5
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m src.pipelines.models.cli",
-        description="Modelos estadísticos de referencia (temporadas abiertas).",
+        description="Modelos previos al partido (temporadas abiertas).",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     evaluate = commands.add_parser("evaluate", help="Ajusta, compara y reporta.")
     predict = commands.add_parser("predict", help="Probabilidades de un partido.")
     predict.add_argument("--fixture-id", type=int, required=True)
     predict.add_argument("--model", choices=ORDER, help="Por defecto, el elegido.")
-    for command in (evaluate, predict):
+    boosting = commands.add_parser(
+        "evaluate-boosting", help="Compara M5 y M6 con M1, con ablación."
+    )
+    for command, folder in (
+        (evaluate, "models"),
+        (predict, "models"),
+        (boosting, "boosting"),
+    ):
         command.add_argument(
-            "--out", type=Path, default=ROOT / "reports" / "generated" / "models"
+            "--out", type=Path, default=ROOT / "reports" / "generated" / folder
         )
         command.add_argument(
-            "--artifacts", type=Path, default=ROOT / "artifacts" / "models"
+            "--artifacts", type=Path, default=ROOT / "artifacts" / folder
         )
     return parser
 
@@ -73,6 +81,23 @@ def _evaluate(engine: Engine, out: Path, artifacts: Path) -> int:
         f"Evaluación generada en {out}. Partidos comparados: "
         f"{content['n']['comparison']}. Elegido: {content['decision']['choice']}. "
         f"Bloques con reemplazos de M0: {blocks_with_fallback(content['fallbacks'])}. "
+        f"Hash del contenido: {manifest['content_sha256']}."
+    )
+    return EXIT_OK
+
+
+def _evaluate_boosting(engine: Engine, out: Path, artifacts: Path) -> int:
+    from src.pipelines.models.boosting import write_boosting
+
+    schema = load_schema()
+    start = perf_counter()
+    manifest = write_boosting(load_data(engine, schema), out, artifacts, schema)
+    content = manifest["content"]
+    print(
+        f"Comparación de boosting generada en {out}. Partidos comparados: "
+        f"{content['n']['comparison']}. Elegido: {content['decision']['choice']}. "
+        f"Bloques con reemplazos de M0: {blocks_with_fallback(content['fallbacks'])}. "
+        f"Tiempo total: {perf_counter() - start:.0f} s. "
         f"Hash del contenido: {manifest['content_sha256']}."
     )
     return EXIT_OK
@@ -102,12 +127,15 @@ def _describe(found: Predicted) -> str:
         f"Avisos: {', '.join(prediction.flags) or 'ninguno'}.",
     ]
     changed = version_warnings(
-        content, git_state(), library_versions(NUMERIC_LIBRARIES)
+        content,
+        git_state(),
+        library_versions(NUMERIC_LIBRARIES),
+        model_source_sha256(),
     )
     if changed:
         lines.append(
-            f"Versión distinta: {'; '.join(changed)}. Repite evaluate si cambió el "
-            "código de los modelos."
+            f"Aviso de versión: {'; '.join(changed)}. Repite evaluate para "
+            "actualizar la evaluación."
         )
     if prediction.goals:
         lines.append(
@@ -155,6 +183,8 @@ def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None)
         try:
             if args.command == "evaluate":
                 return _evaluate(engine, args.out, args.artifacts)
+            if args.command == "evaluate-boosting":
+                return _evaluate_boosting(engine, args.out, args.artifacts)
             return _predict(engine, args)
         except MetricsOutOfDate:
             print_error(
