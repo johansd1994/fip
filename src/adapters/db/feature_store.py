@@ -19,7 +19,7 @@ from src.adapters.db.silver_common import SILVER_LOCK_KEY, execute_many
 from src.analytics.cohort import COHORT, METRIC_VERSION, Group, Opening
 from src.domain.features import FeatureRequest, FeatureRow, ResultRevision
 
-_OPEN = """
+_READABLE = """
 SELECT f.fixture_id, f.home_team_id, f.away_team_id,
     l.external_id AS league, s.label AS season
 FROM silver.fixtures f
@@ -32,32 +32,32 @@ WHERE l.external_id = ANY(:competitions) AND s.label = ANY(:readable_seasons)
 _REVISIONS = f"""
 SELECT o.*, r.kickoff_at, r.status, r.stage, r.ft_home, r.ft_away,
     r.available_at, r.payload_id, r.revision_no
-FROM ({_OPEN}) o
+FROM ({_READABLE}) o
 JOIN silver.fixture_revisions r USING (fixture_id)
 ORDER BY o.fixture_id, r.available_at, r.payload_id, r.revision_no
 """
 
 _CURRENT = f"""
 SELECT o.*, r.kickoff_at, r.stage
-FROM ({_OPEN}) o
+FROM ({_READABLE}) o
 JOIN silver.current_fixture_revisions r USING (fixture_id)
 ORDER BY r.kickoff_at, o.fixture_id
 """
 
-_OPEN_IDS = f"SELECT fixture_id FROM ({_OPEN}) o"
+_READABLE_IDS = f"SELECT fixture_id FROM ({_READABLE}) o"
 
 _LABELS = f"""
 SELECT h.fixture_id, h.goals_for AS home, h.goals_against AS away
 FROM gold.team_match_metrics h
-WHERE h.is_home AND h.metric_version = :version AND h.fixture_id IN ({_OPEN_IDS})
+WHERE h.is_home AND h.metric_version = :version AND h.fixture_id IN ({_READABLE_IDS})
 """
 
 _FRESH = f"""
-SELECT {SOURCE_COLUMNS} FROM ({SOURCE_SQL}) n WHERE fixture_id IN ({_OPEN_IDS})
+SELECT {SOURCE_COLUMNS} FROM ({SOURCE_SQL}) n WHERE fixture_id IN ({_READABLE_IDS})
 """
 _STORED = f"""
 SELECT {SOURCE_COLUMNS} FROM gold.team_match_metrics
-WHERE metric_version = :version AND fixture_id IN ({_OPEN_IDS})
+WHERE metric_version = :version AND fixture_id IN ({_READABLE_IDS})
 """
 _METRICS_DIFFERENCES = f"""
 SELECT (SELECT count(*) FROM ({_FRESH} EXCEPT {_STORED}) d)

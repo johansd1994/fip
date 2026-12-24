@@ -4,6 +4,7 @@ import csv
 import json
 import shutil
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -347,6 +348,73 @@ def test_reports_and_artifacts_need_different_folders(frozen, champion, tmp_path
     assert not ledger.rows
 
 
+@pytest.mark.parametrize("blocked", ["out", "art", ".partial-"])
+def test_a_folder_that_cannot_be_written_costs_no_opening(
+    blocked, frozen, champion, tmp_path, monkeypatch
+):
+    write = Path.write_bytes
+
+    def guarded(path, value):
+        folder = path.parent.name
+        if folder == blocked or (blocked == ".partial-" and blocked in folder):
+            raise PermissionError(13, "denegado")
+        return write(path, value)
+
+    monkeypatch.setattr(Path, "write_bytes", guarded)
+    ledger = FakeOpenings()
+    with pytest.raises(RegistryError, match="escribir"):
+        run(frozen, champion[0], ledger, None, tmp_path)
+    assert not ledger.rows
+
+
+def test_the_writing_check_leaves_nothing_behind(frozen, champion, tmp_path):
+    ledger = FakeOpenings()
+
+    def stop(opening):
+        raise RuntimeError
+
+    with pytest.raises(RuntimeError):
+        run(frozen, champion[0], ledger, stop, tmp_path)
+    assert sorted(p.name for p in tmp_path.rglob("*")) == ["art", "out"]
+
+
+def test_metrics_that_could_not_be_stored_say_how_to_repair_it(
+    done, frozen, opened, tmp_path, monkeypatch
+):
+    registry, ledger = copy(done[1]), FakeOpenings()
+
+    def lost(entries):
+        raise ConnectionError("se cortó")
+
+    monkeypatch.setattr(registry, "add_metrics", lost)
+    with pytest.raises(RegistryError, match="métricas de test") as error:
+        run(frozen, registry, ledger, lambda _: opened, tmp_path)
+    assert isinstance(error.value.__cause__, ConnectionError)
+    assert "Repite" in str(error.value)
+    # The evaluation itself is finished and published.
+    assert ledger.rows[0].content_sha256
+    assert (tmp_path / "out" / "manifest.json").exists()
+    assert (tmp_path / "out" / "openings.md").exists()
+
+
+def test_a_damaged_artifact_is_not_called_a_reproduction_failure(
+    champion, data, tmp_path  # noqa: F811
+):
+    registry, root = champion
+    copied = tmp_path / "registry"
+    shutil.copytree(root, copied)
+    version = next(v for v in registry.versions() if v.family == "m4")
+    damaged = list((copied / version.artifact_path).rglob("comparison-*.json"))
+    for path in damaged:
+        path.write_text("{}", encoding="utf-8")
+    assert damaged
+    with pytest.raises(RegistryError) as error:
+        prepare(registry, copied, data)
+    assert "reproduce" not in str(error.value)
+    assert version.version_id in str(error.value)
+    assert "no coincide con su hash" in str(error.value)
+
+
 def test_the_verdict_compares_the_champion_with_m0(done):
     _, _, _, outcome = done
     content = outcome.manifest["content"]
@@ -418,11 +486,12 @@ def test_open_matches_that_moved_stop_the_run(frozen, champion, opened, tmp_path
     [(-0.2, -0.1, False), (-0.2, 0.1, True), (0.1, 0.2, True), (None, None, True)],
 )
 def test_the_retirement_rule(low, high, retired):
-    found = final.retirement("m1-a", "m0-a", Mean(10, 0, -0.1, low, high))
+    found = final.retirement("m1-a", "m0-a", Mean(10, 0, -0.1, low, high), "2024")
     assert (found is not None) == retired
     if retired:
         assert "promote --version m0-a" in found and "--against-rule" in found
-    assert final.retirement("m0-a", "m0-a", Mean(10, 0, 0.0, 0.0, 0.0)) is None
+        assert "2024/25" in found
+    assert final.retirement("m0-a", "m0-a", Mean(10, 0, 0.0, 0.0, 0.0), "2024") is None
 
 
 @pytest.fixture

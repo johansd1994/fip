@@ -49,7 +49,7 @@ No ejecutado: `mlflow ui`, frontend y CI.
 
 2026-12-24, Windows 11, sólo datos sintéticos y bases `*_test`:
 - `uv lock --check`, Ruff, Black, mypy (103 archivos) y `git diff --check`: sin errores.
-- `pytest -q`: 704 pasan. Integración en tres bases en paralelo: 29, 39 y 116 pasan.
+- `pytest -q`: 710 pasan. Integración en tres bases en paralelo: 29, 39 y 116 pasan.
 - Migración 0011: upgrade, downgrade y upgrade en una base de prueba.
 - `report.md`, gráficos, fichas, parámetros y `predictions.csv` de `evaluate` y `evaluate-boosting`: 236 archivos idénticos antes y después.
 - Fallas inyectadas, todas detectadas: temporada abierta por defecto o no declarada admitida, ensayo que lee, lectura antes del registro, otros hiperparámetros en test, features de 2024/25, temperatura con resultados posteriores, dos primeras aperturas, motivo de repetición, resultado distinto, partidos abiertos cambiados, reproducción, árbol sucio, commit sin subir, métricas sobrescritas o sin filtrar, `list` sin test, carpetas borradas, corrida interrumpida marcada como terminada y tablas sin trigger.

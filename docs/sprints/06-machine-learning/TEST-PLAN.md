@@ -37,7 +37,7 @@ Ejecutadas las de la entrega 1, con datos sintéticos y la corrida real de 2023/
 | 2024/25 cerrada por defecto y temporadas no declaradas siempre | `test_opening_scope.py`, `tests/integration/test_final_command.py` |
 | Un solo lugar crea la apertura | `test_opening_scope.py` |
 | El ensayo no lee 2024/25 | `test_final.py` (unit) y espía de SQL en integración |
-| Apertura confirmada antes de leer; una corrida fallida deja rastro | `test_final.py` (unit e integración) |
+| Apertura confirmada antes de leer; una corrida fallida deja rastro | `test_final.py` (unit), `tests/integration/test_final_command.py` |
 | Sin búsqueda de hiperparámetros; bloques de test ajustados con los registrados | `test_frozen_walk.py` |
 | Resultados posteriores no cambian predicciones anteriores | `test_frozen_walk.py` |
 | La cobertura de 2024/25 no cambia las features | `test_final.py` (unit) |

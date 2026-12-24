@@ -166,6 +166,7 @@ def _reproduce(frozen: Frozen, root: Path, workers: int | None) -> None:
             names = [params_name(m, b.key) for b in blocks for m in {name, "m0"}]
             same = not [n for n in names if json.loads(refitted[n]) != bundle.json(n)]
         except ArtifactError:
+            # The files were verified before: the version has other blocks.
             same = False
         if not same:
             raise RegistryError(
@@ -239,13 +240,14 @@ def prepare(
     return frozen
 
 
-def retirement(champion: str, m0: str, difference: Mean) -> str | None:
+def retirement(champion: str, m0: str, difference: Mean, season: str) -> str | None:
     """The command that hands the title to M0, when the champion does not beat it."""
     if champion == m0 or (difference.high is not None and difference.high < 0):
         return None
     return (
         f"uv run python -m src.pipelines.models.cli promote --version {m0} "
-        '--reason "El campeón no mejora a M0 en 2024/25" --against-rule'
+        f'--reason "El campeón no mejora a M0 en {season_name(season)}" '
+        "--against-rule"
     )
 
 
@@ -323,7 +325,10 @@ def _outputs(
         "paired_with_m1": {name: asdict(found) for name, found in paired.items()},
         "champion_minus_m0": asdict(against_m0),
         "retirement_command": retirement(
-            frozen.champion.version_id, frozen.versions["m0"].version_id, against_m0
+            frozen.champion.version_id,
+            frozen.versions["m0"].version_id,
+            against_m0,
+            opening.season,
         ),
         "coverage": _coverage(opened),
         "fallbacks": result.fallbacks,
@@ -353,6 +358,22 @@ def _outputs(
 def _partial(folder: Path, opening: SeasonOpening) -> Path:
     # One per opening: a later run must not delete a recorded result.
     return folder.with_name(f"{folder.name}.partial-{opening.opening_id}")
+
+
+def _check_writable(folder: Path) -> None:
+    """Try what the run will do at the end: here, and beside it in a new folder."""
+    beside = folder.parent / f"{folder.name}.partial-check"
+    probe = ".write-check"
+    try:
+        for target in (folder, beside):
+            target.mkdir(parents=True, exist_ok=True)
+            (target / probe).write_bytes(b"")
+            (target / probe).unlink()
+        beside.rmdir()
+    except OSError as error:
+        raise RegistryError(
+            f"No se puede escribir en {folder} o a su lado: no se abrió la temporada."
+        ) from error
 
 
 def _stage(partial: Path, files: Mapping[str, bytes]) -> None:
@@ -392,11 +413,12 @@ def run_final(
 ) -> Outcome:
     if season not in COHORT.sealed_seasons:
         raise RegistryError(f"Sólo se puede abrir: {', '.join(COHORT.sealed_seasons)}.")
-    if out.resolve() == artifacts.resolve():
+    out, artifacts = out.resolve(), artifacts.resolve()  # "." has no name
+    if out == artifacts:
         raise RegistryError("--out y --artifacts deben ser carpetas distintas.")
     # A folder that cannot be written must not cost an opening.
     for folder in (out, artifacts):
-        folder.mkdir(parents=True, exist_ok=True)
+        _check_writable(folder)
     opening = open_season(
         ledger,
         SeasonOpening(
@@ -431,20 +453,26 @@ def run_final(
             shutil.rmtree(_partial(folder, opening), ignore_errors=True)
         raise
     _publish(opening, out, artifacts, (tuple(stored), tuple(reports)))
-    kept = registry.add_metrics(
-        {
-            version.version_id: [
-                ModelMetric(_SPLIT, **{k: v for k, v in row.items() if k != "model"})
-                for row in content["metrics"]
-                if row["model"] == name
-            ]
-            for name, version in frozen.versions.items()
-        }
-    )
     history = ledger.history(season)
     (out / "openings.md").write_text(
         render_openings(history), encoding="utf-8", newline="\n"
     )
+    metrics = {
+        version.version_id: [
+            ModelMetric(_SPLIT, **{k: v for k, v in row.items() if k != "model"})
+            for row in content["metrics"]
+            if row["model"] == name
+        ]
+        for name, version in frozen.versions.items()
+    }
+    try:
+        kept = registry.add_metrics(metrics)
+    except Exception as error:
+        raise RegistryError(
+            f"La evaluación terminó y está publicada en {out}, pero no se guardaron "
+            "sus métricas de test. Repite el mismo comando: con los mismos datos da "
+            "el mismo resultado y sólo añade otra apertura al registro."
+        ) from error
     return Outcome(manifest, opening, len(history), kept, content["retirement_command"])
 
 
