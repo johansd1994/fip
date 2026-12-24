@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 from src.application.ports import ModelState, ModelVersion
 
@@ -72,10 +73,49 @@ class FakeRegistry:
     def versions(self):
         return list(self.stored.values())
 
-    def metrics(self, segment, metric):
+    def add_metrics(self, entries):
+        differ = []
+        for version_id, metrics in entries.items():
+            rows = self.metric_rows.setdefault(version_id, [])
+            splits = {m.split for m in metrics}
+            stored = {r for r in rows if r.split in splits}
+            if not stored:
+                rows += metrics
+            elif stored != set(metrics):
+                differ.append(version_id)
+        return differ
+
+    def metrics(self, segment, metric, split):
         return {
             key: row
             for key, rows in self.metric_rows.items()
             for row in rows
-            if (row.segment, row.metric) == (segment, metric)
+            if (row.segment, row.metric, row.split) == (segment, metric, split)
         }
+
+
+class FakeOpenings:
+    """The season openings in memory."""
+
+    def __init__(self):
+        self.rows = []
+
+    @contextmanager
+    def locked(self, season):
+        yield self
+
+    def history(self, season="2024"):
+        return [row for row in self.rows if row.season == season]
+
+    def record(self, opening):
+        row = replace(
+            opening,
+            opening_id=len(self.rows) + 1,
+            opened_at=datetime(2027, 1, 1, tzinfo=UTC) + timedelta(len(self.rows)),
+        )
+        self.rows.append(row)
+        return row
+
+    def complete(self, opening_id, content_sha256):
+        row = self.rows[opening_id - 1]
+        self.rows[opening_id - 1] = replace(row, content_sha256=content_sha256)

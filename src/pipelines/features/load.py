@@ -1,4 +1,4 @@
-"""One read-only look at the open seasons, refused when anything is stale."""
+"""One read-only look at the readable seasons, refused when anything is stale."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -13,6 +13,7 @@ from src.adapters.db.feature_store import (
     read_inputs,
     read_labels,
 )
+from src.analytics.cohort import Opening
 from src.domain.feature_schema import FeatureSchema
 from src.domain.features import FeatureRow
 from src.pipelines.features.build import build_rows
@@ -49,4 +50,20 @@ def load_features(engine: Engine, schema: FeatureSchema) -> Loaded:
     ):
         raise StaleFeatures
     values = {r.fixture_id: stored[r.fixture_id].values for r in built}
+    return Loaded(inputs, built, values, labels)
+
+
+def compute_features(engine: Engine, schema: FeatureSchema, opening: Opening) -> Loaded:
+    """Open seasons plus the opened one, computed in memory from one look.
+
+    Nothing is written: gold.match_features and the open-season dataset hash stay
+    as they are.
+    """
+    with read_only(engine) as connection:
+        if metrics_differences(connection, opening):
+            raise MetricsOutOfDate
+        inputs = read_inputs(connection, opening)
+        built = build_rows(inputs, schema, opening)
+        labels = read_labels(connection, opening)
+    values = {r.fixture_id: r.values for r in built}
     return Loaded(inputs, built, values, labels)

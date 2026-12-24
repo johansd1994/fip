@@ -21,12 +21,14 @@ from tests.integration.test_quota_ledger import (
 pytestmark = pytest.mark.integration
 
 TABLES = ("model_metrics", "model_promotions", "model_versions")
+# Append-only tables: only a test may clear them, with the triggers off.
+HISTORY = ("season_opening_results", "season_openings", "model_promotions")
 LOSS = ModelMetric("validation", "all", "log_loss", 0.98, 1752, 0.96, 1.0)
-# History is append-only: only a test may clear it, with the triggers off.
 CLEAN = (
-    "ALTER TABLE ml.model_promotions DISABLE TRIGGER USER",
-    "TRUNCATE ml.model_promotions, ml.model_metrics, ml.model_versions",
-    "ALTER TABLE ml.model_promotions ENABLE TRIGGER USER",
+    *(f"ALTER TABLE ml.{t} DISABLE TRIGGER USER" for t in HISTORY),
+    f"TRUNCATE {', '.join(f'ml.{t}' for t in HISTORY)}, "
+    "ml.model_metrics, ml.model_versions",
+    *(f"ALTER TABLE ml.{t} ENABLE TRIGGER USER" for t in HISTORY),
 )
 
 
@@ -81,7 +83,7 @@ def test_versions_and_metrics_round_trip_once(registry):
     expected = version("a", evaluation_sha256="a".ljust(64, "0"))
     assert stored.hyperparameters == expected.hyperparameters
     assert stored.artifact_sha256 == expected.artifact_sha256
-    assert registry.metrics("all", "log_loss")["a"] == LOSS
+    assert registry.metrics("all", "log_loss", "validation")["a"] == LOSS
     assert registry.champion("result_90", "pre_match") is None
     assert registry.add([(expected, [LOSS])]) == []
     assert len(registry.versions()) == 3

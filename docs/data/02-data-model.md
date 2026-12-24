@@ -64,6 +64,8 @@ erDiagram
 | ml.model_versions | version_id texto (`modelo-hash`); unique family + evaluation_sha256; un champion por target + phase | family, target, phase, state candidate/champion/retired, hyperparameters y fallback_hyperparameters JSONB, chosen_by_rule, feature_version, hashes de esquema, dataset, código, evaluación y artefacto, artifact_path relativo, code_revision, mlflow_run_id nullable, created_at. Implementada en 0010 |
 | ml.model_metrics | version_id + split + segment + metric | value (null si n = 0), n, low, high. Implementada en 0010 |
 | ml.model_promotions | promotion_id identity; sólo se agrega (trigger) | target, phase, previous_version_id nullable, version_id, kind promotion/rollback, reason no vacío, against_rule, promoted_at. Implementada en 0010 |
+| ml.season_openings | opening_id identity; sólo se agrega (trigger) | season, reason no vacío, repeat_reason nullable, code_revision, setup_sha256, champion_version_id (FK), opened_at. Se confirma antes de leer la temporada. Implementada en 0011 |
+| ml.season_opening_results | opening_id (PK y FK); sólo se agrega (trigger) | content_sha256 de la corrida terminada, completed_at. Implementada en 0011 |
 | ml.predictions | prediction_id | fixture, snapshot_id, model_version_id, generated_at, phase, cutoff_at, probabilities JSONB, expected_goals, distribution/tail, coverage, revision/supersedes |
 | graph.graph_snapshots | graph_id | team/fixture optional, graph_type, directed, window_start/end, as_of, algorithm_version, source, input_hash, n_nodes/edges |
 | graph.graph_nodes | graph_id + node_id | player_id/team_id, position coords nullable, metadata |

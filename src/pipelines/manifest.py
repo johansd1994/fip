@@ -20,24 +20,33 @@ def sha256(data: str | bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def git_state() -> dict[str, Any]:
-    def run(*arguments: str) -> str | None:
-        try:
-            return subprocess.run(
-                ["git", *arguments],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stdout.strip()
-        except (OSError, subprocess.CalledProcessError):
-            return None
+def _git(*arguments: str) -> str | None:
+    """The output of a local git command, or None when it fails."""
+    try:
+        return subprocess.run(
+            ["git", *arguments],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
 
-    status = run("status", "--porcelain")
+
+def git_state() -> dict[str, Any]:
+    status = _git("status", "--porcelain")
     return {
-        "commit": run("rev-parse", "HEAD"),
+        "commit": _git("rev-parse", "HEAD"),
         "dirty": None if status is None else bool(status),
     }
+
+
+def head_is_pushed() -> bool:
+    """HEAD is in its upstream tracking ref, as of the last fetch or push."""
+    if _git("rev-parse", "--abbrev-ref", "@{upstream}") is None:
+        return False
+    return _git("merge-base", "--is-ancestor", "HEAD", "@{upstream}") is not None
 
 
 def library_versions(names: Sequence[str]) -> dict[str, str]:

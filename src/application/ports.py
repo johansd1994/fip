@@ -304,8 +304,15 @@ class ModelRegistryPort(Protocol):
 
     def history(self, target: str, phase: str) -> list[Promotion]: ...
 
-    def metrics(self, segment: str, metric: str) -> dict[str, ModelMetric]:
-        """One metric of every version that has it."""
+    def metrics(self, segment: str, metric: str, split: str) -> dict[str, ModelMetric]:
+        """One metric of one split, for every version that has it."""
+        ...
+
+    def add_metrics(self, entries: Mapping[str, Sequence[ModelMetric]]) -> list[str]:
+        """Add a split a version does not have yet; nothing is overwritten.
+
+        Returns the versions whose stored rows differ: theirs are kept.
+        """
         ...
 
 
@@ -323,3 +330,42 @@ class RunTrackerPort(Protocol):
     def log(self, run: EvaluationRun) -> tuple[str, bool]:
         """(run id, whether it is new). One finished run per evaluation."""
         ...
+
+
+@dataclass(frozen=True)
+class SeasonOpening:
+    """One decision to read a sealed season, and how that run ended."""
+
+    season: str
+    reason: str
+    code_revision: str
+    setup_sha256: str  # of everything frozen: versions, features, data and code
+    champion_version_id: str
+    repeat_reason: str | None = None  # another setup, or corrected data
+    opening_id: int | None = None
+    opened_at: datetime | None = None
+    content_sha256: str | None = None  # of the finished run; None until then
+
+
+class OpeningTransaction(Protocol):
+    """One season, locked: nobody else can record an opening meanwhile."""
+
+    def history(self) -> list[SeasonOpening]:
+        """Oldest first."""
+        ...
+
+    def record(self, opening: SeasonOpening) -> SeasonOpening:
+        """Append it and return it with its id and time."""
+        ...
+
+    def complete(self, opening_id: int, content_sha256: str) -> None:
+        """Append the outcome of the run of one opening."""
+        ...
+
+
+class OpeningLedgerPort(Protocol):
+    def locked(self, season: str) -> AbstractContextManager[OpeningTransaction]:
+        """What happens inside is committed when the block ends."""
+        ...
+
+    def history(self, season: str) -> list[SeasonOpening]: ...

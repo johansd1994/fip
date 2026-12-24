@@ -7,8 +7,17 @@ from src.pipelines.models.summary import ALL, Summary
 from src.pipelines.reporting.charts import new_figure, png
 
 # Validated categorical slots; the markers keep them apart without colour.
-_COLOURS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac")
-_MARKERS = "os^Dv"
+_COLOURS = (
+    "#257de0",
+    "#f47230",
+    "#00b894",
+    "#f2a600",
+    "#ee7fac",
+    "#7a5af8",
+    "#5f6b7a",
+)
+_MARKERS = "os^DvPX"
+_PER_ROW = 5  # models that fit side by side
 _INK = "#191919"
 _REFERENCE = "#999999"
 _MIN_BIN = 10  # a point from a handful of matches reads as a trend
@@ -46,7 +55,10 @@ def _log_loss(summary: Summary) -> bytes:
             color=_INK,
             fontsize=9,
         )
-    axis.set_xticks(range(len(order)), [LABELS[name] for name in order])
+    labels = [LABELS[name] for name in order]
+    if len(order) > _PER_ROW:
+        labels = [label.replace(" ", "\n", 1) for label in labels]
+    axis.set_xticks(range(len(order)), labels)
     axis.set_xlim(-0.5, len(order) - 0.3)
     axis.set_ylabel("LogLoss (menor es mejor)")
     axis.set_title(f"LogLoss sin calibrar, IC 95 % (n={len(summary.matches)})")
@@ -78,7 +90,11 @@ def _calibration(summary: Summary) -> bytes:
     axes[0].set_ylabel("Frecuencia observada")
     handles, names = axes[0].get_legend_handles_labels()
     figure.legend(
-        handles, names, loc="outside upper center", ncols=len(names), frameon=False
+        handles,
+        names,
+        loc="outside upper center",
+        ncols=len(names) if len(names) <= _PER_ROW else 4,
+        frameon=False,
     )
     figure.supxlabel(
         f"Se omiten los tramos con menos de {_MIN_BIN} partidos; "

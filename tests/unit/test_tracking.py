@@ -36,14 +36,47 @@ client = mlflow.MlflowClient(mlflow.get_tracking_uri())
 experiments = client.search_experiments()
 runs = client.search_runs([e.experiment_id for e in experiments])
 run = runs[0]
-print(json.dumps({
-    "telemetry_off": get_telemetry_client() is None,
+first = {
     "uri": mlflow.get_tracking_uri(),
+    "files": sorted(a.path for a in client.list_artifacts(run.info.run_id)),
+}
+# A run cut short in the middle of its artifacts, then tried again.
+log_artifact = mlflow.MlflowClient.log_artifact
+logged = []
+
+
+def cut(self, *arguments):
+    if logged:
+        raise KeyboardInterrupt
+    logged.append(arguments)
+    return log_artifact(self, *arguments)
+
+
+mlflow.MlflowClient.log_artifact = cut
+again = ["track", "--out", out, "--mlflow", folder + "-cut"]
+try:
+    cli.main(again)
+except KeyboardInterrupt:
+    pass
+mlflow.MlflowClient.log_artifact = log_artifact
+assert cli.main(again) == 0
+other = mlflow.MlflowClient(mlflow.get_tracking_uri())
+cut_runs = other.search_runs(
+    [e.experiment_id for e in other.search_experiments()],
+    order_by=["attributes.start_time ASC"],
+)
+
+print(json.dumps({
+    "cut": [
+        [r.info.status, len(other.list_artifacts(r.info.run_id))] for r in cut_runs
+    ],
+    "telemetry_off": get_telemetry_client() is None,
+    "uri": first["uri"],
     "runs": [r.info.run_id for r in runs],
     "status": run.info.status,
     "params": run.data.params,
     "metrics": run.data.metrics,
-    "files": sorted(a.path for a in client.list_artifacts(run.info.run_id)),
+    "files": first["files"],
 }))
 """
 
@@ -111,7 +144,7 @@ def test_one_finished_run_per_evaluation(tracked):
     assert len(seen["runs"]) == 1 and seen["status"] == "FINISHED"
     run = seen["runs"][0]
     assert sum(run in line for line in lines[:-1]) == 2
-    assert "ya estaba" in lines[-2]
+    assert any("ya estaba" in line for line in lines[:-1])
     assert tracked_runs(path / "mlflow") == {manifest["content_sha256"]: run}
 
 
@@ -129,6 +162,12 @@ def test_it_logs_values_and_files_but_no_block_parameters(tracked):
         "model_card_m1.md",
         "report.md",
     ]
+
+
+def test_an_interrupted_run_fails_and_a_retry_completes_one(tracked):
+    partial, complete = tracked[2]["cut"]
+    assert partial == ["FAILED", 1]
+    assert complete == ["FINISHED", 4]
 
 
 class Never:

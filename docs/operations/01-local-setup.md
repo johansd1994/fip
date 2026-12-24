@@ -66,6 +66,18 @@ La migración 0010 crea el esquema `ml`. Haz un respaldo antes de aplicarla a un
 
 Los artefactos registrados viven en `artifacts/registry` y el historial de MLflow en `artifacts/mlflow`; Git ignora ambos. PostgreSQL decide el campeón: si `artifacts/registry` se pierde, `predict` usa M0 con aviso hasta que se registre de nuevo la misma evaluación.
 
+### Evaluación final con 2024/25
+
+**2024/25 no se ha abierto y la migración 0011 no está aplicada a la base principal.** La apertura exige autorización expresa. Pasos, en orden:
+
+1. Commit y push del código (el comando exige árbol limpio y `HEAD` en la rama remota).
+2. Respaldo y `uv run alembic upgrade head` (0011; su downgrade se niega a borrar aperturas).
+3. `uv run python -m src.pipelines.transformation.cli metrics`, para que gold coincida con silver.
+4. Ensayo, sin leer 2024/25: `uv run python -m src.pipelines.models.cli final`.
+5. Con autorización: `uv run python -m src.pipelines.models.cli final --open-season 2024 --reason "motivo"`.
+
+El reporte queda en `reports/generated/final` y los parámetros en `artifacts/final`. Si la corrida falla después de registrar la apertura, repetir la misma configuración es válido; si cambió el código, los datos abiertos o los resultados ya medidos, exige `--repeat-reason "motivo"`. El comando nunca cambia el campeón: si no mejora a M0, imprime el `promote` que hay que ejecutar.
+
 La interfaz de MLflow es opcional y sólo local, con la telemetría apagada (Git Bash):
 
 ```bash

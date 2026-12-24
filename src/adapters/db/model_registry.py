@@ -1,7 +1,7 @@
 """ml.model_versions, ml.model_metrics and ml.model_promotions."""
 
 import json
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -48,6 +48,10 @@ _METRIC = (
     "INSERT INTO ml.model_metrics "
     "(version_id, split, segment, metric, value, n, low, high) VALUES "
     "(:version_id, :split, :segment, :metric, :value, :n, :low, :high)"
+)
+_STORED_METRICS = (
+    "SELECT split, segment, metric, value, n, low, high FROM ml.model_metrics "
+    "WHERE version_id = :id AND split = :split"
 )
 _SELECT = f"SELECT {', '.join(_COLUMNS)}, created_at FROM ml.model_versions"
 _HISTORY = (
@@ -195,15 +199,45 @@ class PostgresModelRegistry:
         with self._engine.connect() as connection:
             return _history(connection, target, phase)
 
-    def metrics(self, segment: str, metric: str) -> dict[str, ModelMetric]:
+    def add_metrics(self, entries: Mapping[str, Sequence[ModelMetric]]) -> list[str]:
+        differ = []
+        with self._engine.begin() as connection:
+            for version_id, metrics in entries.items():
+                # Held to the end: two runs cannot both find the split empty.
+                connection.execute(
+                    text(
+                        "SELECT 1 FROM ml.model_versions WHERE version_id = :id "
+                        "FOR UPDATE"
+                    ),
+                    {"id": version_id},
+                )
+                for split in sorted({m.split for m in metrics}):
+                    wanted = {m for m in metrics if m.split == split}
+                    found = connection.execute(
+                        text(_STORED_METRICS),
+                        {"id": version_id, "split": split},
+                    )
+                    stored = {ModelMetric(**row) for row in found.mappings()}
+                    if not stored:
+                        for metric in wanted:
+                            connection.execute(
+                                text(_METRIC),
+                                {"version_id": version_id, **vars(metric)},
+                            )
+                    elif stored != wanted:
+                        differ.append(version_id)
+        return differ
+
+    def metrics(self, segment: str, metric: str, split: str) -> dict[str, ModelMetric]:
         with self._engine.connect() as connection:
             found = connection.execute(
                 text(
                     "SELECT version_id, split, segment, metric, value, n, low, high "
                     "FROM ml.model_metrics "
-                    "WHERE segment = :segment AND metric = :metric"
+                    "WHERE segment = :segment AND metric = :metric "
+                    "AND split = :split"
                 ),
-                {"segment": segment, "metric": metric},
+                {"segment": segment, "metric": metric, "split": split},
             )
             return {
                 row["version_id"]: ModelMetric(

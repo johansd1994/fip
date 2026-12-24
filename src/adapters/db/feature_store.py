@@ -1,7 +1,8 @@
 """What the features read, as of when, and gold.match_features.
 
-Sealing lives here too: every query that returns results selects the open seasons
-of the cohort by allow list, and none takes a season from its caller.
+Sealing lives here too: every query that returns results selects the readable
+seasons of the cohort by allow list. Those are the open ones unless the caller
+passes an Opening, which only the final evaluation creates.
 """
 
 import json
@@ -15,7 +16,7 @@ from sqlalchemy import Connection, Engine, text
 
 from src.adapters.db.gold_store import SOURCE_COLUMNS, SOURCE_SQL, source_params
 from src.adapters.db.silver_common import SILVER_LOCK_KEY, execute_many
-from src.analytics.cohort import COHORT, METRIC_VERSION, Group
+from src.analytics.cohort import COHORT, METRIC_VERSION, Group, Opening
 from src.domain.features import FeatureRequest, FeatureRow, ResultRevision
 
 _OPEN = """
@@ -25,7 +26,7 @@ FROM silver.fixtures f
 JOIN silver.seasons s USING (season_id)
 JOIN silver.league_external_ids l
     ON l.league_id = s.league_id AND l.provider = :provider
-WHERE l.external_id = ANY(:competitions) AND s.label = ANY(:open_seasons)
+WHERE l.external_id = ANY(:competitions) AND s.label = ANY(:readable_seasons)
 """
 
 _REVISIONS = f"""
@@ -86,11 +87,11 @@ class Stored:
     requests: list[FeatureRequest]
 
 
-def _params() -> dict:
+def _params(opening: Opening | None = None) -> dict:
     return source_params() | {
         "version": METRIC_VERSION,
         "competitions": [c.external_id for c in COHORT.competitions],
-        "open_seasons": list(COHORT.open_seasons),
+        "readable_seasons": list(COHORT.readable(opening)),
     }
 
 
@@ -98,7 +99,7 @@ def _group(row: Any) -> Group:
     return COHORT.group(row["league"], row["stage"])
 
 
-def read_inputs(connection: Connection) -> Stored:
+def read_inputs(connection: Connection, opening: Opening | None = None) -> Stored:
     revisions = [
         ResultRevision(
             fixture_id=row["fixture_id"],
@@ -114,11 +115,11 @@ def read_inputs(connection: Connection) -> Stored:
             sequence=(str(row["payload_id"]), row["revision_no"]),
             counts_for_form=_group(row) is Group.MAIN,
         )
-        for row in connection.execute(text(_REVISIONS), _params()).mappings()
+        for row in connection.execute(text(_REVISIONS), _params(opening)).mappings()
     ]
     teams: dict[tuple[str, str], set[int]] = {}
     requests = []
-    for row in connection.execute(text(_CURRENT), _params()).mappings():
+    for row in connection.execute(text(_CURRENT), _params(opening)).mappings():
         if _group(row) is not Group.MAIN:
             continue
         home, away = row["home_team_id"], row["away_team_id"]
@@ -137,15 +138,18 @@ def read_inputs(connection: Connection) -> Stored:
     return Stored(revisions, calendar, requests)
 
 
-def read_labels(connection: Connection) -> dict[int, tuple[int, int]]:
-    """90-minute goals of the open seasons. Never a feature."""
-    found = connection.execute(text(_LABELS), _params())
+def read_labels(
+    connection: Connection, opening: Opening | None = None
+) -> dict[int, tuple[int, int]]:
+    """90-minute goals of the readable seasons. Never a feature."""
+    found = connection.execute(text(_LABELS), _params(opening))
     return {fixture: (home, away) for fixture, home, away in found}
 
 
-def metrics_differences(connection: Connection) -> int:
-    """Open-season metric rows that no longer agree with silver."""
-    return connection.execute(text(_METRICS_DIFFERENCES), _params()).scalar_one()
+def metrics_differences(connection: Connection, opening: Opening | None = None) -> int:
+    """Readable-season metric rows that no longer agree with silver."""
+    found = connection.execute(text(_METRICS_DIFFERENCES), _params(opening))
+    return found.scalar_one()
 
 
 def current_snapshots(

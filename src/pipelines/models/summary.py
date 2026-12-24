@@ -151,13 +151,20 @@ def summarise(
     result: Evaluation,
     order: Sequence[str] = ORDER,
     compared: Sequence[str] | None = None,
+    *,
+    split: str | None = None,
 ) -> Summary:
-    """`order` is what gets reported; `compared`, what the decision rule reads."""
+    """`order` is what gets reported; `compared`, what the decision rule reads.
+
+    `split` narrows the matches when more than one has calibrated predictions.
+    """
     compared = order if compared is None else compared
     matches = tuple(
         m
         for m in data_matches
-        if m.fixture_id in result.calibrated["m0"] and m.outcome is not None
+        if m.fixture_id in result.calibrated["m0"]
+        and m.outcome is not None
+        and split in (None, m.split)
     )
     groups = {ALL: matches}
     for league in sorted({m.league for m in matches}):

@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import Engine
 
 from src.adapters.db.feature_store import Stored
-from src.analytics.cohort import COHORT
+from src.analytics.cohort import COHORT, Opening
 from src.domain.feature_schema import FeatureSchema
 from src.domain.features import (
     EloParameters,
@@ -17,7 +17,7 @@ from src.domain.features import (
 )
 from src.ml.baselines.contract import Data, Match
 from src.ml.sufficiency import sufficient_features
-from src.pipelines.features.load import load_features
+from src.pipelines.features.load import compute_features, load_features
 
 
 def assemble(
@@ -26,10 +26,12 @@ def assemble(
     values: Mapping[int, Mapping[str, Any]],
     labels: Mapping[int, tuple[int, int]],
     active: Sequence[str],
+    *,
+    opening: Opening | None = None,
 ) -> Data:
-    """Open seasons only: anything else is rejected before it is used."""
+    """Readable seasons only: anything else is rejected before it is used."""
     for request in inputs.requests:
-        COHORT.require_open(request.season)
+        COHORT.require_open(request.season, opening)
     roles = {s.label: s.role.value for s in COHORT.seasons}
     requests = {r.fixture_id: r for r in inputs.requests}
     known_at = result_known_at(inputs.revisions)
@@ -80,4 +82,17 @@ def load_data(engine: Engine, schema: FeatureSchema) -> Data:
     loaded = load_features(engine, schema)
     return assemble(
         loaded.inputs, loaded.built, loaded.values, loaded.labels, schema.active
+    )
+
+
+def load_opened_data(engine: Engine, schema: FeatureSchema, opening: Opening) -> Data:
+    """The open seasons and the opened one, computed in memory. Writes nothing."""
+    loaded = compute_features(engine, schema, opening)
+    return assemble(
+        loaded.inputs,
+        loaded.built,
+        loaded.values,
+        loaded.labels,
+        schema.active,
+        opening=opening,
     )

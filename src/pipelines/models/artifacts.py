@@ -47,9 +47,10 @@ def params_name(model: str, block: str) -> str:
     return f"params/{model}/{block}.json"
 
 
-def model_source_sha256(root: Path = ROOT) -> str:
+def source_sha256(patterns: Sequence[str], root: Path = ROOT) -> str:
+    """Of the files the patterns match, whatever their line endings."""
     paths = sorted(
-        {path for pattern in MODEL_SOURCES for path in root.glob(pattern)},
+        {path for pattern in patterns for path in root.glob(pattern)},
         key=lambda p: p.relative_to(root).as_posix(),
     )
     return sha256(
@@ -63,6 +64,10 @@ def model_source_sha256(root: Path = ROOT) -> str:
             ]
         )
     )
+
+
+def model_source_sha256(root: Path = ROOT) -> str:
+    return source_sha256(MODEL_SOURCES, root)
 
 
 def dataset_sha256(data: Data) -> str:

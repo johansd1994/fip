@@ -1,8 +1,9 @@
 """Walk-forward over monthly blocks: tune on the train season, then compare.
 
 Tuning blocks are January to June 2023 and only choose hyperparameters.
-Comparison blocks are the validation months. Each block is fitted on what was
-known at its first cutoff, and every model predicts the same matches.
+Comparison blocks are the validation months, and test blocks the months of an
+opened season, if the data has any. Each block is fitted on what was known at its
+first cutoff, and every model predicts the same matches.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -67,7 +68,7 @@ DEFAULT_GRIDS = Grids()
 
 @dataclass(frozen=True)
 class Block:
-    kind: str  # tuning or comparison
+    kind: str  # tuning, comparison or test
     month: str
     targets: tuple[Match, ...]  # every match of the month, with or without result
 
@@ -112,6 +113,7 @@ def build_blocks(data: Data) -> list[Block]:
     for kind, split, months in (
         ("tuning", "train", TUNING_MONTHS),
         ("comparison", "validation", None),
+        ("test", "test", None),  # only data of an opened season has any
     ):
         for fold in walk_forward_folds(labelled, split=split, months=months):
             targets = tuple(
@@ -209,11 +211,11 @@ def _record_fallbacks(
 
 
 def _calibrate(result: Evaluation, name: str, blocks: Sequence[Block]) -> None:
-    """Each comparison block: fitted on earlier out-of-sample predictions only."""
+    """Each block after tuning: fitted on earlier out-of-sample predictions only."""
     earlier: list[Match] = []
     predictions = result.predictions[name]
     for block in blocks:
-        if block.kind == "comparison":
+        if block.kind != "tuning":
             seen = [m for m in earlier if m.known_by(block.first_cutoff)]
             temperature = fit_temperature(
                 np.array(
@@ -231,6 +233,27 @@ def _calibrate(result: Evaluation, name: str, blocks: Sequence[Block]) -> None:
             for match, row in zip(block.targets, scaled, strict=True):
                 result.calibrated[name][match.fixture_id] = tuple(map(float, row))
         earlier += [m for m in block.targets if m.outcome is not None]
+
+
+def _fit_blocks(
+    result: Evaluation,
+    name: str,
+    models: Mapping[str, Model],
+    blocks: Sequence[Block],
+    fitted: Sequence[Params],
+    m0: Mapping[str, Params],
+) -> None:
+    """Keep the parameters of one model and what they predict, block by block."""
+    for block, params in zip(blocks, fitted, strict=True):
+        found = _predict(models, name, params, m0[block.key], block)
+        result.params.setdefault(name, {})[block.key] = params
+        result.predictions.setdefault(name, {}).update(found)
+        result.fallbacks += _record_fallbacks(name, block, params, found)
+
+
+def _start(result: Evaluation, name: str) -> None:
+    result.params[name], result.predictions[name] = {}, {}
+    result.calibrated[name], result.temperatures[name] = {}, {}
 
 
 def walk_forward(
@@ -259,8 +282,7 @@ def walk_forward(
             first = fitter(models, data, [(name, b, chosen) for b in blocks])
             m0 = {b.key: params for b, params in zip(blocks, first, strict=True)}
     for name, _ in plan:
-        result.params[name], result.predictions[name] = {}, {}
-        result.calibrated[name], result.temperatures[name] = {}, {}
+        _start(result, name)
         fitted = (
             [m0[b.key] for b in blocks]
             if name == "m0"
@@ -270,13 +292,43 @@ def walk_forward(
                 [(name, b, result.hyperparameters[name]) for b in blocks],
             )
         )
-        for block, params in zip(blocks, fitted, strict=True):
-            found = _predict(models, name, params, m0[block.key], block)
-            result.params[name][block.key] = params
-            result.predictions[name] |= found
-            result.fallbacks += _record_fallbacks(name, block, params, found)
+        _fit_blocks(result, name, models, blocks, fitted, m0)
         _calibrate(result, name, blocks)
     return result
+
+
+def walk_frozen(
+    frozen: Data,
+    opened: Data | None,
+    models: Callable[[Data], Mapping[str, Model]],
+    hyperparameters: Mapping[str, Hyper],
+    fitter: Fitter = fit_serially,
+) -> tuple[Evaluation, list[Block]]:
+    """Nothing is tuned or chosen: M0 first, then every model as given.
+
+    Tuning and comparison blocks only see the frozen data, so they are those of
+    the original evaluation; `opened` adds its test blocks.
+    """
+    parts = [(frozen, build_blocks(frozen))]
+    if opened is not None:
+        parts.append((opened, [b for b in build_blocks(opened) if b.kind == "test"]))
+    blocks = [block for _, found in parts for block in found]
+    built = [(data, models(data), found) for data, found in parts]
+    result = Evaluation(hyperparameters=dict(hyperparameters))
+    m0: dict[str, Params] = {}
+    for name in sorted(hyperparameters):  # m0 goes first
+        _start(result, name)
+        for data, known_models, found in built:
+            fitted = fitter(
+                known_models,
+                data,
+                [(name, block, hyperparameters[name]) for block in found],
+            )
+            if name == "m0":
+                m0 |= {b.key: params for b, params in zip(found, fitted, strict=True)}
+            _fit_blocks(result, name, known_models, found, fitted, m0)
+        _calibrate(result, name, blocks)
+    return result, blocks
 
 
 def evaluate(data: Data, grids: Grids = DEFAULT_GRIDS) -> Evaluation:

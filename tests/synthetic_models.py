@@ -1,4 +1,4 @@
-"""A synthetic two-season world for the model tests. Teams and goals are invented.
+"""A synthetic world of two or three seasons. Teams and goals are invented.
 
 Every league plays weekly from August to June; goals are Poisson draws from fixed
 team strengths, so models have something real to learn.
@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 
 from src.adapters.db.feature_store import Stored
+from src.analytics.cohort import Opening
 from src.domain.features import FeatureRequest, ResultRevision, build_features
 from src.ml.baselines.contract import Data
 from src.pipelines.features.build import load_schema
@@ -39,6 +40,7 @@ def inputs(
     unplayed: frozenset[int] = frozenset(),
     newcomers: int = 1,
     first_fixture: int = 0,
+    seasons: tuple[int, ...] = (2022, 2023),
 ) -> Stored:
     """`scores` overrides results; `unplayed` fixtures have none."""
     generator = np.random.default_rng(seed)
@@ -47,9 +49,12 @@ def inputs(
     for number, league in enumerate(leagues):
         base = 100 * (number + 1)
         strength = generator.normal(0, 0.35, (teams + newcomers, 2))
-        for season in (2022, 2023):
+        # Its own stream: adding a season must not move the open ones.
+        later = np.random.default_rng([seed, number])
+        for season in seasons:
+            draw = later if season > 2023 else generator
             ids = [base + n for n in range(teams)]
-            if season == 2023:  # the last teams are replaced by promoted ones
+            if season >= 2023:  # the last teams are replaced by promoted ones
                 ids[teams - newcomers :] = [base + teams + n for n in range(newcomers)]
             calendar[(league, str(season))] = frozenset(ids)
             for week in range(rounds):
@@ -61,11 +66,11 @@ def inputs(
                     h, a = home - base, away - base
                     drawn = (
                         int(
-                            generator.poisson(
+                            draw.poisson(
                                 np.exp(HOME_ADVANTAGE + strength[h, 0] - strength[a, 1])
                             )
                         ),
-                        int(generator.poisson(np.exp(strength[a, 0] - strength[h, 1]))),
+                        int(draw.poisson(np.exp(strength[a, 0] - strength[h, 1]))),
                     )
                     score = (scores or {}).get(fixture, drawn)
                     played = fixture not in unplayed
@@ -93,7 +98,7 @@ def inputs(
     return Stored(revisions, calendar, requests)
 
 
-def world(**options) -> Data:
+def world(*, opening: Opening | None = None, **options) -> Data:
     stored = inputs(**options)
     built = build_features(stored.revisions, stored.calendar, stored.requests)
     schema = load_schema()
@@ -103,4 +108,4 @@ def world(**options) -> Data:
         for r in stored.revisions
         if r.goals_home is not None and r.goals_away is not None
     }
-    return assemble(stored, built, values, labels, schema.active)
+    return assemble(stored, built, values, labels, schema.active, opening=opening)

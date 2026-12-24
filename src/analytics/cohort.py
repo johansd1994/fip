@@ -24,6 +24,16 @@ class SealedSeason(Exception):
 
 
 @dataclass(frozen=True)
+class Opening:
+    """Permission to read one sealed season, passed explicitly by whoever reads.
+
+    Only the final evaluation creates one (sprint 06).
+    """
+
+    season: str
+
+
+@dataclass(frozen=True)
 class Season:
     label: str  # starting year
     role: Role
@@ -54,9 +64,14 @@ class Cohort:
     def sealed_seasons(self) -> tuple[str, ...]:
         return tuple(s.label for s in self.seasons if s.sealed)
 
-    def require_open(self, label: str) -> None:
+    def readable(self, opening: Opening | None = None) -> tuple[str, ...]:
+        """The open seasons, plus the sealed one an opening names."""
+        opened = opening.season if opening else None
+        return self.open_seasons + tuple(s for s in self.sealed_seasons if s == opened)
+
+    def require_open(self, label: str, opening: Opening | None = None) -> None:
         """An allow list: a season nobody declared is as closed as a sealed one."""
-        if label not in self.open_seasons:
+        if label not in self.readable(opening):
             raise SealedSeason(label)
 
     def group(self, external_id: str, stage: str) -> Group:

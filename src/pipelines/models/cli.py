@@ -11,11 +11,14 @@ import numpy as np
 from sqlalchemy import Engine
 
 from src.adapters.db.model_registry import PostgresModelRegistry
+from src.adapters.db.season_openings import PostgresOpeningLedger
 from src.adapters.tracking.mlflow_runs import MlflowRunStore
+from src.analytics.cohort import COHORT
 from src.application.model_registry import RegistryError, promote, rollback
 from src.application.ports import (
     PHASE,
     TARGET,
+    ModelMetric,
     ModelState,
     ModelVersion,
     PromotionKind,
@@ -36,9 +39,9 @@ from src.pipelines.cli_support import (
 )
 from src.pipelines.features.build import load_schema
 from src.pipelines.features.load import MetricsOutOfDate, StaleFeatures
-from src.pipelines.manifest import git_state, library_versions
+from src.pipelines.manifest import git_state, head_is_pushed, library_versions
 from src.pipelines.models.artifacts import NUMERIC_LIBRARIES, model_source_sha256
-from src.pipelines.models.data import load_data
+from src.pipelines.models.data import load_data, load_opened_data
 from src.pipelines.models.predict import (
     Predicted,
     PredictionError,
@@ -71,7 +74,7 @@ _STATES = {
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m src.pipelines.models.cli",
-        description="Modelos previos al partido (temporadas abiertas).",
+        description="Modelos previos al partido.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     evaluate = commands.add_parser("evaluate", help="Ajusta, compara y reporta.")
@@ -99,6 +102,23 @@ def _parser() -> argparse.ArgumentParser:
     for command in (promote_, back):
         command.add_argument("--reason", required=True)
     commands.add_parser("list", help="Versiones, campeón y promociones.")
+    final = commands.add_parser(
+        "final",
+        help="Evalúa los modelos congelados en la temporada sellada; sin "
+        "--open-season sólo ensaya.",
+    )
+    final.add_argument("--open-season", help="Temporada a abrir; queda registrada.")
+    final.add_argument("--reason", help="Por qué se abre.")
+    final.add_argument(
+        "--repeat-reason",
+        help="Por qué se abre otra vez: otra configuración o datos corregidos.",
+    )
+    final.add_argument(
+        "--version",
+        action="append",
+        default=[],
+        help="Resuelve una ambigüedad de M5 y M6; se puede repetir.",
+    )
     track = commands.add_parser(
         "track", help="Registra una evaluación en el MLflow local."
     )
@@ -106,7 +126,7 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--mlflow", type=Path, default=ROOT / "artifacts" / "mlflow"
         )
-    for command in (predict, register, promote_, back):
+    for command in (predict, register, promote_, back, final):
         command.add_argument(
             "--registry", type=Path, default=ROOT / "artifacts" / "registry"
         )
@@ -118,6 +138,7 @@ def _parser() -> argparse.ArgumentParser:
         (register, "models"),
         (track, "models"),
         (boosting, "boosting"),
+        (final, "final"),
     ):
         command.add_argument(
             "--out", type=Path, default=ROOT / "reports" / "generated" / folder
@@ -247,6 +268,85 @@ def _predict(engine: Engine, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _final(engine: Engine, args: argparse.Namespace) -> int:
+    # Imported here so that predict does not need matplotlib.
+    from src.pipelines.models.final import prepare, rehearsal, run_final
+
+    if args.open_season is None:
+        if args.reason is not None or args.repeat_reason is not None:
+            raise RegistryError("--reason y --repeat-reason exigen --open-season.")
+    elif not (args.reason or "").strip():
+        raise RegistryError("Para abrir la temporada indica el motivo (--reason).")
+    elif args.open_season not in COHORT.sealed_seasons:
+        raise RegistryError(f"Sólo se puede abrir: {', '.join(COHORT.sealed_seasons)}.")
+    schema = load_schema()
+    registry = PostgresModelRegistry(engine)
+    ledger = PostgresOpeningLedger(engine)
+    (season,) = COHORT.sealed_seasons
+    # Read first: without migration 0011 this fails before the slow checks.
+    history = ledger.history(season)
+    print("Comprobando la configuración congelada...")
+    frozen = prepare(
+        registry,
+        load_data(engine, schema),
+        schema,
+        args.registry,
+        git=git_state(),
+        pushed=head_is_pushed(),
+        chosen=args.version,
+    )
+    if args.open_season is None:
+        print(rehearsal(frozen, history))
+        return EXIT_OK
+    found = run_final(
+        frozen,
+        ledger,
+        registry,
+        lambda opening: load_opened_data(engine, schema, opening),
+        args.out,
+        args.artifacts,
+        season=args.open_season,
+        reason=args.reason,
+        repeat_reason=args.repeat_reason,
+        on_opened=lambda opening: print(
+            f"Apertura {opening.opening_id} registrada: desde aquí la temporada "
+            "cuenta como abierta, termine o no la corrida.",
+            flush=True,
+        ),
+    )
+    content = found.manifest["content"]
+    print(
+        f"Evaluación final en {args.out}. Partidos: {content['n']['test']}. "
+        f"Aperturas registradas: {found.openings}. "
+        f"Hash del contenido: {found.manifest['content_sha256']}."
+    )
+    if found.kept_metrics:
+        print(
+            "Las métricas de test guardadas son distintas y se conservan: "
+            f"{', '.join(found.kept_metrics)}."
+        )
+    if found.retirement:
+        print(
+            "El campeón no mejora a M0: según la regla se retira. Este comando no "
+            f"lo cambia; ejecuta:\n{found.retirement}"
+        )
+    elif frozen.champion.family != "m0":
+        print("El campeón mejora a M0: se mantiene.")
+    return EXIT_OK
+
+
+def _runs_to_link(folder: Path) -> dict[str, str]:
+    """A damaged index costs the MLflow links, never the registration."""
+    try:
+        return tracked_runs(folder)
+    except TrackingError:
+        print_error(
+            "AVISO: no se puede leer runs.json: se registra sin enlazar las corridas "
+            "de MLflow. Para enlazarlas, bórralo y repite track y register."
+        )
+        return {}
+
+
 def _register(engine: Engine, args: argparse.Namespace) -> int:
     found = register_evaluation(
         PostgresModelRegistry(engine),
@@ -254,7 +354,7 @@ def _register(engine: Engine, args: argparse.Namespace) -> int:
         args.artifacts,
         args.registry,
         model=args.model,
-        runs=tracked_runs(args.mlflow),
+        runs=_runs_to_link(args.mlflow),
     )
     for version_id, new in found:
         print(f"{version_id}: {'registrada' if new else 'ya estaba registrada'}.")
@@ -305,22 +405,33 @@ def _change_champion(engine: Engine, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _loss(loss: ModelMetric | None) -> str:
+    if loss is None or loss.value is None:
+        return "s/d"
+    score = f"{loss.value:.4f}"
+    if loss.low is not None:
+        score += f" [{loss.low:.4f}; {loss.high:.4f}]"
+    return f"{score} n={loss.n}"
+
+
 def _list(engine: Engine) -> int:
     registry = PostgresModelRegistry(engine)
     versions = registry.versions()
     if not versions:
         print("No hay versiones registradas.")
         return EXIT_OK
-    losses = registry.metrics("all", "log_loss")
-    print("Versiones (LogLoss de validación [IC 95 %], todas las ligas):")
+    losses = {
+        split: registry.metrics("all", "log_loss", split)
+        for split in ("validation", "test")
+    }
+    print(
+        "Versiones (LogLoss [IC 95 %], todas las ligas; validación y, si existe, "
+        "test):"
+    )
     for found in versions:
-        loss = losses.get(found.version_id)
-        score = "s/d"
-        if loss and loss.value is not None:
-            score = f"{loss.value:.4f}"
-            if loss.low is not None:
-                score += f" [{loss.low:.4f}; {loss.high:.4f}]"
-            score += f" n={loss.n}"
+        score = _loss(losses["validation"].get(found.version_id))
+        if test := losses["test"].get(found.version_id):
+            score += f"  test {_loss(test)}"
         chosen = ", elegido por la regla" if found.chosen_by_rule else ""
         print(f"  {found.version_id}  {_STATES[found.state]}  {score}{chosen}")
     changes = registry.history(TARGET, PHASE)[-LAST_CHANGES:]
@@ -358,6 +469,8 @@ def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None)
                 return _change_champion(engine, args)
             if args.command == "list":
                 return _list(engine)
+            if args.command == "final":
+                return _final(engine, args)
             return _predict(engine, args)
         except MetricsOutOfDate:
             print_error(

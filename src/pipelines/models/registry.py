@@ -11,6 +11,7 @@ from src.application.model_registry import RegistryError
 from src.application.ports import ModelMetric, ModelRegistryPort, ModelVersion
 from src.domain.feature_schema import FeatureSchema
 from src.ml.baselines.contract import Data
+from src.ml.boosting.models import BOOSTING
 from src.pipelines.manifest import sha256
 from src.pipelines.models.artifacts import PREFIX, dataset_sha256, params_name
 from src.pipelines.models.bundle import (
@@ -118,6 +119,17 @@ def _bundle(
     return manifest, files
 
 
+def _discard_unstored(registry: ModelRegistryPort, folders: list[Path]) -> None:
+    """The rows may be stored although the call failed: their folders stay."""
+    try:
+        stored = {v.version_id for v in registry.versions()}
+    except Exception:  # nobody can tell, and a spare folder harms nothing
+        return
+    for folder in folders:
+        if folder.name not in stored:
+            discard(folder)
+
+
 def register_evaluation(
     registry: ModelRegistryPort,
     out: Path,
@@ -135,9 +147,10 @@ def register_evaluation(
             "regístrala."
         )
     if "metrics" not in content:
+        boosted = set(BOOSTING) & set(content["hyperparameters"])
         raise RegistryError(
             "La evaluación es de una versión anterior y no guarda sus métricas: "
-            "repite evaluate."
+            f"repite {'evaluate-boosting' if boosted else 'evaluate'}."
         )
     allowed = decision_models(content)
     if model is not None and model not in allowed:
@@ -191,8 +204,7 @@ def register_evaluation(
             write_bundle(folder, manifest, files)
         new = set(registry.add(entries))
     except BaseException:
-        for folder in created:
-            discard(folder)
+        _discard_unstored(registry, created)
         raise
     return [(v.version_id, v.version_id in new) for v, _ in entries]
 

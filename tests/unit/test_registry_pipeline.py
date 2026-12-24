@@ -11,6 +11,7 @@ from dataclasses import replace
 import pytest
 
 from src.application.model_registry import RegistryError, promote
+from src.application.ports import ModelMetric
 from src.config.settings import ROOT
 from src.pipelines.manifest import sha256, write_manifest
 from src.pipelines.models import bundle, cli
@@ -468,3 +469,83 @@ print("mlflow" in sys.modules)
     )
     assert found.returncode == 0, found.stderr
     assert found.stdout.split()[-1] == "False"
+
+
+def test_list_shows_validation_and_test_when_present(command, own):
+    registry, _ = own
+    first, second, *_ = registry.stored
+    for name, split, value in (
+        (first, "validation", 0.9),
+        (first, "test", 0.7),
+        (second, "test", 0.8),
+    ):
+        metric = ModelMetric(split, "all", "log_loss", value, 10, None, None)
+        registry.metric_rows[name] = [
+            m
+            for m in registry.metric_rows.get(name, [])
+            if (m.split, m.segment, m.metric) != (split, "all", "log_loss")
+        ] + [metric]
+    code, output = command(registry, "list")
+    lines = {
+        line.split()[0]: line
+        for line in output.out.splitlines()
+        if line.startswith("  m")
+    }
+    assert code == 0
+    assert "0.9000 n=10  test 0.7000 n=10" in lines[first]
+    assert "s/d" not in lines[first] and "test 0.8000" in lines[second]
+    assert "test" not in lines[list(registry.stored)[2]]
+
+
+def test_a_damaged_run_index_only_costs_the_links(command, evaluated, tmp_path):
+    path = evaluated[0]
+    (tmp_path / "runs.json").write_text('{"a": ', encoding="utf-8")
+    registry = FakeRegistry()
+    arguments = ["register", "--out", str(path / "out"), "--model", "m1"]
+    arguments += ["--artifacts", str(path / "art"), "--mlflow", str(tmp_path)]
+    code, output = command(registry, *arguments, "--registry", str(tmp_path / "r"))
+    assert code == 0, output.err
+    assert "runs.json" in output.err and "sin enlazar" in output.err
+    assert [v.mlflow_run_id for v in registry.versions()] == [None]
+    assert (tmp_path / "runs.json").read_text("utf-8") == '{"a": '
+
+
+@pytest.mark.parametrize("fixture", ["evaluated", "boosted"])
+def test_missing_metrics_name_the_command_of_that_folder(request, tmp_path, fixture):
+    path = broken(request.getfixturevalue(fixture), tmp_path, without_metrics)
+    expected = "evaluate-boosting" if fixture == "boosted" else "evaluate"
+    with pytest.raises(RegistryError, match=f"repite {expected}\\.$"):
+        register(FakeRegistry(), path, tmp_path / "registry")
+
+
+class Committed(FakeRegistry):
+    """The rows are stored and the answer is lost."""
+
+    def add(self, entries):
+        super().add(entries)
+        raise RuntimeError("connection lost")
+
+
+def test_a_failed_add_keeps_the_folders_of_stored_versions(evaluated, tmp_path):
+    registry = Committed()
+    with pytest.raises(RuntimeError, match="connection lost"):
+        register(registry, evaluated[0], tmp_path)
+    assert {p.name for p in tmp_path.iterdir()} == set(registry.stored)
+
+
+def test_an_unreadable_registry_keeps_every_folder(evaluated, tmp_path):
+    class Down(FakeRegistry):
+        calls = 0
+
+        def add(self, entries):
+            raise RuntimeError("down")
+
+        def versions(self):
+            self.calls += 1
+            if self.calls > 1:
+                raise ConnectionError("still down")
+            return []
+
+    with pytest.raises(RuntimeError, match="^down$"):
+        register(Down(), evaluated[0], tmp_path)
+    assert len(list(tmp_path.iterdir())) == 5

@@ -12,7 +12,7 @@ from src.adapters.db.feature_store import (
     read_inputs,
     silver_locked,
 )
-from src.analytics.cohort import COHORT
+from src.analytics.cohort import COHORT, Opening
 from src.config.settings import ROOT
 from src.domain.feature_schema import FeatureSchema, SchemaViolation
 from src.domain.features import FEATURE_VERSION, FeatureRow, build_features
@@ -35,9 +35,11 @@ def load_schema(path: Path = SCHEMA_PATH) -> FeatureSchema:
     )
 
 
-def build_rows(inputs: Stored, schema: FeatureSchema) -> list[FeatureRow]:
+def build_rows(
+    inputs: Stored, schema: FeatureSchema, opening: Opening | None = None
+) -> list[FeatureRow]:
     for request in inputs.requests:
-        COHORT.require_open(request.season)
+        COHORT.require_open(request.season, opening)
     rows = build_features(inputs.revisions, inputs.calendar, inputs.requests)
     for row in rows:
         try:

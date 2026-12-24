@@ -68,7 +68,7 @@ El reporte queda en `reports/generated/models` (ignorado por Git). El publicado 
 uv run python -m src.pipelines.models.cli evaluate-boosting
 ```
 
-Compara XGBoost y LightGBM con Elo usando el protocolo del Sprint 05 y añade una ablación informativa. El reporte queda en `reports/generated/boosting`. En 2023/24 ninguno superó a Elo.
+Compara XGBoost y LightGBM con Elo usando el protocolo del Sprint 05 y añade una ablación informativa. El reporte queda en `reports/generated/boosting`; el publicado está en [reports/s06-boosting](reports/s06-boosting/report.md) y las fichas en `models/supervised`. En 2023/24 ninguno superó a Elo.
 
 ### Registro y campeón
 
@@ -84,7 +84,14 @@ uv run python -m src.pipelines.models.cli rollback --reason "motivo"
 uv run python -m src.pipelines.models.cli predict --fixture-id N   # usa el campeón
 ```
 
-Para boosting, `track` y `register` necesitan `--out reports/generated/boosting` (`register`, además, `--artifacts artifacts/boosting`). `promote` exige `--against-rule` para un modelo que la regla no eligió. `predict --model mX [--out … --artifacts …]` sigue leyendo una carpeta de evaluación. La base principal todavía no está migrada ni tiene campeón.
+La evaluación final de 2024/25 tiene su comando. Sin opciones sólo ensaya y no lee la temporada; abrirla exige autorización y queda registrada ([pasos](docs/operations/01-local-setup.md#evaluación-final-con-202425)). Todavía no se ha abierto.
+
+```bash
+uv run python -m src.pipelines.models.cli final               # ensayo
+uv run python -m src.pipelines.models.cli final --open-season 2024 --reason "motivo"
+```
+
+Para boosting, `track` y `register` necesitan `--out reports/generated/boosting` (`register`, además, `--artifacts artifacts/boosting`). `promote` exige `--against-rule` para un modelo que la regla no eligió. `predict --model mX [--out … --artifacts …]` sigue leyendo una carpeta de evaluación.
 
 ## Instalación inicial (una sola vez, Git Bash en Windows)
 

@@ -11,7 +11,7 @@ from src.pipelines.models.charts import LABELS, OUTCOME_NAMES
 from src.pipelines.models.summary import ALL, GOAL_MODELS, NEW_TEAMS, Summary
 from src.pipelines.reporting.markdown import table
 
-_DESCRIPTIONS = {
+DESCRIPTIONS = {
     "m0": "Proporción previa de local, empate y visitante de cada liga, "
     "suavizada hacia el promedio de las ligas. Es la referencia.",
     "m1": "Regresión logística multinomial sobre la diferencia de Elo previa al "
@@ -57,7 +57,7 @@ _BOOSTING_LIMITATIONS = (
 )
 
 
-def _number(found: Mean, digits: int = 4) -> str:
+def interval_text(found: Mean, digits: int = 4) -> str:
     if found.value is None:
         return "s/d"
     text = f"{found.value:.{digits}f}"
@@ -77,7 +77,7 @@ def _group(key: str) -> str:
     return "Con equipo nuevo en la liga" if key == NEW_TEAMS else _league(key)
 
 
-def _hyper(values: Mapping[str, float]) -> str:
+def hyper_text(values: Mapping[str, float]) -> str:
     return ", ".join(f"{name}={value:g}" for name, value in values.items())
 
 
@@ -128,33 +128,38 @@ def two_value_note(grids: Mapping[str, Any]) -> str | None:
     )
 
 
-def _scores(summary: Summary, name: str) -> str:
+def scores_table(summary: Summary, name: str) -> str:
     return table(
         ["Grupo", "n", "LogLoss [IC 95 %]", "Brier [IC 95 %]"],
         [
-            [_group(key), s.log_loss.n, _number(s.log_loss), _number(s.brier)]
+            [
+                _group(key),
+                s.log_loss.n,
+                interval_text(s.log_loss),
+                interval_text(s.brier),
+            ]
             for key, s in summary.official[name].items()
         ],
     )
 
 
-def _goals(summary: Summary, names: Sequence[str]) -> str:
+def goals_table(summary: Summary, names: Sequence[str]) -> str:
     return table(
         ["Modelo", "n (goles de un equipo)", "MAE", "RMSE", "Desviación de Poisson"],
         [
             [
                 LABELS[name],
                 found.n,
-                _number(found.mae),
-                _number(found.rmse),
-                _number(found.deviance),
+                interval_text(found.mae),
+                interval_text(found.rmse),
+                interval_text(found.deviance),
             ]
             for name, found in ((n, summary.goals[n]) for n in names)
         ],
     )
 
 
-def _reliability(summary: Summary, name: str) -> str:
+def reliability_table(summary: Summary, name: str) -> str:
     rows = []
     for outcome in OUTCOMES:
         rows += [
@@ -170,7 +175,9 @@ def _reliability(summary: Summary, name: str) -> str:
     return table(["Resultado", "Tramo", "n", "Predicha", "Observada"], rows)
 
 
-def _fallbacks(fallbacks: Sequence[Mapping[str, Any]], name: str | None = None) -> str:
+def fallback_table(
+    fallbacks: Sequence[Mapping[str, Any]], name: str | None = None
+) -> str:
     found = [f for f in fallbacks if name in (None, f["model"])]
     if not found:
         return "Ningún ajuste necesitó usar M0."
@@ -197,7 +204,7 @@ def _decision(summary: Summary) -> str:
             [
                 LABELS[s.candidate],
                 LABELS[s.current],
-                _number(s.difference),
+                interval_text(s.difference),
                 s.reason,
             ]
             for s in summary.decision.steps
@@ -205,7 +212,7 @@ def _decision(summary: Summary) -> str:
     )
 
 
-def _comparison(summary: Summary) -> str:
+def comparison_table(summary: Summary) -> str:
     rows = []
     for name in summary.official:
         scores = summary.official[name][ALL]
@@ -214,10 +221,10 @@ def _comparison(summary: Summary) -> str:
             [
                 LABELS[name],
                 scores.log_loss.n,
-                _number(scores.log_loss),
-                _number(scores.brier),
-                _number(calibrated.log_loss),
-                _number(calibrated.brier),
+                interval_text(scores.log_loss),
+                interval_text(scores.brier),
+                interval_text(calibrated.log_loss),
+                interval_text(calibrated.brier),
             ]
         )
     return table(
@@ -243,12 +250,12 @@ def _protocol(content: Mapping[str, Any]) -> list[str]:
 
 def _grid(result: Evaluation, name: str) -> list[str]:
     return [
-        f"### {LABELS[name]}: {_hyper(result.hyperparameters[name])}",
+        f"### {LABELS[name]}: {hyper_text(result.hyperparameters[name])}",
         table(
             ["Hiperparámetros", "n", "LogLoss de ajuste", "Predichos con M0"],
             [
                 [
-                    _hyper(row["hyperparameters"]),
+                    hyper_text(row["hyperparameters"]),
                     row["n"],
                     f"{row['log_loss']:.5f}",
                     row["fallbacks"],
@@ -259,7 +266,7 @@ def _grid(result: Evaluation, name: str) -> list[str]:
     ]
 
 
-def _flags(summary: Summary) -> str:
+def flag_table(summary: Summary) -> str:
     return table(
         ["Modelo", "Aviso", "Partidos"],
         [
@@ -285,7 +292,7 @@ def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> 
         *_protocol(content),
         "## Comparación",
         "La comparación oficial usa las probabilidades sin calibrar.",
-        _comparison(summary),
+        comparison_table(summary),
         "![LogLoss](log_loss.png)",
         "## Regla de decisión",
         _RULE,
@@ -293,15 +300,15 @@ def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> 
         "## Por liga y equipos nuevos",
     ]
     for name in ORDER:
-        parts += [f"### {LABELS[name]}", _scores(summary, name)]
+        parts += [f"### {LABELS[name]}", scores_table(summary, name)]
     parts += [
         "## Goles",
-        _goals(summary, GOAL_MODELS),
+        goals_table(summary, GOAL_MODELS),
         "## Calibración",
         "![Curvas de calibración](calibration.png)",
     ]
     for name in ORDER:
-        parts += [f"### {LABELS[name]}", _reliability(summary, name)]
+        parts += [f"### {LABELS[name]}", reliability_table(summary, name)]
     parts.append("## Hiperparámetros y sensibilidad")
     parts.append(
         "Elegidos sólo con el LogLoss de los bloques de ajuste. M3 usa los de M2."
@@ -311,8 +318,8 @@ def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> 
         parts += _grid(result, name)
     parts += [
         "## Avisos y fallbacks",
-        _flags(summary),
-        _fallbacks(result.fallbacks),
+        flag_table(summary),
+        fallback_table(result.fallbacks),
         "## Limitaciones",
         "\n".join(_LIMITATIONS),
     ]
@@ -321,7 +328,7 @@ def render(summary: Summary, result: Evaluation, content: Mapping[str, Any]) -> 
 
 def _ablation(content: Mapping[str, Any]) -> str:
     def number(found: Mapping[str, Any] | None) -> str:
-        return "referencia" if found is None else _number(Mean(**found))
+        return "referencia" if found is None else interval_text(Mean(**found))
 
     base = f"Diferencia con {len(content['features'])} features [IC 95 %]"
     return table(
@@ -351,7 +358,7 @@ def render_boosting(
         "## Comparación",
         "La comparación oficial usa las probabilidades sin calibrar. M0 es la "
         "referencia y el fallback; la regla compara M1, M5 y M6 en ese orden.",
-        _comparison(summary),
+        comparison_table(summary),
         "![LogLoss](log_loss.png)",
         "## Regla de decisión",
         _RULE,
@@ -359,7 +366,7 @@ def render_boosting(
         "## Por liga y equipos nuevos",
     ]
     for name in order:
-        parts += [f"### {LABELS[name]}", _scores(summary, name)]
+        parts += [f"### {LABELS[name]}", scores_table(summary, name)]
     parts += [
         "## Ablación",
         "Es sólo informativa: no interviene en la decisión. Cada candidato conserva "
@@ -371,7 +378,7 @@ def render_boosting(
         "![Curvas de calibración](calibration.png)",
     ]
     for name in order:
-        parts += [f"### {LABELS[name]}", _reliability(summary, name)]
+        parts += [f"### {LABELS[name]}", reliability_table(summary, name)]
     parts += [
         "## Hiperparámetros y sensibilidad",
         "Elegidos sólo con el LogLoss de los bloques de ajuste.",
@@ -383,8 +390,8 @@ def render_boosting(
         parts += _grid(result, name)
     parts += [
         "## Avisos y fallbacks",
-        _flags(summary),
-        _fallbacks(result.fallbacks),
+        flag_table(summary),
+        fallback_table(result.fallbacks),
         "## Tiempos",
         "Los tiempos de ajuste por modelo están en [runtime.md](runtime.md), fuera "
         "del contenido con hash.",
@@ -427,7 +434,7 @@ def model_card(
     git = content["git"]
     parts = [
         f"# Model card: {LABELS[name]}",
-        _DESCRIPTIONS[name],
+        DESCRIPTIONS[name],
         (
             "Estado: elegido por la regla de decisión."
             if chosen
@@ -437,15 +444,15 @@ def model_card(
         f"Comparación en 2023/24, n = {len(summary.matches)} partidos de liga a 90 "
         f"minutos. Ajuste de hiperparámetros, n = {content['n']['tuning']}.",
         "## Métricas (sin calibrar)",
-        _scores(summary, name),
+        scores_table(summary, name),
     ]
     if name in GOAL_MODELS:
-        parts += ["## Goles", _goals(summary, (name,))]
+        parts += ["## Goles", goals_table(summary, (name,))]
     if name in ("m4", "m5", "m6"):
         parts += ["## Features", ", ".join(content["features"])]
     parts += [
         "## Hiperparámetros",
-        _hyper(result.hyperparameters[name]),
+        hyper_text(result.hyperparameters[name]),
         "## Origen",
         "\n".join(
             (
@@ -457,7 +464,7 @@ def model_card(
             )
         ),
         "## Fallbacks",
-        _fallbacks(result.fallbacks, name),
+        fallback_table(result.fallbacks, name),
         "## Limitaciones",
         "\n".join(limitations),
     ]
