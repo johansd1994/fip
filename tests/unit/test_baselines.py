@@ -15,6 +15,7 @@ from src.ml.baselines.elo import EloModel
 from src.ml.baselines.frequencies import Frequencies
 from src.ml.baselines.logistic import FeatureLogistic
 from src.ml.baselines.poisson import (
+    LeagueSample,
     PoissonModel,
     design,
     fit_poisson,
@@ -289,3 +290,9 @@ def test_a_match_day_that_does_not_converge_uses_m0_and_is_recorded(monkeypatch)
         model, params, m0, m0.fit(history, block, {"strength": 10.0}), block[0]
     )
     assert "fallback_m0" in found.flags
+
+
+def test_a_league_sample_rejects_a_match_without_a_known_time():
+    match = replace(world(leagues=("39",)).matches[0], known_at=None)
+    with pytest.raises(ValueError, match="known_at"):
+        LeagueSample([match], sorted((match.home, match.away)))

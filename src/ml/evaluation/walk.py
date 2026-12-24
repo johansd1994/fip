@@ -28,7 +28,7 @@ from src.ml.baselines.logistic import FeatureLogistic
 from src.ml.baselines.poisson import PoissonModel
 from src.ml.evaluation.calibration import apply_temperature, fit_temperature
 from src.ml.evaluation.metrics import log_loss
-from src.ml.splits import LabelledMatch, walk_forward_folds
+from src.ml.splits import LabelledMatch, month_key, walk_forward_folds
 
 TUNING_MONTHS = tuple(f"2023-{month:02d}" for month in range(1, 7))
 ORDER = ("m0", "m1", "m2", "m3", "m4")  # simplest first
@@ -114,7 +114,7 @@ def build_blocks(data: Data) -> list[Block]:
             targets = tuple(
                 m
                 for m in data.matches
-                if m.split == split and f"{m.kickoff:%Y-%m}" == fold.month
+                if m.split == split and month_key(m.kickoff) == fold.month
             )
             blocks.append(Block(kind, fold.month, targets))
     return blocks
@@ -154,11 +154,7 @@ def _select(
     for hyper in grid:
         losses, fallbacks = [], 0
         for block in tuning:
-            params = (
-                m0[block.key]
-                if name == "m0" and m0
-                else _fit(models[name], data, block, hyper)
-            )
+            params = _fit(models[name], data, block, hyper)
             base = params if name == "m0" else m0[block.key]
             found = _predict(models, name, params, base, block)
             for match in block.targets:
@@ -186,9 +182,11 @@ def _record_fallbacks(
     if params.get("fallback"):
         return [{**scope, "reason": params["fallback"]}]
     records = [{**scope, **failure} for failure in params.get("failures", [])]
-    invalid = sum("fallback_m0" in p.flags for p in found.values())
-    if invalid:
-        records.append({**scope, "reason": "partidos predichos con M0", "n": invalid})
+    # The total of the block: it includes the matches of the failures above.
+    replaced = sum("fallback_m0" in p.flags for p in found.values())
+    if replaced:
+        reason = "total de partidos del bloque predichos con M0"
+        records.append({**scope, "reason": reason, "n": replaced})
     return records
 
 

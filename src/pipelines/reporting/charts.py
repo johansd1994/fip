@@ -23,13 +23,13 @@ def season_name(label: str) -> str:
     return f"{label}/{(int(label) + 1) % 100:02d}"
 
 
-def _png(figure: Figure) -> bytes:
+def png(figure: Figure) -> bytes:
     buffer = BytesIO()
     figure.savefig(buffer, format="png", dpi=110, metadata={"Software": "fip"})
     return buffer.getvalue()
 
 
-def _figure(columns: int = 1, width: float = 10) -> tuple[Figure, list]:
+def new_figure(columns: int = 1, width: float = 10) -> tuple[Figure, list]:
     figure = Figure(figsize=(width, 5), layout="constrained")
     axes = figure.subplots(1, columns, sharey=True, squeeze=False)[0]
     for axis in axes:
@@ -91,7 +91,7 @@ def _league_names() -> list[str]:
 
 
 def _goals(main: Sequence[MatchResult]) -> Figure:
-    figure, [axis] = _figure()
+    figure, [axis] = new_figure()
     series = []
     counts = []
     for season in COHORT.open_seasons:
@@ -113,7 +113,7 @@ def _goals(main: Sequence[MatchResult]) -> Figure:
 
 
 def _outcomes(main: Sequence[MatchResult]) -> Figure:
-    figure, axes = _figure(len(COHORT.open_seasons), 14)
+    figure, axes = new_figure(len(COHORT.open_seasons), 14)
     for axis, season in zip(axes, COHORT.open_seasons, strict=True):
         found = _by_league(main, season)
         _bars(
@@ -138,7 +138,7 @@ def _outcomes(main: Sequence[MatchResult]) -> Figure:
 
 
 def _distribution(main: Sequence[MatchResult]) -> Figure:
-    figure, axes = _figure(2)
+    figure, axes = new_figure(2)
     sides = (
         ("local", [m.home_goals for m in main]),
         ("visitante", [m.away_goals for m in main]),
@@ -170,7 +170,7 @@ def _distribution(main: Sequence[MatchResult]) -> Figure:
 
 
 def _monthly(main: Sequence[MatchResult]) -> Figure:
-    figure, [axis] = _figure()
+    figure, [axis] = new_figure()
     # A point needs enough dates; a single match would look like a trend.
     dates = {(m.season, m.day) for m in main}
     months = [
@@ -225,7 +225,7 @@ def render_charts(matches: Sequence[MatchResult]) -> dict[str, bytes]:
     main = [m for m in matches if m.group is Group.MAIN]
     with style.context("default"):
         return {
-            name: _png(draw(main))
+            name: png(draw(main))
             for name, draw in (
                 ("goals_per_match.png", _goals),
                 ("outcome_shares.png", _outcomes),

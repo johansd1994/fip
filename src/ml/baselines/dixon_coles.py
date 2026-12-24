@@ -17,9 +17,7 @@ from src.ml.baselines.contract import (
     known,
 )
 from src.ml.baselines.poisson import LeagueSample, PoissonModel, fit_poisson
-from src.ml.baselines.score_matrix import rho_bounds
-
-_MARGIN = 0.999
+from src.ml.baselines.score_matrix import RHO_MARGIN, rho_bounds
 
 
 def fit_rho(
@@ -31,8 +29,8 @@ def fit_rho(
 ) -> float:
     """Weighted likelihood of rho with every training cell kept positive."""
     bounds = [rho_bounds(h, a) for h, a in zip(home, away, strict=True)]
-    low = max(b[0] for b in bounds) * _MARGIN
-    high = min(b[1] for b in bounds) * _MARGIN
+    low = max(b[0] for b in bounds) * RHO_MARGIN
+    high = min(b[1] for b in bounds) * RHO_MARGIN
     # tau = 1 + slope * rho on the four low scores, 1 elsewhere.
     slope = np.select(
         [

@@ -22,6 +22,11 @@ class Fold:
     validation: tuple[int, ...]
 
 
+def month_key(kickoff: datetime) -> str:
+    """Blocks are UTC months, whatever offset the kickoff carries."""
+    return kickoff.astimezone(UTC).strftime("%Y-%m")
+
+
 def walk_forward_folds(
     matches: Sequence[LabelledMatch],
     *,
@@ -33,7 +38,7 @@ def walk_forward_folds(
     blocks: dict[str, list[LabelledMatch]] = {}
     for match in ordered:
         if match.split == split:
-            month = match.kickoff.astimezone(UTC).strftime("%Y-%m")
+            month = month_key(match.kickoff)
             if months is None or month in months:
                 blocks.setdefault(month, []).append(match)
     folds = []

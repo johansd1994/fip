@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Modelos de referencia de S05 (frecuencias, Elo, Poisson, Dixon-Coles y regresión logística): `models evaluate` y `predict`, bloques mensuales, regla de decisión, calibración por temperatura, model cards y manifest. Grupo de dependencias `models`. Evaluado con 2023/24: la regla eligió M1 Elo.
 - Features previas al partido `pre_match-1`: motor point-in-time, `gold.match_features` (migración 0009), dataset con manifest, folds por mes e imputador de train. Validado con datos sintéticos y con una copia temporal de los datos reales.
 - Análisis exploratorio reproducible: métricas por equipo y partido en gold (migración 0008), reporte, cuaderno y temporada 2024/25 sellada en el código.
 - Las pruebas de integración pueden ejecutarse en paralelo con `FIP_TEST_DATABASE`.

@@ -8,7 +8,7 @@ import numpy as np
 from scipy.special import gammaln, pdtrc
 
 TAIL = 1e-6
-_MARGIN = 0.999  # keeps the four cells strictly positive
+RHO_MARGIN = 0.999  # keeps the four cells strictly positive
 
 
 def rho_bounds(home: float, away: float) -> tuple[float, float]:
@@ -17,7 +17,7 @@ def rho_bounds(home: float, away: float) -> tuple[float, float]:
 
 def clip_rho(rho: float, home: float, away: float) -> float:
     low, high = rho_bounds(home, away)
-    return min(max(rho, low * _MARGIN), high * _MARGIN)
+    return min(max(rho, low * RHO_MARGIN), high * RHO_MARGIN)
 
 
 def score_matrix(

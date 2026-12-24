@@ -1,0 +1,142 @@
+"""`models evaluate` and `predict` on a test database. All data is synthetic."""
+
+import csv
+import json
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import text
+
+from src.adapters.db.gold_store import refresh_team_match_metrics
+from src.config.settings import Settings
+from src.pipelines.features.build import build_features_table, load_schema
+from src.pipelines.models import cli
+from tests.fixture_rows import fixture_row
+from tests.integration.test_gold_metrics import (
+    CLEAN,
+    calendar,
+    engine,  # noqa: F401  (fixture: clean test database)
+    query,
+)
+from tests.integration.test_quota_ledger import (
+    database,  # noqa: F401  (fixture: guarded, migrated test database)
+)
+
+pytestmark = pytest.mark.integration
+
+ROUNDS = 44  # August to June, so the tuning months exist
+IDS = (
+    "SELECT e.external_id, f.fixture_id FROM silver.fixtures f "
+    "JOIN silver.fixture_external_ids e USING (fixture_id)"
+)
+
+
+def season_rows(season, sealed=None):
+    rows = []
+    for week in range(ROUNDS):
+        kickoff = datetime(season, 8, 6, 14, tzinfo=UTC) + timedelta(weeks=week)
+        pairs = (((1, 2), (3, 4)), ((1, 3), (4, 2)), ((4, 1), (2, 3)))[week % 3]
+        for n, (home, away) in enumerate(pairs):
+            score = sealed or ((week + n) % 4, (week * 2 + n) % 3)
+            rows.append(
+                fixture_row(
+                    season * 100 + 2 * week + n,
+                    home=home,
+                    away=away,
+                    fulltime=score,
+                    kickoff=(kickoff + timedelta(hours=2 * n)).isoformat(),
+                )
+            )
+    return rows
+
+
+def seed(engine, sealed=(2, 1)):  # noqa: F811
+    for season in (2022, 2023, 2024):
+        rows = season_rows(season, sealed if season == 2024 else None)
+        calendar(engine, *rows, season=season)
+    refresh_team_match_metrics(engine)
+    build_features_table(engine, load_schema())
+
+
+@pytest.fixture
+def settings(engine):  # noqa: F811
+    return Settings(
+        _env_file=None,
+        database_url=engine.url.render_as_string(hide_password=False),
+    )
+
+
+def paths(root):
+    return ["--out", str(root / "out"), "--artifacts", str(root / "art")]
+
+
+def manifest(root):
+    return json.loads((root / "out" / "manifest.json").read_text("utf-8"))
+
+
+def predictions(root):
+    with (root / "art" / "predictions.csv").open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def external(engine):  # noqa: F811
+    return {int(r["external_id"]): r["fixture_id"] for r in query(engine, IDS)}
+
+
+def test_evaluate_then_predict(engine, settings, tmp_path, capsys):  # noqa: F811
+    seed(engine)
+    assert cli.main(["evaluate", *paths(tmp_path)], settings=settings) == 0
+    assert "Evaluación generada" in capsys.readouterr().out
+    found = predictions(tmp_path)
+    assert {r["season"] for r in found} == {"2022", "2023"}
+    content = manifest(tmp_path)["content"]
+    assert content["n"]["comparison"] == 2 * ROUNDS
+    row = [r for r in found if r["model"] == "m3"][-1]
+    command = ["predict", "--fixture-id", row["fixture_id"], "--model", "m3"]
+    assert cli.main([*command, *paths(tmp_path)], settings=settings) == 0
+    printed = capsys.readouterr().out
+    for key in ("p_home", "p_draw", "p_away"):
+        assert f"{float(row[key]):.6f}" in printed
+    for text_ in ("Corte", "pre_match-1", "Masa omitida", "Marcadores"):
+        assert text_ in printed
+    default = ["predict", "--fixture-id", row["fixture_id"], *paths(tmp_path)]
+    assert cli.main(default, settings=settings) == 0
+    assert f"Modelo: {content['decision']['choice']}" in capsys.readouterr().out
+
+
+def test_sealed_results_cannot_change_the_evaluation(
+    engine, settings, tmp_path, capsys  # noqa: F811
+):
+    seed(engine, sealed=(7, 7))
+    assert cli.main(["evaluate", *paths(tmp_path / "a")], settings=settings) == 0
+    with engine.begin() as connection:
+        connection.execute(text(CLEAN))
+    seed(engine, sealed=(0, 3))
+    assert cli.main(["evaluate", *paths(tmp_path / "b")], settings=settings) == 0
+    first, second = manifest(tmp_path / "a"), manifest(tmp_path / "b")
+    assert first["content_sha256"] == second["content_sha256"]
+    assert (tmp_path / "a" / "art" / "predictions.csv").read_bytes() == (
+        tmp_path / "b" / "art" / "predictions.csv"
+    ).read_bytes()
+    capsys.readouterr()
+    sealed = external(engine)[2024_00]
+    command = ["predict", "--fixture-id", str(sealed), *paths(tmp_path / "b")]
+    assert cli.main(command, settings=settings) == 1
+    output = capsys.readouterr()
+    assert "desconocido" in output.err and output.out == ""
+
+
+def test_cli_errors(engine, settings, tmp_path, capsys):  # noqa: F811
+    seed(engine)
+    command = ["predict", "--fixture-id", "1", *paths(tmp_path)]
+    assert cli.main(command, settings=settings) == 1
+    assert "evaluate" in capsys.readouterr().err
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE gold.match_features"))
+    assert cli.main(["evaluate", *paths(tmp_path)], settings=settings) == 1
+    assert "build" in capsys.readouterr().err
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE gold.team_match_metrics"))
+    assert cli.main(["evaluate", *paths(tmp_path)], settings=settings) == 1
+    assert "metrics" in capsys.readouterr().err
+    assert not (tmp_path / "out" / "manifest.json").exists()

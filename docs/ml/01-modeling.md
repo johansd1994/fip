@@ -8,10 +8,12 @@
 
 ## Baselines
 - Frecuencias H/D/A por liga/season previas, suavizadas; baseline global si liga escasa.
-- Elo secuencial: actualizar en orden de disponibilidad, K y ventaja local ajustados en validación.
+- Elo secuencial: actualizar en orden de disponibilidad, K y ventaja local ajustados en bloques mensuales de enero a junio de 2023 (train), sin mirar 2023/24.
 - Poisson log-link ataque/defensa y ventaja local (regularización y cold-start). Dixon-Coles ajusta dependencia de bajos marcadores, verificar positividad y normalizar. Sumar matriz para H/D/A/BTS/over, conservar tail (aumentar rango hasta masa residual <1e-6 o reportar).
 - Logistic Regression multinomial; luego XGBoost/LightGBM. CatBoost y RF opcionales sólo si aportan.
 - Monte Carlo para simulación, seed y error Monte Carlo; no reemplaza calibración.
+
+S05 implementa M0 a M4 (frecuencias, Elo, Poisson, Dixon-Coles en dos pasos y regresión logística) sobre los mismos partidos; los detalles están en el [diseño del sprint](../sprints/05-statistical-models/DESIGN.md). Calibración por temperatura con predicciones anteriores; la comparación oficial usa probabilidades sin calibrar. BTS, over y Monte Carlo no se implementaron.
 
 ## Protocolo de entrenamiento
 1. Congelar manifest, cohorte, cutoff, target y version de features. Persistir hashes y seed (42 propuesto). Agrupar por fixture, no dividir revisiones o estados live del mismo partido entre splits.
@@ -19,7 +21,7 @@
 3. Features externas reconstruibles as-of; si histórico no prueba lesiones/lineup disponibles, excluir esa familia en backtest. Registrar cohort y missing. Evitar xG histórico granular en modelo que no lo tendrá en live.
 4. Comparar mismos fixtures/modelos base vs grafos; medir por liga, season, localía, low-data y horizonte (live). Selección por LogLoss (clasificación), Brier multiclase, calibration plots, Accuracy/F1 secundarios; goles MAE/RMSE/Poisson deviance. Rango de confianza bootstrap por bloques de partidos/fechas, no eventos independientes.
 5. Reportar score, baseline, n, coverage, missing, CI, time/CPU y limitaciones; model card. Hipótesis falsable: graph features disminuyen LogLoss relativo >=1% en validación con incertidumbre y sin peor calibración significativa; umbral provisional, aprobar antes de abrir test. Si no mejora → no promocionar; reportar negativo. Mínimos 300 train/100 test propuestos; si no hay, resultado exploratorio.
-6. Promoción manual: versionado y checks de inputs, schema hash, hash artefacto, prueba carga/inferencia, fallback y rollback. Registrar MLflow run URI + tablas ml. No usar pickle/joblib de terceros no confiables. Modelo campeón por phase/target/context; aliases explícitos.
+6. Promoción manual: versionado y checks de inputs, schema hash, hash artefacto, prueba carga/inferencia, fallback y rollback. Registrar MLflow run URI + tablas ml. No usar pickle/joblib de terceros no confiables. En S05 los parámetros son JSON con hashes; MLflow y las tablas ml llegan en S06. Modelo campeón por phase/target/context; aliases explícitos.
 7. Drift: distribución features, cobertura, latencia y LogLoss cuando llegan labels; alertas no auto-promoción. Reentrenamiento manual por nuevos datos.
 
 ## In-play

@@ -32,6 +32,7 @@ def decide(
     current, steps = order[0], []
     for candidate in order[1:]:
         paired = difference(candidate, current)
+        replaced = False
         if losses[candidate] >= losses[current]:
             reason = "no mejora el LogLoss"
         elif paired.low is None or paired.high is None:
@@ -40,7 +41,7 @@ def decide(
             reason = "mejora no concluyente: el IC 95 % incluye el cero"
         else:
             reason = "mejora concluyente: el IC 95 % excluye el cero"
-        replaced = reason.startswith("mejora concluyente")
+            replaced = True
         steps.append(
             Step(
                 candidate,

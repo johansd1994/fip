@@ -52,7 +52,7 @@ _COVERAGE = (
 )
 
 
-def _table(header: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
+def table(header: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
     if not rows:
         return "Sin datos."
     lines = [header, ["---"] * len(header), *rows]
@@ -118,7 +118,7 @@ def _coverage(rows: Sequence[Mapping]) -> str:
             return max((v for v in values if v), default="s/d")
         return sum(values)
 
-    return _table(
+    return table(
         [*_KEY, *(title for _, title in _COVERAGE)],
         [
             [*_key(*key), *(value(found, column) for column, _ in _COVERAGE)]
@@ -129,26 +129,26 @@ def _coverage(rows: Sequence[Mapping]) -> str:
 
 def _statuses(rows: Sequence[Mapping]) -> str:
     statuses = sorted({row["status"] or "s/d" for row in rows})
-    table = []
+    body = []
     for key, found in _grouped(rows).items():
         counts = dict.fromkeys(statuses, 0)
         for row in found:
             counts[row["status"] or "s/d"] += row["fixtures"]
-        table.append([*_key(*key), *counts.values()])
-    return _table([*_KEY, *statuses], table)
+        body.append([*_key(*key), *counts.values()])
+    return table([*_KEY, *statuses], body)
 
 
 def _team_samples(rows: Sequence[Mapping]) -> str:
-    table = []
+    body = []
     for key, found in _grouped(rows).items():
         teams: dict[int, int] = {}
         for row in found:
             teams[row["team_id"]] = teams.get(row["team_id"], 0) + row["matches"]
         counts = sorted(teams.values())
-        table.append(
+        body.append(
             [*_key(*key), len(counts), counts[0], f"{median(counts):g}", counts[-1]]
         )
-    return _table([*_KEY, "Equipos", "Mínimo", "Mediana", "Máximo"], table)
+    return table([*_KEY, "Equipos", "Mínimo", "Mediana", "Máximo"], body)
 
 
 def _results(matches: Sequence[MatchResult]) -> str:
@@ -207,9 +207,9 @@ def _results(matches: Sequence[MatchResult]) -> str:
         "Media e intervalo del 95 % por remuestreo de fechas, omitido con menos de "
         f"{MIN_DATES} fechas; proporciones con intervalo de Wilson del 95 % "
         "(aciertos/total), que supone partidos independientes.",
-        _table(["Competición", *head], outcome),
+        table(["Competición", *head], outcome),
         "### Ventaja de local",
-        _table(
+        table(
             [
                 "Competición",
                 "Temporada",
@@ -222,7 +222,7 @@ def _results(matches: Sequence[MatchResult]) -> str:
         ),
         "### Descenso y copas (aparte)",
         "Hay eliminatorias, sedes neutrales y equipos con muy pocos partidos.",
-        _table(["Grupo", *head], apart),
+        table(["Grupo", *head], apart),
         "### Distribución de goles frente a Poisson",
         "Sólo descripción: no es un ajuste ni una validación de modelo.",
     ]
@@ -236,7 +236,7 @@ def _results(matches: Sequence[MatchResult]) -> str:
             f"{'s/d' if spread is None else f'{spread:.2f}'}."
         )
         parts.append(
-            _table(
+            table(
                 ["Goles", "Partidos", "Observado", "Poisson"],
                 [
                     [
@@ -255,7 +255,7 @@ def _results(matches: Sequence[MatchResult]) -> str:
         months.append([month, found.matches, _mean(found.goals), _share(found.home)])
     parts += [
         "### Evolución por mes (cinco ligas, UTC)",
-        _table(["Mes", "n", "Goles por partido (90 min)", "Local gana"], months),
+        table(["Mes", "n", "Goles por partido (90 min)", "Local gana"], months),
     ]
     return "\n\n".join(parts)
 
@@ -277,7 +277,7 @@ def render(
         f"Fuente: API-Football (plan gratuito). Observación de los datos vigentes: "
         f"{observed['first_day'] or 's/d'} a {observed['last_day'] or 's/d'} (UTC). "
         "Reporte de agregados derivados; los datos originales no se redistribuyen.",
-        _table(
+        table(
             ["Temporada", "Uso"],
             [[season_name(s.label), _ROLES[s.role]] for s in COHORT.seasons],
         ),
@@ -290,7 +290,7 @@ def render(
         "Un dato ausente es desconocido, no cero.",
         _coverage(data["coverage"]),
         "## Duplicados y calidad",
-        _table(["Control", "Casos"], [[t, quality[k]] for k, t in _QUALITY.items()]),
+        table(["Control", "Casos"], [[t, quality[k]] for k, t in _QUALITY.items()]),
         "## Estados de partido",
         "FT: 90 minutos; AET: prórroga; PEN: penaltis.",
         _statuses(data["statuses"]),

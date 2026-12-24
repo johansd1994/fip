@@ -2,7 +2,7 @@
 
 Plataforma local de ingeniería de datos, analítica futbolística, estadística, Machine Learning y Graph Intelligence. Proyecto de Johan Suarez.
 
-> Estado al 23/12/2026: Sprints 00 a 04 completados (ingesta de API-Football, base de datos, análisis exploratorio y features previas al partido). Todavía no hay modelos entrenados. La interfaz sólo muestra una pantalla técnica; los datos se consultan por comandos y reportes. Ver [estado](docs/03-project-status.md).
+> Estado al 23/12/2026: Sprints 00 a 04 completados (ingesta de API-Football, base de datos, análisis exploratorio y features previas al partido). Los modelos estadísticos del Sprint 05 están en revisión: en los 1.752 partidos de 2023/24, el modelo más simple basado en Elo fue el mejor o empató con los demás. La interfaz sólo muestra una pantalla técnica; los datos se consultan por comandos y reportes. Ver [estado](docs/03-project-status.md).
 
 ## Empieza aquí
 
@@ -47,9 +47,20 @@ npm run dev
 | «No disponible» en la pantalla | El backend no está corriendo: revisa la terminal 1 y recarga la página |
 | `"database":false` | Docker está cerrado o la base aún inicia: `docker compose ps` debe decir `healthy` |
 | Puerto 8000 o 5173 ocupado | Ya hay otra copia abierta: ciérrala con `Ctrl+C` en su terminal |
-| Error de módulo o paquete tras actualizar el código | Repite `uv sync --group dev --group analysis` y `npm ci` en `apps/web` |
+| Error de módulo o paquete tras actualizar el código | Repite `uv sync --group dev --group analysis --group models` y `npm ci` en `apps/web` |
 
 Para ver el diseño previsto de la aplicación, abre el [prototipo](docs/design/prototype.html) en el navegador: usa datos sintéticos. Los primeros resultados reales están en el [reporte exploratorio](reports/s03-eda/report.md).
+
+## Modelos (Sprint 05)
+
+Con las métricas y features al día:
+
+```bash
+uv run python -m src.pipelines.models.cli evaluate
+uv run python -m src.pipelines.models.cli predict --fixture-id N
+```
+
+El reporte queda en `reports/generated/models` (ignorado por Git). No es asesoramiento de apuestas.
 
 ## Instalación inicial (una sola vez, Git Bash en Windows)
 
@@ -59,7 +70,7 @@ Requisitos: Git, uv, Python 3.12, Node 22 LTS >=22.12 o Node >=24, npm y Docker 
 cp -n .env.example .env   # -n: no reemplaza un .env existente
 # Cambiar POSTGRES_PASSWORD y DATABASE_URL de manera consistente antes de iniciar.
 docker compose up -d postgres
-uv sync --group dev --group analysis
+uv sync --group dev --group analysis --group models
 uv run alembic upgrade head
 (cd apps/web && npm ci)
 ```

@@ -35,7 +35,7 @@ Notebooks reproducibles + src/analytics queries. Gold team_match_metrics (goles 
 
 ### Comandos
 ```bash
-uv sync --group dev --group analysis
+uv sync --group dev --group analysis --group models
 uv run python -m src.pipelines.transformation.cli metrics
 uv run python -m src.pipelines.reporting.cli eda   # escribe en reports/generated/eda
 ```

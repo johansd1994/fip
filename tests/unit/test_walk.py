@@ -1,6 +1,8 @@
 """The whole walk-forward evaluation on the synthetic world."""
 
 import json
+from dataclasses import replace
+from datetime import timedelta, timezone
 
 import pytest
 
@@ -13,6 +15,7 @@ from src.ml.evaluation.walk import (
     default_models,
     evaluate,
 )
+from src.pipelines.models.summary import summarise
 from tests.synthetic_models import inputs, world
 
 GRIDS = Grids(
@@ -49,6 +52,34 @@ def test_blocks_are_the_six_tuning_months_and_the_validation_months(base):
     comparison = [b for b in blocks if b.kind == "comparison"]
     assert comparison[0].month == "2023-08" and comparison[-1].month == "2024-06"
     assert {m.split for b in comparison for m in b.targets} == {"validation"}
+
+
+def _in_another_zone(data, hours):
+    zone = timezone(timedelta(hours=hours))
+    return replace(
+        data,
+        matches=tuple(
+            replace(m, kickoff=m.kickoff.astimezone(zone)) for m in data.matches
+        ),
+    )
+
+
+def test_intervals_do_not_depend_on_the_time_zone_of_the_kickoffs(base):
+    data, result = base
+    expected = summarise(data.matches, result)
+    for hours in range(-23, 24):  # some offset splits any match day in two
+        found = summarise(_in_another_zone(data, hours).matches, result)
+        assert found.decision == expected.decision
+
+
+def test_blocks_do_not_depend_on_the_time_zone_of_the_kickoffs(base):
+    data, _ = base
+    moved = _in_another_zone(data, -23)
+
+    def ids(found):
+        return [(b.key, [m.fixture_id for m in b.targets]) for b in build_blocks(found)]
+
+    assert ids(moved) == ids(data)
 
 
 def test_every_model_predicts_the_same_matches_with_coherent_shares(base):

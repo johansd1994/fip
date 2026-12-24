@@ -102,20 +102,23 @@ def fit_poisson(
     raise NotConverged("Poisson no converge")
 
 
+def _known_time(match: Match) -> float:
+    if match.known_at is None:
+        raise ValueError("un resultado sin known_at no puede entrar en un ajuste")
+    return match.known_at.timestamp()
+
+
 class LeagueSample:
     """The matches of one league as arrays, teams indexed once."""
 
     def __init__(self, matches: Sequence[Match], teams: Sequence[int]) -> None:
         index = {team: i for i, team in enumerate(teams)}
-        self.matches = matches
         self.home = np.array([index[m.home] for m in matches], dtype=int)
         self.away = np.array([index[m.away] for m in matches], dtype=int)
         self.goals_home = np.array([m.goals_home for m in matches], dtype=float)
         self.goals_away = np.array([m.goals_away for m in matches], dtype=float)
         self.kickoff = np.array([m.kickoff.timestamp() for m in matches])
-        self.known_at = np.array(
-            [m.known_at.timestamp() for m in matches if m.known_at is not None]
-        )
+        self.known_at = np.array([_known_time(m) for m in matches])
         self.x = design(self.home, self.away, len(teams))
         self.y = np.r_[self.goals_home, self.goals_away]
 
@@ -145,7 +148,11 @@ class PoissonModel:
         for league in sorted({m.league for m in block}):
             targets = [m for m in block if m.league == league]
             results = [
-                m for m in history if m.league == league and m.outcome is not None
+                m
+                for m in history
+                if m.league == league
+                and m.outcome is not None
+                and m.known_at is not None
             ]
             teams = sorted({t for m in [*results, *targets] for t in (m.home, m.away)})
             sample = LeagueSample(results, teams)

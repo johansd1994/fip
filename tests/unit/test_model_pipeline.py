@@ -1,0 +1,204 @@
+"""Evaluation outputs and single predictions, without a database."""
+
+import csv
+import json
+import shutil
+from dataclasses import replace
+
+import pytest
+
+from src.analytics.cohort import SealedSeason
+from src.domain.features import FeatureRequest
+from src.pipelines.features.build import load_schema
+from src.pipelines.models.cli import blocks_with_fallback
+from src.pipelines.models.data import assemble
+from src.pipelines.models.evaluate import write_evaluation
+from src.pipelines.models.predict import PredictionError, predict_fixture
+from src.pipelines.models.report import grid_edges
+from tests.synthetic_models import inputs, world
+from tests.unit.test_walk import GRIDS
+
+SCHEMA = load_schema()
+NAMES = ("m0", "m1", "m2", "m3", "m4")
+
+
+def write(data, path):
+    return write_evaluation(data, path / "out", path / "art", SCHEMA, GRIDS)
+
+
+def copy(done, target):
+    """A finished run to break, without paying for another one."""
+    shutil.copytree(done[1], target, dirs_exist_ok=True)
+    return done[0]
+
+
+def predict(data, path, fixture, model=None):
+    return predict_fixture(data, path / "out", path / "art", SCHEMA, fixture, model)
+
+
+def rows(path):
+    with (path / "art" / "predictions.csv").open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+@pytest.fixture(scope="module")
+def done(tmp_path_factory):
+    data = world(leagues=("39",))
+    path = tmp_path_factory.mktemp("models")
+    return data, path, write(data, path)
+
+
+def test_the_outputs_and_their_manifest(done):
+    data, path, manifest = done
+    out = path / "out"
+    content = manifest["content"]
+    assert json.loads((out / "manifest.json").read_text("utf-8")) == manifest
+    assert "generated_at" not in content
+    for name in ("report.md", "log_loss.png", "calibration.png"):
+        assert (out / name).stat().st_size > 0
+    for name in NAMES:
+        card = (out / f"model_card_{name}.md").read_text("utf-8")
+        assert "Limitaciones" in card and "n = " in card
+    assert content["decision"]["choice"] in NAMES
+    assert len(content["decision"]["steps"]) == 4
+    assert content["seeds"] == {"bootstrap": 42, "replicates": 1000}
+    assert set(content["libraries"]) == {
+        "python",
+        "numpy",
+        "scipy",
+        "scikit-learn",
+        "matplotlib",
+    }
+    assert content["schema_sha256"] == SCHEMA.source_sha256
+    assert len(content["dataset_sha256"]) == 64
+    assert len(content["tuning_grid"]["m2"]) == len(GRIDS.poisson)
+    assert content["n"]["comparison"] == sum(
+        m.split == "validation" for m in data.matches
+    )
+    assert "report.md" in content["outputs"]
+    assert "artifacts/predictions.csv" in content["outputs"]
+    assert "artifacts/params/m3/comparison-2023-08.json" in content["outputs"]
+
+
+def test_the_report_states_its_limits_and_publishes_no_fixtures(done):
+    _, path, manifest = done
+    report = (path / "out" / "report.md").read_text("utf-8")
+    for text in ("medio año", "2024/25", "apuestas", "sin calibrar", "dos pasos"):
+        assert text in report
+    published = report + json.dumps(manifest)
+    published += "".join(
+        (path / "out" / f"model_card_{n}.md").read_text("utf-8") for n in NAMES
+    )
+    assert "fixture_id" not in published
+
+
+def test_the_report_names_hyperparameters_at_the_edge_of_their_grid(done):
+    grid = [
+        {"hyperparameters": {"k": k, "home": h, "fixed": 1.0}}
+        for k in (10.0, 20.0, 30.0)
+        for h in (0.0, 50.0)
+    ]
+    assert grid_edges({"k": 20.0, "home": 50.0, "fixed": 1.0}, grid) == ["home"]
+    assert grid_edges({"k": 10.0, "home": 0.0, "fixed": 1.0}, grid) == ["k", "home"]
+    report = (done[1] / "out" / "report.md").read_text("utf-8")
+    assert "borde de su grilla" in report
+
+
+def test_predict_equals_the_evaluation(done):
+    data, path, manifest = done
+    chosen = manifest["content"]["decision"]["choice"]
+    found = rows(path)
+    for row in found[:: len(found) // 25]:
+        fixture = int(row["fixture_id"])
+        result = predict(data, path, fixture, row["model"])
+        p = result.prediction.probabilities
+        assert [repr(v) for v in p] == [row["p_home"], row["p_draw"], row["p_away"]]
+        if row["block"].startswith("comparison"):
+            assert repr(result.calibrated[0]) == row["cal_home"]
+        else:
+            assert result.calibrated is None and row["cal_home"] == ""
+    assert predict(data, path, int(found[0]["fixture_id"])).model == chosen
+
+
+def test_predict_refuses_what_it_cannot_serve(done):
+    data, path, _ = done
+    with pytest.raises(PredictionError, match="desconocido"):
+        predict(data, path, 10**9)
+    first = data.matches[0]  # August 2022: before any block
+    with pytest.raises(PredictionError, match="sin modelo entrenado"):
+        predict(data, path, first.fixture_id)
+    changed = world(leagues=("39",), seed=2)
+    with pytest.raises(PredictionError, match="cambiaron"):
+        predict(changed, path, data.matches[-1].fixture_id)
+    with pytest.raises(PredictionError, match="evaluate"):
+        predict(data, path / "nothing", data.matches[-1].fixture_id)
+
+
+def test_predict_checks_the_parameter_hashes(done, tmp_path):
+    data = copy(done, tmp_path)
+    fixture = data.matches[-1].fixture_id
+    block = f"comparison-{data.matches[-1].kickoff:%Y-%m}"
+    params = tmp_path / "art" / "params" / "m0" / f"{block}.json"
+    params.write_text(params.read_text("utf-8") + " ", encoding="utf-8")
+    with pytest.raises(PredictionError, match="hash"):
+        predict(data, tmp_path, fixture, "m0")
+    manifest = tmp_path / "out" / "manifest.json"
+    manifest.write_text(
+        manifest.read_text("utf-8").replace('"choice": "m', '"choice": "x'), "utf-8"
+    )
+    with pytest.raises(PredictionError, match="manifest"):
+        predict(data, tmp_path, fixture)
+
+
+@pytest.mark.parametrize("text", ["[]", "{}", '{"content": {}}', "null"])
+def test_predict_rejects_a_manifest_with_another_structure(done, tmp_path, text):
+    (tmp_path / "manifest.json").write_text(text, encoding="utf-8")
+    with pytest.raises(PredictionError, match="evaluate"):
+        predict_fixture(done[0], tmp_path, tmp_path, SCHEMA, 1)
+
+
+def test_fallbacks_are_counted_once_per_model_and_block():
+    records = [
+        {"model": "m2", "block": "a", "league": "39", "reason": "x"},
+        {"model": "m2", "block": "a", "reason": "total", "n": 4},
+        {"model": "m3", "block": "a", "reason": "x"},
+    ]
+    assert blocks_with_fallback(records) == 2
+
+
+def test_two_runs_give_the_same_content_hash(done, tmp_path):
+    data, path, first = done
+    second = write(data, tmp_path)
+    assert first["content_sha256"] == second["content_sha256"]
+    for name in first["content"]["outputs"]:
+        folder, _, rest = name.partition("/")
+        a, b = (
+            (root / "art" / rest) if folder == "artifacts" else (root / "out" / name)
+            for root in (path, tmp_path)
+        )
+        assert a.read_bytes() == b.read_bytes(), name
+
+
+def test_an_interrupted_run_leaves_no_manifest(done, tmp_path):
+    data = copy(done, tmp_path)
+    (tmp_path / "out" / "report.md").unlink()
+    (tmp_path / "out" / "report.md").mkdir()
+    with pytest.raises(OSError):
+        write(data, tmp_path)
+    assert not (tmp_path / "out" / "manifest.json").exists()
+
+
+def test_a_sealed_season_is_rejected_before_it_is_used():
+    stored = inputs()
+    last = stored.requests[-1]
+    sealed = FeatureRequest(
+        10**6, last.home, last.away, last.league, "2024", last.kickoff
+    )
+    with pytest.raises(SealedSeason):
+        assemble(
+            replace(stored, requests=[*stored.requests, sealed]),
+            [],
+            {},
+            {},
+            SCHEMA.active,
+        )
