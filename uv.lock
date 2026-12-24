@@ -651,6 +651,12 @@ ml = [
     { name = "scipy" },
     { name = "xgboost" },
 ]
+models = [
+    { name = "numpy" },
+    { name = "scikit-learn" },
+    { name = "scipy" },
+    { name = "threadpoolctl" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -691,6 +697,12 @@ ml = [
     { name = "scikit-learn", specifier = ">=1.6,<2" },
     { name = "scipy", specifier = ">=1.14,<2" },
     { name = "xgboost", specifier = ">=2.1,<4" },
+]
+models = [
+    { name = "numpy", specifier = ">=1.26,<3" },
+    { name = "scikit-learn", specifier = ">=1.6,<2" },
+    { name = "scipy", specifier = ">=1.14,<2" },
+    { name = "threadpoolctl", specifier = ">=3.1,<4" },
 ]
 
 [[package]]

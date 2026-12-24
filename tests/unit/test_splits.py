@@ -64,3 +64,18 @@ def test_months_are_utc():
 
 def test_order_of_the_input_does_not_matter():
     assert walk_forward_folds(MATCHES[::-1]) == walk_forward_folds(MATCHES)
+
+
+def test_blocks_of_chosen_months_of_another_split():
+    matches = [
+        labelled(1, "train", when(1, 5)),
+        labelled(2, "train", when(2, 5)),
+        labelled(3, "train", when(3, 5)),
+        labelled(4, "validation", when(2, 6)),
+    ]
+    folds = walk_forward_folds(matches, split="train", months=("2023-02", "2023-03"))
+    assert [(f.month, f.validation) for f in folds] == [
+        ("2023-02", (2,)),
+        ("2023-03", (3,)),
+    ]
+    assert [f.train for f in folds] == [(1,), (1, 2, 4)]

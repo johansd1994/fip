@@ -10,18 +10,16 @@ from typing import Any
 
 from sqlalchemy import Engine
 
-from src.adapters.db.eda_queries import read_only
-from src.adapters.db.feature_store import (
-    current_snapshots,
-    metrics_differences,
-    read_inputs,
-    read_labels,
-)
 from src.analytics.cohort import COHORT, METRIC_VERSION
 from src.domain.feature_schema import FeatureSchema
 from src.domain.features import result_known_at
 from src.ml.splits import LabelledMatch, walk_forward_folds
-from src.pipelines.features.build import build_rows
+from src.ml.sufficiency import SUFFICIENT_COVERAGE, coverage, is_sufficient
+from src.pipelines.features.load import (
+    MetricsOutOfDate,
+    StaleFeatures,
+    load_features,
+)
 from src.pipelines.manifest import (
     clear_manifest,
     git_state,
@@ -29,17 +27,8 @@ from src.pipelines.manifest import (
     write_manifest,
 )
 
-# A project convention (A04-04), not a statistical guarantee.
-SUFFICIENT_COVERAGE = 0.8
+__all__ = ["MetricsOutOfDate", "StaleFeatures", "write_dataset"]
 _KEYS = ("fixture_id", "league", "season", "split", "kickoff", "cutoff")
-
-
-class MetricsOutOfDate(Exception):
-    """gold.team_match_metrics does not agree with silver."""
-
-
-class StaleFeatures(Exception):
-    """gold.match_features is not what silver gives now."""
 
 
 def _cell(value: Any) -> str:
@@ -72,54 +61,20 @@ def _counts(rows: Sequence[dict]) -> dict[str, dict[str, int]]:
     return counts
 
 
-def _coverage(names: Sequence[str], rows: Sequence[dict]) -> dict[str, dict]:
-    splits = {
-        split: [r for r in rows if r["split"] == split]
-        for split in ("train", "validation")
-    }
-    return {
-        name: {
-            split: (
-                sum(r[name] is not None for r in found) / len(found) if found else None
-            )
-            for split, found in splits.items()
-        }
-        for name in names
-    }
-
-
-def _sufficiency(coverage: dict[str, dict]) -> dict[str, Any]:
+def _sufficiency(found: dict[str, dict]) -> dict[str, Any]:
     return {
         "threshold": SUFFICIENT_COVERAGE,
         "features": {
-            name: (
-                "sufficient"
-                if all(
-                    share is not None and share >= SUFFICIENT_COVERAGE
-                    for share in by_split.values()
-                )
-                else "exploratory"
-            )
-            for name, by_split in coverage.items()
+            name: "sufficient" if is_sufficient(by_split) else "exploratory"
+            for name, by_split in found.items()
         },
     }
 
 
 def write_dataset(engine: Engine, out: Path, schema: FeatureSchema) -> dict[str, Any]:
     """Everything in manifest["content"] depends only on code and data."""
-    with read_only(engine) as connection:
-        if metrics_differences(connection):
-            raise MetricsOutOfDate
-        inputs = read_inputs(connection)
-        built = build_rows(inputs, schema)
-        stored = current_snapshots(
-            connection, schema.version, [row.fixture_id for row in built]
-        )
-        labels = read_labels(connection)
-    if not all(
-        r.fixture_id in stored and stored[r.fixture_id].matches(r) for r in built
-    ):
-        raise StaleFeatures
+    loaded = load_features(engine, schema)
+    inputs, built, labels = loaded.inputs, loaded.built, loaded.labels
 
     requests = {r.fixture_id: r for r in inputs.requests}
     roles = {s.label: s.role.value for s in COHORT.seasons}
@@ -139,7 +94,7 @@ def write_dataset(engine: Engine, out: Path, schema: FeatureSchema) -> dict[str,
                 "split": split,
                 "kickoff": request.kickoff,
                 "cutoff": row.cutoff,
-                **stored[fixture].values,
+                **loaded.values[fixture],
                 **_labels(labels[fixture]),
             }
         )
@@ -154,7 +109,7 @@ def write_dataset(engine: Engine, out: Path, schema: FeatureSchema) -> dict[str,
     out.mkdir(parents=True, exist_ok=True)
     clear_manifest(out)
     (out / "dataset.csv").write_bytes(data)
-    coverage = _coverage(schema.active, rows)
+    found = coverage(schema.active, rows)
     return write_manifest(
         out,
         {
@@ -167,8 +122,8 @@ def write_dataset(engine: Engine, out: Path, schema: FeatureSchema) -> dict[str,
             "rows": len(rows),
             "without_result": len(built) - len(rows),
             "counts": _counts(rows),
-            "coverage": coverage,
-            "sufficiency": _sufficiency(coverage),
+            "coverage": found,
+            "sufficiency": _sufficiency(found),
             "folds": [
                 {
                     "month": fold.month,

@@ -32,6 +32,17 @@ Calendar = Mapping[tuple[str, str], AbstractSet[int]]
 """Teams of each (league, season), from the calendar published beforehand."""
 
 
+@dataclass(frozen=True)
+class EloParameters:
+    """The defaults are pre_match-1; other values are only for model tuning."""
+
+    k: float = ELO_K
+    home_advantage: float = ELO_HOME_ADVANTAGE
+
+
+PRE_MATCH_ELO = EloParameters()
+
+
 class FeatureLeak(Exception):
     """DQ05: something later than the cutoff reached the features."""
 
@@ -210,7 +221,8 @@ class _Played:
 class _League:
     """Form and Elo of one league: its known results folded in kickoff order."""
 
-    def __init__(self, league: str, calendar: Calendar) -> None:
+    def __init__(self, league: str, calendar: Calendar, elo: EloParameters) -> None:
+        self._elo = elo
         self._league = league
         self._calendar = calendar
         self._seasons = sorted(s for code, s in calendar if code == league)
@@ -259,10 +271,10 @@ class _League:
     def _fold(self, match: _Match) -> None:
         home = self.rating(match.home, match.season)
         away = self.rating(match.away, match.season)
-        expected = 1 / (1 + 10 ** ((away - home - ELO_HOME_ADVANTAGE) / 400))
+        expected = 1 / (1 + 10 ** ((away - home - self._elo.home_advantage) / 400))
         margin = match.goals_home - match.goals_away
         score = 1.0 if margin > 0 else 0.5 if margin == 0 else 0.0
-        change = ELO_K * (score - expected)
+        change = self._elo.k * (score - expected)
         self.ratings[match.home] = home + change
         self.ratings[match.away] = away - change
         self.played.setdefault(match.home, []).append(
@@ -309,7 +321,8 @@ def _form(played: Sequence[_Played], at_home: bool) -> dict[str, float | None]:
 
 
 class _Timeline:
-    def __init__(self, calendar: Calendar) -> None:
+    def __init__(self, calendar: Calendar, elo: EloParameters) -> None:
+        self._elo = elo
         self._calendar = calendar
         self._leagues: dict[str, _League] = {}
         self._known: dict[int, _Match] = {}
@@ -317,7 +330,7 @@ class _Timeline:
 
     def _league(self, code: str) -> _League:
         if code not in self._leagues:
-            self._leagues[code] = _League(code, self._calendar)
+            self._leagues[code] = _League(code, self._calendar, self._elo)
         return self._leagues[code]
 
     def apply(self, change: _Change) -> None:
@@ -372,8 +385,10 @@ class _Timeline:
             values |= {f"{side}_{name}": v for name, v in side_values.items()}
         values["elo_diff"] = ratings["home"] - ratings["away"]
         season = int(request.season)
+        tuned = self._elo != PRE_MATCH_ELO
         input_hash = _sha(
             {
+                **({"elo": [self._elo.k, self._elo.home_advantage]} if tuned else {}),
                 "version": FEATURE_VERSION,
                 "request": [
                     request.fixture_id,
@@ -398,10 +413,12 @@ def build_features(
     revisions: Iterable[ResultRevision],
     calendar: Calendar,
     requests: Iterable[FeatureRequest],
+    *,
+    elo: EloParameters = PRE_MATCH_ELO,
 ) -> list[FeatureRow]:
     """One row per request, in (cutoff, fixture) order."""
     changes = _changes(revisions)
-    timeline = _Timeline(calendar)
+    timeline = _Timeline(calendar, elo)
     rows = []
     applied = 0
     for request in sorted(requests, key=lambda r: (r.cutoff, r.fixture_id)):

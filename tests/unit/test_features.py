@@ -1,5 +1,7 @@
 """The point-in-time feature engine. All data is synthetic."""
 
+import hashlib
+import json
 import random
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
@@ -7,6 +9,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 
 from src.domain.features import (
+    EloParameters,
     FeatureLeak,
     FeatureRequest,
     ResultRevision,
@@ -403,3 +406,34 @@ def test_a_result_dated_in_the_future_waits_for_its_match():
     found = build(history, [request(2, 1, 2, day(5)), request(3, 1, 2, day(14))])
     assert found[2].values["home_matches_known"] == 0
     assert found[3].values["home_matches_known"] == 1
+
+
+def test_a_result_observed_before_kickoff_waits_ninety_minutes():
+    early = match(1, 1, 2, day(3), seen=day(3, -2))
+    assert result_known_at([early]) == {1: day(3) + timedelta(minutes=90)}
+
+
+def test_default_elo_values_and_hashes_are_those_of_pre_match_1():
+    """Frozen before the Elo parameters became configurable (sprint 05)."""
+    matches, requests = _world()
+    rows = build_features(matches, CALENDAR, requests)
+    hashes = "".join(row.input_hash for row in rows)
+    payload = json.dumps([row.values for row in rows], sort_keys=True)
+    assert hashlib.sha256(hashes.encode()).hexdigest() == (
+        "8c94a32a4b979e28dfde9b1433d1b00cf77e14e9c8bde618c1581ddb73b957ad"
+    )
+    assert hashlib.sha256(payload.encode()).hexdigest() == (
+        "202a433b94806840ec1bc4a4695826a5d1577a804a1f1340df1da5276065a6a5"
+    )
+    assert rows == build_features(matches, CALENDAR, requests, elo=EloParameters())
+
+
+def test_other_elo_parameters_change_the_ratings_and_the_hash():
+    one = match(1, 1, 2, day(0), (1, 0))
+    target = request(2, 1, 2, day(7))
+    [tuned] = build_features(
+        [one], CALENDAR, [target], elo=EloParameters(k=40, home_advantage=0)
+    )
+    assert tuned.values["home_elo"] == pytest.approx(1520)
+    assert tuned.values["away_elo"] == pytest.approx(1480)
+    assert tuned.input_hash != build([one], [target])[2].input_hash

@@ -1,6 +1,6 @@
-"""Walk-forward folds: each validation month is predicted from what preceded it."""
+"""Walk-forward folds: each month of a split is predicted from what preceded it."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -17,18 +17,25 @@ class LabelledMatch:
 @dataclass(frozen=True)
 class Fold:
     month: str
-    # Everything known before the block: the train season and earlier validation months.
+    # Everything known before the block, outside it.
     train: tuple[int, ...]
     validation: tuple[int, ...]
 
 
-def walk_forward_folds(matches: Sequence[LabelledMatch]) -> list[Fold]:
+def walk_forward_folds(
+    matches: Sequence[LabelledMatch],
+    *,
+    split: str = "validation",
+    months: Collection[str] | None = None,
+) -> list[Fold]:
+    """`months` keeps only those blocks; by default every month of the split."""
     ordered = sorted(matches, key=lambda m: (m.kickoff, m.fixture_id))
     blocks: dict[str, list[LabelledMatch]] = {}
     for match in ordered:
-        if match.split == "validation":
+        if match.split == split:
             month = match.kickoff.astimezone(UTC).strftime("%Y-%m")
-            blocks.setdefault(month, []).append(match)
+            if months is None or month in months:
+                blocks.setdefault(month, []).append(match)
     folds = []
     for month, block in blocks.items():
         first_cutoff = min(m.cutoff for m in block)

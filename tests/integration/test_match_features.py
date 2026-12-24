@@ -343,6 +343,15 @@ def test_the_dataset_and_its_manifest(engine, tmp_path):  # noqa: F811
         assert row["result_90"] == ("H" if gh > ga else "A" if ga > gh else "D")
 
 
+def test_the_dataset_bytes_are_unchanged(engine, tmp_path):  # noqa: F811
+    """Frozen before the loading code was shared with the models (sprint 05)."""
+    seed(engine)
+    build(engine)
+    assert dataset(engine, tmp_path)["content"]["dataset_sha256"] == (
+        "90ba461ed6b023704d1b58db468693866a382a525fbfd033a8aeda24583836ec"
+    )
+
+
 def test_the_dataset_needs_current_metrics(engine, tmp_path):  # noqa: F811
     seed(engine)
     build(engine)
