@@ -1,0 +1,973 @@
+{
+  "content": {
+    "git": {
+      "commit": "c630b75a8e243081712365970b1dce3d7ca49432",
+      "dirty": false
+    },
+    "feature_version": "pre_match-1",
+    "schema_sha256": "50b0afdd5183c968a838933197192cd88a80090354e318732304ded97b42674b",
+    "dataset_sha256": "515fd369fb5fe47ec4b8871a718e73ad8f255ab73c62d4aecbef4c4bf43ab731",
+    "features": [
+      "home_goals_for_avg_5",
+      "home_goals_against_avg_5",
+      "home_points_avg_5",
+      "home_matches_known",
+      "home_elo",
+      "home_rest_days",
+      "home_matches_14d",
+      "away_goals_for_avg_5",
+      "away_goals_against_avg_5",
+      "away_points_avg_5",
+      "away_matches_known",
+      "away_elo",
+      "away_rest_days",
+      "away_matches_14d",
+      "elo_diff"
+    ],
+    "libraries": {
+      "python": "3.12.10",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.10.0",
+      "matplotlib": "3.11.2"
+    },
+    "seeds": {
+      "bootstrap": 42,
+      "replicates": 1000
+    },
+    "grids": {
+      "frequencies": [
+        {
+          "strength": 300.0
+        },
+        {
+          "strength": 100.0
+        },
+        {
+          "strength": 30.0
+        },
+        {
+          "strength": 10.0
+        },
+        {
+          "strength": 1.0
+        }
+      ],
+      "elo": [
+        {
+          "k": 10.0,
+          "home_advantage": 0.0
+        },
+        {
+          "k": 10.0,
+          "home_advantage": 40.0
+        },
+        {
+          "k": 10.0,
+          "home_advantage": 60.0
+        },
+        {
+          "k": 10.0,
+          "home_advantage": 80.0
+        },
+        {
+          "k": 10.0,
+          "home_advantage": 100.0
+        },
+        {
+          "k": 20.0,
+          "home_advantage": 0.0
+        },
+        {
+          "k": 20.0,
+          "home_advantage": 40.0
+        },
+        {
+          "k": 20.0,
+          "home_advantage": 60.0
+        },
+        {
+          "k": 20.0,
+          "home_advantage": 80.0
+        },
+        {
+          "k": 20.0,
+          "home_advantage": 100.0
+        },
+        {
+          "k": 30.0,
+          "home_advantage": 0.0
+        },
+        {
+          "k": 30.0,
+          "home_advantage": 40.0
+        },
+        {
+          "k": 30.0,
+          "home_advantage": 60.0
+        },
+        {
+          "k": 30.0,
+          "home_advantage": 80.0
+        },
+        {
+          "k": 30.0,
+          "home_advantage": 100.0
+        },
+        {
+          "k": 40.0,
+          "home_advantage": 0.0
+        },
+        {
+          "k": 40.0,
+          "home_advantage": 40.0
+        },
+        {
+          "k": 40.0,
+          "home_advantage": 60.0
+        },
+        {
+          "k": 40.0,
+          "home_advantage": 80.0
+        },
+        {
+          "k": 40.0,
+          "home_advantage": 100.0
+        }
+      ],
+      "poisson": [
+        {
+          "ridge": 10.0,
+          "half_life": 730.0
+        },
+        {
+          "ridge": 10.0,
+          "half_life": 365.0
+        },
+        {
+          "ridge": 10.0,
+          "half_life": 180.0
+        },
+        {
+          "ridge": 10.0,
+          "half_life": 90.0
+        },
+        {
+          "ridge": 3.0,
+          "half_life": 730.0
+        },
+        {
+          "ridge": 3.0,
+          "half_life": 365.0
+        },
+        {
+          "ridge": 3.0,
+          "half_life": 180.0
+        },
+        {
+          "ridge": 3.0,
+          "half_life": 90.0
+        },
+        {
+          "ridge": 1.0,
+          "half_life": 730.0
+        },
+        {
+          "ridge": 1.0,
+          "half_life": 365.0
+        },
+        {
+          "ridge": 1.0,
+          "half_life": 180.0
+        },
+        {
+          "ridge": 1.0,
+          "half_life": 90.0
+        }
+      ],
+      "logistic": [
+        {
+          "c": 0.001
+        },
+        {
+          "c": 0.01
+        },
+        {
+          "c": 0.1
+        },
+        {
+          "c": 1.0
+        },
+        {
+          "c": 10.0
+        }
+      ]
+    },
+    "hyperparameters": {
+      "m0": {
+        "strength": 300.0
+      },
+      "m1": {
+        "k": 40.0,
+        "home_advantage": 100.0
+      },
+      "m2": {
+        "ridge": 10.0,
+        "half_life": 180.0
+      },
+      "m3": {
+        "ridge": 10.0,
+        "half_life": 180.0
+      },
+      "m4": {
+        "c": 0.001
+      }
+    },
+    "tuning_grid": {
+      "m0": [
+        {
+          "hyperparameters": {
+            "strength": 300.0
+          },
+          "log_loss": 1.0611887156884805,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "strength": 100.0
+          },
+          "log_loss": 1.0613012451079578,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "strength": 30.0
+          },
+          "log_loss": 1.061487627414538,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "strength": 10.0
+          },
+          "log_loss": 1.0615866977640782,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "strength": 1.0
+          },
+          "log_loss": 1.0616428673680534,
+          "n": 1067,
+          "fallbacks": 0
+        }
+      ],
+      "m1": [
+        {
+          "hyperparameters": {
+            "k": 10.0,
+            "home_advantage": 0.0
+          },
+          "log_loss": 1.0256380929365556,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 10.0,
+            "home_advantage": 40.0
+          },
+          "log_loss": 1.025731114663106,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 10.0,
+            "home_advantage": 60.0
+          },
+          "log_loss": 1.0258021560267438,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 10.0,
+            "home_advantage": 80.0
+          },
+          "log_loss": 1.0258894618362042,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 10.0,
+            "home_advantage": 100.0
+          },
+          "log_loss": 1.025992546723921,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 20.0,
+            "home_advantage": 0.0
+          },
+          "log_loss": 1.0222666944991419,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 20.0,
+            "home_advantage": 40.0
+          },
+          "log_loss": 1.022291261984062,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 20.0,
+            "home_advantage": 60.0
+          },
+          "log_loss": 1.0223419014540187,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 20.0,
+            "home_advantage": 80.0
+          },
+          "log_loss": 1.0224195571344887,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 20.0,
+            "home_advantage": 100.0
+          },
+          "log_loss": 1.0225247512848519,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 30.0,
+            "home_advantage": 0.0
+          },
+          "log_loss": 1.0204413241823165,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 30.0,
+            "home_advantage": 40.0
+          },
+          "log_loss": 1.0203897095386465,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 30.0,
+            "home_advantage": 60.0
+          },
+          "log_loss": 1.0203952172266573,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 30.0,
+            "home_advantage": 80.0
+          },
+          "log_loss": 1.0204250535039168,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 30.0,
+            "home_advantage": 100.0
+          },
+          "log_loss": 1.020481509043027,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 40.0,
+            "home_advantage": 0.0
+          },
+          "log_loss": 1.0196763806948612,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 40.0,
+            "home_advantage": 40.0
+          },
+          "log_loss": 1.0195497009958694,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 40.0,
+            "home_advantage": 60.0
+          },
+          "log_loss": 1.019500899922291,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 40.0,
+            "home_advantage": 80.0
+          },
+          "log_loss": 1.0194671466707093,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "k": 40.0,
+            "home_advantage": 100.0
+          },
+          "log_loss": 1.0194525340856087,
+          "n": 1067,
+          "fallbacks": 0
+        }
+      ],
+      "m2": [
+        {
+          "hyperparameters": {
+            "ridge": 10.0,
+            "half_life": 730.0
+          },
+          "log_loss": 1.0050897056198849,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 10.0,
+            "half_life": 365.0
+          },
+          "log_loss": 1.0044916010914338,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 10.0,
+            "half_life": 180.0
+          },
+          "log_loss": 1.0041117202205854,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 10.0,
+            "half_life": 90.0
+          },
+          "log_loss": 1.005962993062092,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 3.0,
+            "half_life": 730.0
+          },
+          "log_loss": 1.0111823728092832,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 3.0,
+            "half_life": 365.0
+          },
+          "log_loss": 1.010266206652815,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 3.0,
+            "half_life": 180.0
+          },
+          "log_loss": 1.0090980485211534,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 3.0,
+            "half_life": 90.0
+          },
+          "log_loss": 1.009189981850527,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 1.0,
+            "half_life": 730.0
+          },
+          "log_loss": 1.0154148564867764,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 1.0,
+            "half_life": 365.0
+          },
+          "log_loss": 1.0147375495774813,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 1.0,
+            "half_life": 180.0
+          },
+          "log_loss": 1.014102099333251,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "ridge": 1.0,
+            "half_life": 90.0
+          },
+          "log_loss": 1.0154861540856643,
+          "n": 1067,
+          "fallbacks": 0
+        }
+      ],
+      "m3": [
+        {
+          "hyperparameters": {
+            "ridge": 10.0,
+            "half_life": 180.0
+          },
+          "log_loss": 1.003662820332992,
+          "n": 1067,
+          "fallbacks": 0
+        }
+      ],
+      "m4": [
+        {
+          "hyperparameters": {
+            "c": 0.001
+          },
+          "log_loss": 1.0130296818471323,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "c": 0.01
+          },
+          "log_loss": 1.0160913688479751,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "c": 0.1
+          },
+          "log_loss": 1.031642876242061,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "c": 1.0
+          },
+          "log_loss": 1.0374859750304974,
+          "n": 1067,
+          "fallbacks": 0
+        },
+        {
+          "hyperparameters": {
+            "c": 10.0
+          },
+          "log_loss": 1.0387099567221896,
+          "n": 1067,
+          "fallbacks": 0
+        }
+      ]
+    },
+    "n": {
+      "tuning": 1067,
+      "comparison": 1752,
+      "blocks": [
+        {
+          "block": "tuning-2023-01",
+          "n": 190,
+          "temperature": {
+            "m0": null,
+            "m1": null,
+            "m2": null,
+            "m3": null,
+            "m4": null
+          }
+        },
+        {
+          "block": "tuning-2023-02",
+          "n": 208,
+          "temperature": {
+            "m0": null,
+            "m1": null,
+            "m2": null,
+            "m3": null,
+            "m4": null
+          }
+        },
+        {
+          "block": "tuning-2023-03",
+          "n": 151,
+          "temperature": {
+            "m0": null,
+            "m1": null,
+            "m2": null,
+            "m3": null,
+            "m4": null
+          }
+        },
+        {
+          "block": "tuning-2023-04",
+          "n": 260,
+          "temperature": {
+            "m0": null,
+            "m1": null,
+            "m2": null,
+            "m3": null,
+            "m4": null
+          }
+        },
+        {
+          "block": "tuning-2023-05",
+          "n": 228,
+          "temperature": {
+            "m0": null,
+            "m1": null,
+            "m2": null,
+            "m3": null,
+            "m4": null
+          }
+        },
+        {
+          "block": "tuning-2023-06",
+          "n": 30,
+          "temperature": {
+            "m0": null,
+            "m1": null,
+            "m2": null,
+            "m3": null,
+            "m4": null
+          }
+        },
+        {
+          "block": "comparison-2023-08",
+          "n": 124,
+          "temperature": {
+            "m0": 0.9026543829531213,
+            "m1": 1.3136747357691927,
+            "m2": 1.0005685122618748,
+            "m3": 0.9922344437226243,
+            "m4": 0.8813852169914476
+          }
+        },
+        {
+          "block": "comparison-2023-09",
+          "n": 189,
+          "temperature": {
+            "m0": 0.9619489688203795,
+            "m1": 1.2905536461539178,
+            "m2": 0.9966171443834103,
+            "m3": 0.9878077520103549,
+            "m4": 0.8907859836477031
+          }
+        },
+        {
+          "block": "comparison-2023-10",
+          "n": 165,
+          "temperature": {
+            "m0": 0.9745013677519072,
+            "m1": 1.243336709851519,
+            "m2": 0.9659218799676348,
+            "m3": 0.9572705263786562,
+            "m4": 0.8668231368622529
+          }
+        },
+        {
+          "block": "comparison-2023-11",
+          "n": 144,
+          "temperature": {
+            "m0": 0.9938406986488096,
+            "m1": 1.1810174687903574,
+            "m2": 0.9359068566975942,
+            "m3": 0.9299916146503842,
+            "m4": 0.8496864418960111
+          }
+        },
+        {
+          "block": "comparison-2023-12",
+          "n": 230,
+          "temperature": {
+            "m0": 1.0191707157509475,
+            "m1": 1.1964243794313694,
+            "m2": 0.9465968225652103,
+            "m3": 0.9366909975846699,
+            "m4": 0.8661916116968474
+          }
+        },
+        {
+          "block": "comparison-2024-01",
+          "n": 140,
+          "temperature": {
+            "m0": 0.9569275363822086,
+            "m1": 1.165272520559366,
+            "m2": 0.9295153902970845,
+            "m3": 0.9194227737515788,
+            "m4": 0.846457604617578
+          }
+        },
+        {
+          "block": "comparison-2024-02",
+          "n": 199,
+          "temperature": {
+            "m0": 0.9955720493563275,
+            "m1": 1.1639790497984253,
+            "m2": 0.9305914654561106,
+            "m3": 0.9196106419757856,
+            "m4": 0.8488185135365544
+          }
+        },
+        {
+          "block": "comparison-2024-03",
+          "n": 180,
+          "temperature": {
+            "m0": 1.0390276945643098,
+            "m1": 1.1725733378127905,
+            "m2": 0.9394851204597252,
+            "m3": 0.9269517036875674,
+            "m4": 0.8671277557763729
+          }
+        },
+        {
+          "block": "comparison-2024-04",
+          "n": 202,
+          "temperature": {
+            "m0": 1.0570601535147643,
+            "m1": 1.1618483725827589,
+            "m2": 0.9350273282650922,
+            "m3": 0.9231371188417572,
+            "m4": 0.8659256031707075
+          }
+        },
+        {
+          "block": "comparison-2024-05",
+          "n": 178,
+          "temperature": {
+            "m0": 1.0748665644234934,
+            "m1": 1.168718730517141,
+            "m2": 0.9400401002408956,
+            "m3": 0.9272478973006455,
+            "m4": 0.8738763397408743
+          }
+        },
+        {
+          "block": "comparison-2024-06",
+          "n": 1,
+          "temperature": {
+            "m0": 1.0823979937455293,
+            "m1": 1.1610477262992545,
+            "m2": 0.9319510642034398,
+            "m3": 0.9176273350401097,
+            "m4": 0.8732872113653881
+          }
+        }
+      ]
+    },
+    "decision": {
+      "choice": "m1",
+      "steps": [
+        {
+          "candidate": "m1",
+          "current": "m0",
+          "candidate_loss": 0.9828539206144715,
+          "current_loss": 1.0771728601213446,
+          "difference": {
+            "n": 1752,
+            "missing": 0,
+            "value": -0.09431893950687328,
+            "low": -0.11316850997276334,
+            "high": -0.0753674642598887
+          },
+          "replaced": true,
+          "reason": "mejora concluyente: el IC 95 % excluye el cero"
+        },
+        {
+          "candidate": "m2",
+          "current": "m1",
+          "candidate_loss": 0.9880018924228424,
+          "current_loss": 0.9828539206144715,
+          "difference": {
+            "n": 1752,
+            "missing": 0,
+            "value": 0.005147971808370945,
+            "low": -0.0026731473740575214,
+            "high": 0.013570705687501511
+          },
+          "replaced": false,
+          "reason": "no mejora el LogLoss"
+        },
+        {
+          "candidate": "m3",
+          "current": "m1",
+          "candidate_loss": 0.9870448462643561,
+          "current_loss": 0.9828539206144715,
+          "difference": {
+            "n": 1752,
+            "missing": 0,
+            "value": 0.004190925649884526,
+            "low": -0.004288934349807799,
+            "high": 0.012986973314373196
+          },
+          "replaced": false,
+          "reason": "no mejora el LogLoss"
+        },
+        {
+          "candidate": "m4",
+          "current": "m1",
+          "candidate_loss": 0.9865198892361379,
+          "current_loss": 0.9828539206144715,
+          "difference": {
+            "n": 1752,
+            "missing": 0,
+            "value": 0.0036659686216664942,
+            "low": -0.004343381780806681,
+            "high": 0.011261689360984355
+          },
+          "replaced": false,
+          "reason": "no mejora el LogLoss"
+        }
+      ]
+    },
+    "fallbacks": [],
+    "outputs": {
+      "report.md": "9e264975a041680de8c31de15361b589496997439ac30bbd269aa4b66dc36692",
+      "log_loss.png": "bcb335534e7bafaf41c2a776ba1dc797cd109620f90d57d189d335a4d83f1081",
+      "calibration.png": "a6d4c8d7e0fe5e526c82c47a314369cc10ab064388ee6a857a7d572bb4b6d4f4",
+      "model_card_m0.md": "8d5f4a18056000d336fe875aa3542ac64fe08eb6edfc5d83eb200b3330faeb67",
+      "model_card_m1.md": "9bfe045dcf3777a090d64c51a0280ff2cfe3915d5908497e2bd5eb67c1a6b19e",
+      "model_card_m2.md": "d2a2460264a4162de1d8001788c1a3ca475ae489aa4332b1f48bde2b224ce88b",
+      "model_card_m3.md": "c97f9cec4655f27865ed0320766366db3816982ef1cb75de78897c6569c8f857",
+      "model_card_m4.md": "d502df212d1d7074dcc3b0f4d6921b23124547f4587f557b1550ca333dd17b29",
+      "artifacts/predictions.csv": "2a98d2b12775abf59d32f55a461bffdb2527ba9de96df245885172a03e6a0d9e",
+      "artifacts/params/m0/tuning-2023-01.json": "f833dee7acd992cb881f3d0004f20551b92f62b806ae8680e7797905207c3b91",
+      "artifacts/params/m0/tuning-2023-02.json": "942e2a740e0be74cc8a60e2c583dbc36ba0beea413442b2b1e464a5325f8679f",
+      "artifacts/params/m0/tuning-2023-03.json": "79b15d999ee0e61381ff160f0fd19a4d722d86a2c14e2c48bc050510cd40a0a2",
+      "artifacts/params/m0/tuning-2023-04.json": "b90b15eb692b1cc9f1eb58cc7a17d111fb7f4a624bf88534fd3d6dbf393c2861",
+      "artifacts/params/m0/tuning-2023-05.json": "1ec857aab9afd388c78e66e6cd568c1b215a78dbfe579790f60ef4e17663f059",
+      "artifacts/params/m0/tuning-2023-06.json": "ee355cdd0d80a3c05a4c5b46935b50f7033a576082eeb16ab6cf5c7246a9832e",
+      "artifacts/params/m0/comparison-2023-08.json": "18dd0247c11121434868ac2b9c1518369f61b4e72244dc4f7a8398d53ed431a5",
+      "artifacts/params/m0/comparison-2023-09.json": "2b5ac16eaa22975bc8e16b910175e3c30fe40b20c3e05cb87adbf80c5ffe5b74",
+      "artifacts/params/m0/comparison-2023-10.json": "ff8d50c6c528a22fa0ac6ddd4931e57f808ed690b7c7b8891cdcf7e98ca5235e",
+      "artifacts/params/m0/comparison-2023-11.json": "5a0d9c114e628ad171a8c7237f344fdc04637af597e95a696db5195d68c17980",
+      "artifacts/params/m0/comparison-2023-12.json": "571c9939022143abd55489f29f75b25c131b59555e42b4ec3c24520566dc1787",
+      "artifacts/params/m0/comparison-2024-01.json": "482dcedf3960bc1da1ed9ad9c45e0279254ef17f0ab5be00d0725d3ef3aa0015",
+      "artifacts/params/m0/comparison-2024-02.json": "9ef632913bd38d29250504380577979590391545ce145b720a77c151a04e676b",
+      "artifacts/params/m0/comparison-2024-03.json": "093647ea83af90ded508eb136aa71da26fc56067d7a5a36c02b98a28458e4603",
+      "artifacts/params/m0/comparison-2024-04.json": "f24fa9674c3df0e7597ca219fe59ae793dbecf37fc65260b4d3336f708ff02bb",
+      "artifacts/params/m0/comparison-2024-05.json": "0443ca03d8baa83afec259ff693d1b56db81a8595b0041e11f2528472318beb1",
+      "artifacts/params/m0/comparison-2024-06.json": "10ee007aab7312c0d09735d5d5912f784e98e289226551567107dcd887cd6187",
+      "artifacts/params/m1/tuning-2023-01.json": "e62ac4b002eb33c324d1662da46b6ef0ed783e7d17a7d9448a20a287b3f75d0f",
+      "artifacts/params/m1/tuning-2023-02.json": "f51940e9e1f1be772a60d085d4efb9be2b4fb7e8fabc9e5a9ac298055d53a6f9",
+      "artifacts/params/m1/tuning-2023-03.json": "ff9ea770fee96dc075496968a50e6f7aa4861aab747f3bf4f36d368d4418fa1c",
+      "artifacts/params/m1/tuning-2023-04.json": "5513c9af6de22557ada53e1003ee7f6c6f9341083f9bcb3028306bc4bf8fe519",
+      "artifacts/params/m1/tuning-2023-05.json": "d9fa2364be5e7704caf2dfa1022165a031355af88e886b3b65f54c200eedb752",
+      "artifacts/params/m1/tuning-2023-06.json": "99fa912bebfab9180071ef9203aa7268b999d9777e83f12f2e374df76e18e7e8",
+      "artifacts/params/m1/comparison-2023-08.json": "d9a5f2d4650bd338b872562599b932b1666551f83fcd141cd26dce248aae4df4",
+      "artifacts/params/m1/comparison-2023-09.json": "fc7177124ebf34e9aacd599a85f274cfdf644b8366eb31a0fb2e3750a468895b",
+      "artifacts/params/m1/comparison-2023-10.json": "1d701df8878025a292f38639326c8f665aa12c57e8db049f90f81c7b8705fba5",
+      "artifacts/params/m1/comparison-2023-11.json": "a24857c791eb7d04e38121a7fb6cbd5c2f15dfa7b0e85a2b5c363a6684962586",
+      "artifacts/params/m1/comparison-2023-12.json": "d3373f174d22cf8bf1b3b4942cd6bdad18c5999cbc524a351ba2edca81d932c3",
+      "artifacts/params/m1/comparison-2024-01.json": "667216837e185b84976dc53514eb30babca0ba768310139d5beac045bb7ede6a",
+      "artifacts/params/m1/comparison-2024-02.json": "be18bf7653f3641ca9510aa34b2dc84d2cab3405cffd9c11fc36a33d8e0759b8",
+      "artifacts/params/m1/comparison-2024-03.json": "384834e8498759116e6f0596cbe3922414cde10b3117e828a1f7f7a012396721",
+      "artifacts/params/m1/comparison-2024-04.json": "9558e3fc992657a1e960a4e3b4c39b36223a4472de9f1c81ffcf670f393298ac",
+      "artifacts/params/m1/comparison-2024-05.json": "5fa3bc34c071f47a3bb34130a7dc0155115f80c3475533ae87583c88c46453e3",
+      "artifacts/params/m1/comparison-2024-06.json": "6e80c3e784ebe92bd15ae39de0a5ae3808abb6281d0985a41d42b809a6da93ec",
+      "artifacts/params/m2/tuning-2023-01.json": "f58b3b550721c91aee2c6a8a879e1ab34cc61b9efa7487a6690132c6edc0c85d",
+      "artifacts/params/m2/tuning-2023-02.json": "0e20c4a0b32de87929782ec12e313278573c977e3e1a0a260e397b06d4369adc",
+      "artifacts/params/m2/tuning-2023-03.json": "261cf0c20f4e715411789b99559327504c9d2b1f63c9a27ccdfa5fc9c983f437",
+      "artifacts/params/m2/tuning-2023-04.json": "d2e10bfd87e85f052a25e566eec51beb2b4f76aca06bc25f5e1fb3efb87f4549",
+      "artifacts/params/m2/tuning-2023-05.json": "ea63b44ead8b890fe06848dda07762dc690247d8d10cf0ade1706670f0ea3cb5",
+      "artifacts/params/m2/tuning-2023-06.json": "bc71eec56174a89a536eac0b0a4b78ca77ff163d5cd147e939ab3ecbebafd53c",
+      "artifacts/params/m2/comparison-2023-08.json": "df3d9c8715a47c8104c9cdbc5854b87649d3a37ef30febc5cc3b9a61d583adf3",
+      "artifacts/params/m2/comparison-2023-09.json": "6f4f5f3fc59b10f7d0c96ef9e8f89aecd7fee05508321764a76fda96dc230f7e",
+      "artifacts/params/m2/comparison-2023-10.json": "ea06d27ab0bc1fccc4e6040212e56bd34d5c24e353c4af10261b5e3f9156ce22",
+      "artifacts/params/m2/comparison-2023-11.json": "0111da8afc7db9a16a49c9986e3fb26628b071589fc44db24b791ab4475ee02c",
+      "artifacts/params/m2/comparison-2023-12.json": "679583927396004e77bf83cc9581be06ca4df59143757832846165990b05bb74",
+      "artifacts/params/m2/comparison-2024-01.json": "ca6476c129979b58d22a4f17d0cd91696b92990bb854d836aaec5be8a4f9d71b",
+      "artifacts/params/m2/comparison-2024-02.json": "b1eed1429851e03cc369215990d8c03af61420ed9b4a2a053fca5444c86a2f15",
+      "artifacts/params/m2/comparison-2024-03.json": "964a536533c2e4163067df75269736300c7ee897bdb40724c86ebaafe7f504ee",
+      "artifacts/params/m2/comparison-2024-04.json": "494e6a0989c0623b1056d27c33a3e93768e511db19767a239f46442badfc837a",
+      "artifacts/params/m2/comparison-2024-05.json": "08f0d67a7ea2987da9422eb133391e6756f997d39e2488851b3817adb806c2f7",
+      "artifacts/params/m2/comparison-2024-06.json": "9703ec8d628299a815f10ceb20e52b194281de65b1f542117acb978f1b0dd875",
+      "artifacts/params/m3/tuning-2023-01.json": "e9bcaf4a08c1d79429b15310edb459299f98de2e46d222593b32caf54c877b12",
+      "artifacts/params/m3/tuning-2023-02.json": "5ede41b3ab4ca3db97b00a9d3237c86a65ba92aeaed2e0915bffcaa09f38e1a0",
+      "artifacts/params/m3/tuning-2023-03.json": "b7c41dcf5f13c751da5eb35369ac8f41fb817fea62b672948e8f8f71f42807b1",
+      "artifacts/params/m3/tuning-2023-04.json": "d9c6ef4f26f1aff1d2a3e72fd5e408bcdcd8f81ca1284b247d2eaf0fa35f0141",
+      "artifacts/params/m3/tuning-2023-05.json": "5643ccfbeceacdd53c1cf0cc2499a56fa9e59611df85f8c5a64197db2b5ff744",
+      "artifacts/params/m3/tuning-2023-06.json": "6e339cd6da273665117f724a461782fcf5948aa66647f77c50508bc648a9f722",
+      "artifacts/params/m3/comparison-2023-08.json": "7d0087faac9c40ff7666f79b915a3bac18c3e9a354c06b53ee17f53680da1f02",
+      "artifacts/params/m3/comparison-2023-09.json": "1bf1ee4a1f1c9bfbd4d8a3915b297d6a8646594430f8d46e8dfb53d25e39f8d5",
+      "artifacts/params/m3/comparison-2023-10.json": "7747b2d8de6cf8d43441a1965a01c1a801f431962dc8c414481ff07ae7560c04",
+      "artifacts/params/m3/comparison-2023-11.json": "0f913c36ba493866105d1e739c60f035744decc6af3979d1975964d5a83c6a54",
+      "artifacts/params/m3/comparison-2023-12.json": "f2f230e292a9598169bb65136129ea69ce3a86541d8b1a28d999e90b4ab01840",
+      "artifacts/params/m3/comparison-2024-01.json": "124dc180a5120ab7deb850fa86a293cb1801491b355b3a2c2716483feb10f528",
+      "artifacts/params/m3/comparison-2024-02.json": "8df2c9efca04e35ac632f3907dcba73935bf4a41e091a39bb964256515160f3c",
+      "artifacts/params/m3/comparison-2024-03.json": "a163e1ac737438552acf49139bc0ba373a898325c493b88062f15453685d23e0",
+      "artifacts/params/m3/comparison-2024-04.json": "272712d4ad6d84b341775ab91a53f9602383200f9a8075416406a60346b4d579",
+      "artifacts/params/m3/comparison-2024-05.json": "c54878c09b6e5e3deb448304dca292a693a733aade5ebc3f28701483d077154a",
+      "artifacts/params/m3/comparison-2024-06.json": "5b0d784e3a5f8e6f744901d133e80d13d9a1d08bb19de8d8b0c1537b623e6834",
+      "artifacts/params/m4/tuning-2023-01.json": "e25c6af5a7e832f5ba4b60c0cf6f6f8cfcc46a834036de7d4e65a441c219a23f",
+      "artifacts/params/m4/tuning-2023-02.json": "6127a48b03b52526b1f69269b6be97fa00bde87ac1498d0f825b3540826e6619",
+      "artifacts/params/m4/tuning-2023-03.json": "a2fa5d8a40e83838da15b159017f2da54568672f4a5004cfec7daaa2399a4df2",
+      "artifacts/params/m4/tuning-2023-04.json": "081e550f8da6b1b2b594e59951caa7b6043873a1472a41a9f43f42914917147f",
+      "artifacts/params/m4/tuning-2023-05.json": "c2110cf3a582573de51187728b9c4e82ba8f95895fd04435a07eec3de4dbc612",
+      "artifacts/params/m4/tuning-2023-06.json": "a8a36b60a7bb82378c3dc21db987525917b96d4bd58177ac260046825b5b7e7c",
+      "artifacts/params/m4/comparison-2023-08.json": "4454471dac769db399cc4e62bfc6d43aac17b4ee0a8cff157e94666dfabc86cf",
+      "artifacts/params/m4/comparison-2023-09.json": "9bfa165dcc865d30b10a8ee8439c9918d853d739935e5bda71a01321734befe8",
+      "artifacts/params/m4/comparison-2023-10.json": "5c6ad69925a9b4c1ff15dfa747dc922eda5233a797f7e205d2b99f00e9f93534",
+      "artifacts/params/m4/comparison-2023-11.json": "059973a814712aec204f8b2505687f1bbd614305f78cf4f6682e34841f6234d2",
+      "artifacts/params/m4/comparison-2023-12.json": "014bdc640bc456e7f2a20f7cfc42f156626c22dd303704ad753e58ac8c442149",
+      "artifacts/params/m4/comparison-2024-01.json": "3dc756d9198a12a1b4b9f2288144fe99d18caec3a353410fd360e0911c8bc597",
+      "artifacts/params/m4/comparison-2024-02.json": "b630befd8dacb8499795b536fc4e4f142b2537e8fe9adb879c9da7e292ed3be7",
+      "artifacts/params/m4/comparison-2024-03.json": "3a0b2cbbbaa3eb4cc744e3957a97547b2b92c79de0197afff86ef6ef99e8276e",
+      "artifacts/params/m4/comparison-2024-04.json": "0235c6c2e99f57496dcf32d94deb9a7c6d7698d82b19526e2439bcb1b14f3c21",
+      "artifacts/params/m4/comparison-2024-05.json": "3cd3766dbbeb4f83c9d3dcdda791b811c2ce19657b9bfbc321854636c52d9f76",
+      "artifacts/params/m4/comparison-2024-06.json": "33038fc907fdd50a82a43f879ca24eaebd710d0426b2ea86cda43b4c302e925a"
+    }
+  },
+  "content_sha256": "fd927e2dd888b09895dee7530a9039c70239db5c6e7c1bb4673537f09a393c3b",
+  "generated_at": "2026-12-24T00:29:16.613183+00:00"
+}

@@ -1,6 +1,7 @@
 """One fixture from the stored parameters, after checking that nothing moved."""
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,25 @@ def _manifest(out: Path) -> dict[str, Any]:
     if sha256(json.dumps(content, sort_keys=True)) != expected:
         raise PredictionError("El manifest no coincide con su hash: repite evaluate.")
     return content
+
+
+def version_warnings(
+    content: Mapping[str, Any], git: Mapping[str, Any], libraries: Mapping[str, str]
+) -> list[str]:
+    """Stored parameters read by other code or libraries may predict differently."""
+    then = content["git"]
+    found = []
+    if then["commit"] != git["commit"]:
+        found.append("la evaluación es de otro commit")
+    if then["dirty"] or git["dirty"]:
+        found.append("hay cambios sin commit en la evaluación o ahora")
+    for name, now in libraries.items():
+        before = content["libraries"].get(name)
+        if before != now:
+            found.append(
+                f"otra versión de {name} ({before} en la evaluación, {now} ahora)"
+            )
+    return found
 
 
 def _stored(artifacts: Path, content: dict, model: str, block: str) -> dict:

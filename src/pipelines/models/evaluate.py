@@ -1,9 +1,7 @@
 """Run the walk-forward evaluation and write everything, manifest last."""
 
 import json
-import platform
 from dataclasses import asdict
-from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -16,15 +14,19 @@ from src.ml.evaluation.walk import DEFAULT_GRIDS, Grids, build_blocks, evaluate
 from src.pipelines.manifest import (
     clear_manifest,
     git_state,
+    library_versions,
     sha256,
     write_manifest,
 )
-from src.pipelines.models.artifacts import PREFIX, artifact_files, dataset_sha256
+from src.pipelines.models.artifacts import (
+    NUMERIC_LIBRARIES,
+    PREFIX,
+    artifact_files,
+    dataset_sha256,
+)
 from src.pipelines.models.charts import render_charts
 from src.pipelines.models.report import model_card, render
 from src.pipelines.models.summary import counts, decision_record, summarise
-
-_LIBRARIES = ("numpy", "scipy", "scikit-learn", "matplotlib")
 
 
 def write_evaluation(
@@ -46,10 +48,7 @@ def write_evaluation(
         "schema_sha256": schema.source_sha256,
         "dataset_sha256": dataset_sha256(data),
         "features": list(data.features),
-        "libraries": {
-            "python": platform.python_version(),
-            **{name: version(name) for name in _LIBRARIES},
-        },
+        "libraries": library_versions((*NUMERIC_LIBRARIES, "matplotlib")),
         "seeds": {"bootstrap": SEED, "replicates": REPLICATES},
         "grids": asdict(grids),
         "hyperparameters": result.hyperparameters,

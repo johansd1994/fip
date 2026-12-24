@@ -1,6 +1,7 @@
 """The whole walk-forward evaluation on the synthetic world."""
 
 import json
+import math
 from dataclasses import replace
 from datetime import timedelta, timezone
 
@@ -52,6 +53,82 @@ def test_blocks_are_the_six_tuning_months_and_the_validation_months(base):
     comparison = [b for b in blocks if b.kind == "comparison"]
     assert comparison[0].month == "2023-08" and comparison[-1].month == "2024-06"
     assert {m.split for b in comparison for m in b.targets} == {"validation"}
+
+
+def test_the_summary_matches_a_plain_recomputation(base):
+    data, result = base
+    summary = summarise(data.matches, result)
+    found = {m.fixture_id: m for m in data.matches}
+    previous = {
+        league: {
+            team
+            for m in data.matches
+            if m.league == league and m.split == "train"
+            for team in (m.home, m.away)
+        }
+        for league in ("39", "140")
+    }
+
+    def scores(shares, ids):
+        rows = [(shares[i], found[i].outcome) for i in ids]
+        loss = sum(-math.log(p[y]) for p, y in rows) / len(rows)
+        square = sum((p[k] - (k == y)) ** 2 for p, y in rows for k in range(3))
+        return pytest.approx((loss, square / len(rows)))
+
+    for name in NAMES:
+        raw = {
+            i: p.probabilities
+            for i, p in result.predictions[name].items()
+            if found[i].split == "validation"
+        }
+        groups = {
+            "all": list(raw),
+            "39": [i for i in raw if found[i].league == "39"],
+            "140": [i for i in raw if found[i].league == "140"],
+            "new_teams": [
+                i
+                for i in raw
+                if not {found[i].home, found[i].away} <= previous[found[i].league]
+            ],
+        }
+        assert set(summary.official[name]) == set(groups)
+        for key, ids in groups.items():
+            actual = summary.official[name][key]
+            assert actual.log_loss.n == len(ids) > 0
+            assert (actual.log_loss.value, actual.brier.value) == scores(raw, ids)
+        scaled = summary.calibrated[name]
+        assert (scaled.log_loss.value, scaled.brier.value) == scores(
+            result.calibrated[name], raw
+        )
+        for column, outcome in enumerate("HDA"):
+            bins = summary.reliability[name][outcome]
+            assert sum(b.n for b in bins) == len(raw)
+            assert sum(b.n * b.predicted for b in bins) == pytest.approx(
+                sum(p[column] for p in raw.values())
+            )
+            assert sum(b.n * b.observed for b in bins) == pytest.approx(
+                sum(found[i].outcome == column for i in raw)
+            )
+    for name in ("m0", "m2", "m3"):
+        pairs = [
+            (goals, expected)
+            for i, p in result.predictions[name].items()
+            if found[i].split == "validation"
+            for goals, expected in zip(
+                (found[i].goals_home, found[i].goals_away), p.goals, strict=True
+            )
+        ]
+        n = len(pairs)
+        actual = summary.goals[name]
+        assert actual.n == n
+        assert (actual.mae.value, actual.rmse.value, actual.deviance.value) == (
+            pytest.approx(sum(abs(g - e) for g, e in pairs) / n),
+            pytest.approx(math.sqrt(sum((g - e) ** 2 for g, e in pairs) / n)),
+            pytest.approx(
+                sum(2 * ((g * math.log(g / e) if g else 0) - g + e) for g, e in pairs)
+                / n
+            ),
+        )
 
 
 def _in_another_zone(data, hours):

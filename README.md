@@ -60,7 +60,7 @@ uv run python -m src.pipelines.models.cli evaluate
 uv run python -m src.pipelines.models.cli predict --fixture-id N
 ```
 
-El reporte queda en `reports/generated/models` (ignorado por Git). No es asesoramiento de apuestas.
+El reporte queda en `reports/generated/models` (ignorado por Git). El publicado está en [reports/s05-models](reports/s05-models/report.md) y las fichas de los modelos en `models/statistical/`. No es asesoramiento de apuestas.
 
 ## Instalación inicial (una sola vez, Git Bash en Windows)
 

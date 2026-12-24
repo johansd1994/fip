@@ -38,11 +38,12 @@ def inputs(
     scores: Mapping[int, tuple[int, int]] | None = None,
     unplayed: frozenset[int] = frozenset(),
     newcomers: int = 1,
+    first_fixture: int = 0,
 ) -> Stored:
     """`scores` overrides results; `unplayed` fixtures have none."""
     generator = np.random.default_rng(seed)
     revisions, requests, calendar = [], [], {}
-    fixture = 0
+    fixture = first_fixture
     for number, league in enumerate(leagues):
         base = 100 * (number + 1)
         strength = generator.normal(0, 0.35, (teams + newcomers, 2))

@@ -49,7 +49,7 @@ M0 es la referencia: un modelo que no la supera no aporta.
 | `src/ml/baselines/` | Los cinco modelos, con un contrato común: ajustar y predecir |
 | `src/ml/evaluation/` | Métricas, bootstrap pareado y calibración |
 | `src/pipelines/models/cli.py` | `evaluate` y `predict` para un partido |
-| `models/<modelo>/` | Model card con métricas, n, origen y limitaciones |
+| `models/statistical/` | Model card con métricas, n, origen y limitaciones |
 
 - Parámetros guardados en JSON con hashes, no en pickle. Predicciones y métricas en `artifacts/`, con manifest; las tablas `ml` y MLflow llegan en S06.
 - Dependencias: grupo nuevo `models` con NumPy, SciPy y scikit-learn. El grupo `ml` existente también trae XGBoost, LightGBM y MLflow, que no hacen falta hasta S06.
@@ -62,7 +62,7 @@ M0 es la referencia: un modelo que no la supera no aporta.
 - **M2 dentro del bloque:** intercepto y ventaja local se ajustan al comienzo del bloque y quedan fijos; cada fecha sólo reajusta ataque y defensa, con lo conocido al corte más temprano de esa liga y fecha.
 - **Rho de M3:** se estima en dos pasos con las intensidades del comienzo del bloque. Los límites salen de esas intensidades; si un partido predicho exige un límite más estrecho, se recorta para ese partido y se marca `rho_clipped`. Calcular el límite con todo el bloque haría depender predicciones tempranas de resultados posteriores.
 - **Fallbacks:** M2 y M3 pueden caer a M0 por liga o por fecha, además de por bloque. M0 sin historial da un tercio a cada resultado y lo marca.
-- **Archivos:** reporte, gráficas, model cards (`model_card_<modelo>.md`) y manifest en `--out`; predicciones y parámetros en `artifacts/models`. Las model cards no se copian a `models/<modelo>/` hasta la evaluación real.
+- **Archivos:** reporte, gráficas, model cards (`model_card_<modelo>.md`) y manifest en `--out`; predicciones y parámetros en `artifacts/models`. Las versiones definitivas se publican en `reports/s05-models/` y `models/statistical/`.
 - **Bootstrap:** `src/ml/evaluation/bootstrap.py` repite el método de S03 (fechas, semilla 42, 1.000 réplicas) vectorizado con NumPy; los sorteos no son los mismos que los de `stats.py`.
 - **Gráfica de calibración:** omite tramos con menos de 10 partidos; el reporte los lista todos con su n.
 - **Determinismo:** se limita BLAS a un hilo con `threadpoolctl`, declarado en el grupo `models`.

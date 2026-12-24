@@ -20,7 +20,7 @@ Las pruebas nuevas de modelos, métricas y pipeline se escribieron antes que el 
 | `uv run ruff check .` | Sin hallazgos |
 | `uv run black --check .` | 149 archivos sin cambios |
 | `uv run mypy src/config src/application src/domain src/adapters src/pipelines src/analytics src/ml` | Sin errores en 87 archivos |
-| `uv run pytest -q` | 560 superadas, 158 excluidas (57 s; entre 36 y 60 s según la carga) |
+| `uv run pytest -q` | 562 superadas, 158 excluidas (57 s; entre 36 y 60 s según la carga) |
 | Seis grupos de integración en paralelo, una base `*_test` por proceso | 158 superadas: 41, 42, 40, 15, 17 y 3 |
 | `git diff --check` | Sin errores |
 
@@ -37,7 +37,7 @@ Rendimiento: `evaluate` sobre 4.400 partidos sintéticos (5 ligas, 20 equipos, 2
 | Segunda ejecución | Mismo hash de contenido y mismos artefactos |
 | Grillas ampliadas (control posterior) | Se mantiene M1 |
 
-M3 y M4 no se recalcularon por separado.
+Las métricas de los cinco modelos (generales, calibradas, por liga, equipos nuevos y goles) se recalcularon desde `predictions.csv` y coinciden con el reporte. Las probabilidades de M3 y M4, los intervalos y los tramos de calibración no se recalcularon por separado.
 
 ## No probado
 - CI en GitHub Actions y ejecución en Linux (los valores congelados dependen de la aritmética de coma flotante).

@@ -24,11 +24,14 @@ from src.pipelines.cli_support import (
 )
 from src.pipelines.features.build import load_schema
 from src.pipelines.features.load import MetricsOutOfDate, StaleFeatures
+from src.pipelines.manifest import git_state, library_versions
+from src.pipelines.models.artifacts import NUMERIC_LIBRARIES
 from src.pipelines.models.data import load_data
 from src.pipelines.models.predict import (
     Predicted,
     PredictionError,
     predict_fixture,
+    version_warnings,
 )
 
 TOP_SCORES = 5
@@ -98,6 +101,14 @@ def _describe(found: Predicted) -> str:
         + ".",
         f"Avisos: {', '.join(prediction.flags) or 'ninguno'}.",
     ]
+    changed = version_warnings(
+        content, git_state(), library_versions(NUMERIC_LIBRARIES)
+    )
+    if changed:
+        lines.append(
+            f"Versión distinta: {'; '.join(changed)}. Repite evaluate si cambió el "
+            "código de los modelos."
+        )
     if prediction.goals:
         lines.append(
             "Goles esperados: local {:.3f}, visitante {:.3f}.".format(*prediction.goals)

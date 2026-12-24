@@ -11,6 +11,7 @@ from src.ml.baselines.contract import OUTCOMES, Data
 from src.ml.evaluation.walk import ORDER, Block, Evaluation
 from src.pipelines.manifest import sha256
 
+NUMERIC_LIBRARIES = ("numpy", "scipy", "scikit-learn")  # can move a prediction
 PREFIX = "artifacts/"  # manifest names of the files under the artifacts folder
 _COLUMNS = (
     "model",

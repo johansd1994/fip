@@ -2,8 +2,11 @@
 
 import hashlib
 import json
+import platform
 import subprocess
+from collections.abc import Sequence
 from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +37,13 @@ def git_state() -> dict[str, Any]:
     return {
         "commit": run("rev-parse", "HEAD"),
         "dirty": None if status is None else bool(status),
+    }
+
+
+def library_versions(names: Sequence[str]) -> dict[str, str]:
+    return {
+        "python": platform.python_version(),
+        **{name: version(name) for name in names},
     }
 
 

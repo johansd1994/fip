@@ -3,12 +3,14 @@ Estado: EN REVISIÓN. Fecha: 2026-12-23. Implementado, probado y evaluado con da
 
 | Criterio | Evidencia | Resultado |
 |---|---|---|
-| A05-01 | [Plan de pruebas](TEST-PLAN.md): matriz, sumas, positividad y extremos | PASS con datos sintéticos |
+| A05-01 | [Plan de pruebas](TEST-PLAN.md): matriz, sumas, positividad y extremos | PASS con datos sintéticos y reales |
 | A05-02 | Canarios de fuga, ajuste y calibración sin información posterior, comparación contra M0 | PASS; con datos reales M1 mejora a M0 de forma concluyente |
-| A05-03 | Parámetros JSON con hashes, mismo hash en dos ejecuciones, `predict` igual a `evaluate`, fallbacks registrados | PASS con datos sintéticos |
-| A05-04 | Model cards generadas por `evaluate` | PASS; se publican tras la aprobación |
+| A05-03 | Parámetros JSON con hashes, mismo hash en dos ejecuciones, `predict` igual a `evaluate`, fallbacks registrados | PASS con datos sintéticos y reales |
+| A05-04 | Model cards generadas por `evaluate` | PASS: [cinco fichas](../../../models/statistical/model_card_m1.md) |
 
 ## Resultado real
+[Reporte definitivo](../../../reports/s05-models/report.md), generado desde el commit `c630b75` sin cambios pendientes.
+
 Comparación sobre los mismos 1.752 partidos de 2023/24, sin calibrar (menor es mejor):
 
 | Modelo | LogLoss [IC 95 %] | Brier |
@@ -22,7 +24,7 @@ Comparación sobre los mismos 1.752 partidos de 2023/24, sin calibrar (menor es 
 M1 mejora a M0 en 0,0943 [0,0754; 0,1132]. M2, M3 y M4 no mejoran a M1, y sus diferencias incluyen el cero: los cuatro rinden parecido y se conserva el más simple. Para goles y marcadores, M1 no da matriz; sólo M2 y M3 la ofrecen (MAE 0,918 frente a 0,994 de M0). Ligue 1 fue la liga más difícil. La calibración no mejoró a M1.
 
 ## Implementación y cambios
-`src/ml/baselines/`, `src/ml/evaluation/`, `src/ml/sufficiency.py`, `src/pipelines/models/`, `src/pipelines/features/load.py`, parámetros de Elo en `src/domain/features.py`, meses elegibles en `src/ml/splits.py` y grupo `models` en `pyproject.toml`. Sin migraciones ni ADR nuevos. Sin commits.
+`src/ml/baselines/`, `src/ml/evaluation/`, `src/ml/sufficiency.py`, `src/pipelines/models/`, `src/pipelines/features/load.py`, parámetros de Elo en `src/domain/features.py`, meses elegibles en `src/ml/splits.py` y grupo `models` en `pyproject.toml`. Sin migraciones ni ADR nuevos. Commits `f5050dd` y `c630b75`.
 
 ## Cómo ejecutar la evaluación
 ```bash
@@ -36,6 +38,9 @@ Salidas en `reports/generated/models` y `artifacts/models`, ambas ignoradas por 
 
 ## Documentación y diseño
 [Diseño](DESIGN.md) (precisiones de implementación), [backlog](BACKLOG.md), [protocolo ML](../../ml/01-modeling.md), [trazabilidad](../../quality/traceability.md), roadmap, estado, README y changelog. `AGENTS.md` conserva el comando de instalación sin el grupo `models`; cambiarlo lo decide el usuario.
+
+## Revisión del código
+Tres revisiones aprobadas, sin hallazgos graves. Las observaciones menores se corrigieron: meses y fechas en UTC, elección independiente del texto del mensaje, resultados sin `known_at` rechazados, conteo de reemplazos, manifest dañado, aviso de versión distinta en `predict` y pruebas de las métricas publicadas.
 
 ## Riesgos, deuda y acciones
 - Cuatro grillas dejaron su elección en un borde; ampliarlas no cambió el modelo elegido ([diseño](DESIGN.md)).

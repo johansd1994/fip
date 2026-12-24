@@ -2,6 +2,7 @@
 
 import csv
 import json
+import re
 import shutil
 from dataclasses import replace
 
@@ -13,7 +14,11 @@ from src.pipelines.features.build import load_schema
 from src.pipelines.models.cli import blocks_with_fallback
 from src.pipelines.models.data import assemble
 from src.pipelines.models.evaluate import write_evaluation
-from src.pipelines.models.predict import PredictionError, predict_fixture
+from src.pipelines.models.predict import (
+    PredictionError,
+    predict_fixture,
+    version_warnings,
+)
 from src.pipelines.models.report import grid_edges
 from tests.synthetic_models import inputs, world
 from tests.unit.test_walk import GRIDS
@@ -43,7 +48,8 @@ def rows(path):
 
 @pytest.fixture(scope="module")
 def done(tmp_path_factory):
-    data = world(leagues=("39",))
+    # Seven digits: a fixture id cannot be mistaken for a count in the report.
+    data = world(leagues=("39",), first_fixture=9_000_000)
     path = tmp_path_factory.mktemp("models")
     return data, path, write(data, path)
 
@@ -90,6 +96,27 @@ def test_the_report_states_its_limits_and_publishes_no_fixtures(done):
         (path / "out" / f"model_card_{n}.md").read_text("utf-8") for n in NAMES
     )
     assert "fixture_id" not in published
+    ids = {str(m.fixture_id) for m in done[0].matches}
+    assert not ids & set(re.findall(r"\b\d{7}\b", published))
+    days = {f"{m.kickoff:%Y-%m-%d}" for m in done[0].matches}
+    assert not days & set(re.findall(r"\d{4}-\d{2}-\d{2}", published))
+
+
+def test_a_prediction_warns_when_the_code_or_the_libraries_changed():
+    content = {
+        "git": {"commit": "a", "dirty": False},
+        "libraries": {"python": "3.12.1", "numpy": "2.0", "matplotlib": "3.9"},
+    }
+    now = {"python": "3.12.1", "numpy": "2.0"}
+    assert version_warnings(content, {"commit": "a", "dirty": False}, now) == []
+    assert version_warnings(content, {"commit": "b", "dirty": False}, now) == [
+        "la evaluación es de otro commit"
+    ]
+    assert version_warnings(content, {"commit": "a", "dirty": True}, now) == [
+        "hay cambios sin commit en la evaluación o ahora"
+    ]
+    changed = version_warnings(content, content["git"], {**now, "numpy": "2.1"})
+    assert changed == ["otra versión de numpy (2.0 en la evaluación, 2.1 ahora)"]
 
 
 def test_the_report_names_hyperparameters_at_the_edge_of_their_grid(done):
