@@ -2,6 +2,7 @@
 
 import csv
 import json
+import math
 import re
 import shutil
 from dataclasses import replace
@@ -87,6 +88,45 @@ def test_the_outputs_and_their_manifest(done):
     assert "report.md" in content["outputs"]
     assert "artifacts/predictions.csv" in content["outputs"]
     assert "artifacts/params/m3/comparison-2023-08.json" in content["outputs"]
+
+
+def metric(content, model, segment, name):
+    (row,) = [
+        r
+        for r in content["metrics"]
+        if (r["model"], r["segment"], r["metric"]) == (model, segment, name)
+    ]
+    return row
+
+
+def test_the_manifest_holds_the_metrics_as_data(done):
+    data, path, manifest = done
+    content = manifest["content"]
+    validation = [m for m in data.matches if m.split == "validation"]
+    for name in NAMES:
+        for segment in ("all", "39", "new_teams"):
+            for kind in ("log_loss", "brier"):
+                row = metric(content, name, segment, kind)
+                assert set(row) == {
+                    "model",
+                    "segment",
+                    "metric",
+                    "value",
+                    "n",
+                    "low",
+                    "high",
+                }
+        assert metric(content, name, "all", "log_loss")["n"] == len(validation)
+        assert metric(content, name, "all", "brier_calibrated")["value"] > 0
+        assert metric(content, name, "all", "log_loss_calibrated")["low"] > 0
+    goals = {r["model"] for r in content["metrics"] if r["metric"] == "goals_mae"}
+    assert goals == {"m0", "m2", "m3"}
+    assert metric(content, "m2", "all", "goals_rmse")["n"] == 2 * len(validation)
+    found = [r for r in rows(path) if r["model"] == "m1"]
+    found = [r for r in found if r["block"].startswith("comparison")]
+    column = {"H": "p_home", "D": "p_draw", "A": "p_away"}
+    loss = -sum(math.log(float(r[column[r["result"]]])) for r in found) / len(found)
+    assert metric(content, "m1", "all", "log_loss")["value"] == pytest.approx(loss)
 
 
 def test_the_report_states_its_limits_and_publishes_no_fixtures(done):

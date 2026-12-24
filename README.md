@@ -57,7 +57,7 @@ Con las métricas y features al día:
 
 ```bash
 uv run python -m src.pipelines.models.cli evaluate
-uv run python -m src.pipelines.models.cli predict --fixture-id N
+uv run python -m src.pipelines.models.cli predict --fixture-id N --model m1
 ```
 
 El reporte queda en `reports/generated/models` (ignorado por Git). El publicado está en [reports/s05-models](reports/s05-models/report.md) y las fichas de los modelos en `models/statistical/`. No es asesoramiento de apuestas.
@@ -68,7 +68,23 @@ El reporte queda en `reports/generated/models` (ignorado por Git). El publicado 
 uv run python -m src.pipelines.models.cli evaluate-boosting
 ```
 
-Compara XGBoost y LightGBM con Elo usando el protocolo del Sprint 05 y añade una ablación informativa. El reporte queda en `reports/generated/boosting`. En 2023/24 ninguno superó a Elo; `predict` sigue sirviendo sólo los modelos de S05.
+Compara XGBoost y LightGBM con Elo usando el protocolo del Sprint 05 y añade una ablación informativa. El reporte queda en `reports/generated/boosting`. En 2023/24 ninguno superó a Elo.
+
+### Registro y campeón
+
+Con el árbol con commit y una evaluación nueva:
+
+```bash
+uv run alembic upgrade head                                   # migración 0010
+uv run python -m src.pipelines.models.cli track               # historial en MLflow local
+uv run python -m src.pipelines.models.cli register            # candidatos
+uv run python -m src.pipelines.models.cli list
+uv run python -m src.pipelines.models.cli promote --version ID --reason "motivo"
+uv run python -m src.pipelines.models.cli rollback --reason "motivo"
+uv run python -m src.pipelines.models.cli predict --fixture-id N   # usa el campeón
+```
+
+Para boosting, `track` y `register` necesitan `--out reports/generated/boosting` (`register`, además, `--artifacts artifacts/boosting`). `promote` exige `--against-rule` para un modelo que la regla no eligió. `predict --model mX [--out … --artifacts …]` sigue leyendo una carpeta de evaluación. La base principal todavía no está migrada ni tiene campeón.
 
 ## Instalación inicial (una sola vez, Git Bash en Windows)
 

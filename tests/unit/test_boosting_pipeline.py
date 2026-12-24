@@ -4,12 +4,15 @@ import csv
 import json
 import math
 import re
+from dataclasses import asdict
 
 import pytest
 
+from src.ml.boosting.evaluation import DEFAULT_BOOSTING_GRIDS
 from src.ml.boosting.models import SEED
 from src.pipelines.models import cli
 from src.pipelines.models.boosting import write_boosting
+from src.pipelines.models.report import two_value_note
 from tests.synthetic_models import world
 from tests.unit.test_boosting_walk import GRIDS
 from tests.unit.test_model_pipeline import SCHEMA
@@ -50,6 +53,14 @@ def test_the_outputs_and_their_manifest(done):
     assert content["n"]["comparison"] == sum(
         m.split == "validation" for m in data.matches
     )
+    models = {r["model"] for r in content["metrics"]}
+    assert models == {"m0", "m1", "m5", "m6"}  # never the ablation
+    assert {r["metric"] for r in content["metrics"] if r["model"] == "m5"} == {
+        "log_loss",
+        "brier",
+        "log_loss_calibrated",
+        "brier_calibrated",
+    }
     assert "report.md" in content["outputs"]
     assert "runtime.md" not in content["outputs"]
     assert "artifacts/params/m6_all/comparison-2023-08.json" in content["outputs"]
@@ -143,3 +154,21 @@ def test_the_command_reports_its_outcome(done, tmp_path, monkeypatch, capsys):
     printed = capsys.readouterr().out
     assert "Comparación de boosting generada" in printed
     assert done[2]["content_sha256"] in printed
+
+
+def test_the_note_about_two_valued_hyperparameters_follows_the_grid():
+    both = (
+        "En M5 y M6, la profundidad y el mínimo por hoja sólo tienen dos valores: "
+        "cualquiera que se elija queda en un borde."
+    )
+    assert two_value_note(asdict(DEFAULT_BOOSTING_GRIDS)) == both
+
+    def grid(depths, leaves):
+        rows = [{"depth": d, "min_leaf": v} for d in depths for v in leaves]
+        return {"xgboost": rows, "lightgbm": rows}
+
+    assert two_value_note(grid((2, 3), (20, 40, 60))) == (
+        "En M5 y M6, la profundidad sólo tiene dos valores: cualquiera que se "
+        "elija queda en un borde."
+    )
+    assert two_value_note(grid((2, 3, 4), (20, 40, 60))) is None

@@ -8,8 +8,10 @@ import pytest
 from sqlalchemy import text
 
 from src.adapters.db.gold_store import refresh_team_match_metrics
+from src.adapters.db.model_registry import PostgresModelRegistry
 from src.config.settings import Settings
 from src.pipelines.features.build import build_features_table, load_schema
+from src.pipelines.manifest import write_manifest
 from src.pipelines.models import boosting, cli
 from tests.fixture_rows import fixture_row
 from tests.integration.test_gold_metrics import (
@@ -21,6 +23,7 @@ from tests.integration.test_gold_metrics import (
 from tests.integration.test_quota_ledger import (
     database,  # noqa: F401  (fixture: guarded, migrated test database)
 )
+from tests.integration.test_registry_store import clean_registry
 from tests.unit.test_boosting_walk import GRIDS
 
 pytestmark = pytest.mark.integration
@@ -144,6 +147,49 @@ def test_sealed_results_cannot_change_the_evaluation(
     assert cli.main(command, settings=settings) == 1
     output = capsys.readouterr()
     assert "desconocido" in output.err and output.out == ""
+
+
+@pytest.fixture
+def registry(engine):  # noqa: F811
+    clean_registry(engine)
+    yield PostgresModelRegistry(engine)
+    clean_registry(engine)
+
+
+def test_register_promote_predict_and_roll_back(
+    engine, settings, registry, tmp_path, capsys  # noqa: F811
+):
+    seed(engine)
+    assert cli.main(["evaluate", *paths(tmp_path)], settings=settings) == 0
+    # The test tree is dirty, which registering refuses.
+    content = manifest(tmp_path)["content"] | {"git": {"commit": "a", "dirty": False}}
+    write_manifest(tmp_path / "out", content)
+    row = [r for r in predictions(tmp_path) if r["model"] == "m1"][-1]
+    root = ["--registry", str(tmp_path / "registry")]
+    predict = ["predict", "--fixture-id", row["fixture_id"], *root]
+
+    def run(*arguments):
+        capsys.readouterr()
+        code = cli.main(list(arguments), settings=settings)
+        output = capsys.readouterr()
+        return code, output.out + output.err
+
+    assert "No hay un campeón" in run(*predict)[1]
+    register = ["register", *paths(tmp_path), *root, "--mlflow", str(tmp_path)]
+    assert run(*register)[0] == 0 and run(*register)[0] == 0
+    ids = {v.family: v.version_id for v in registry.versions()}
+    assert set(ids) == {"m0", "m1", "m2", "m3", "m4"}
+    for name in ("m1", "m0"):
+        promote = ["promote", "--version", ids[name], "--reason", "prueba"]
+        code, printed = run(*promote, "--against-rule", *root)
+        assert code == 0, printed
+    assert run("rollback", "--reason", "volver", *root)[0] == 0
+    code, printed = run(*predict)
+    assert code == 0 and f"Versión: {ids['m1']}" in printed
+    for key in ("p_home", "p_draw", "p_away"):
+        assert f"{float(row[key]):.6f}" in printed
+    code, printed = run("list")
+    assert code == 0 and "campeón" in printed and "vuelta atrás" in printed
 
 
 def test_cli_errors(engine, settings, tmp_path, capsys):  # noqa: F811

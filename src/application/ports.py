@@ -1,7 +1,9 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -204,4 +206,120 @@ class SilverStorePort(Protocol):
         batch: Any,
     ) -> PublishResult | None:
         """One transaction. None when another run already transformed it."""
+        ...
+
+
+TARGET = "result_90"
+PHASE = "pre_match"
+
+
+class ModelState(StrEnum):
+    CANDIDATE = "candidate"
+    CHAMPION = "champion"
+    RETIRED = "retired"
+
+
+class PromotionKind(StrEnum):
+    PROMOTION = "promotion"
+    ROLLBACK = "rollback"
+
+
+@dataclass(frozen=True)
+class ModelVersion:
+    """One model of one evaluation, with M0 as its fallback."""
+
+    version_id: str
+    family: str
+    hyperparameters: Mapping[str, Any]
+    fallback_hyperparameters: Mapping[str, Any]
+    chosen_by_rule: bool
+    feature_version: str
+    schema_sha256: str
+    dataset_sha256: str
+    model_source_sha256: str
+    evaluation_sha256: str
+    artifact_path: str  # relative to the registry folder
+    artifact_sha256: str
+    code_revision: str
+    mlflow_run_id: str | None = None
+    state: ModelState = ModelState.CANDIDATE
+    target: str = TARGET
+    phase: str = PHASE
+    created_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class ModelMetric:
+    split: str
+    segment: str
+    metric: str
+    value: float | None
+    n: int
+    low: float | None
+    high: float | None
+
+
+@dataclass(frozen=True)
+class Promotion:
+    previous_version_id: str | None
+    version_id: str
+    kind: PromotionKind
+    reason: str
+    against_rule: bool
+    target: str = TARGET
+    phase: str = PHASE
+    promoted_at: datetime | None = None
+
+
+class RegistryTransaction(Protocol):
+    """One target and phase, locked: what it reads cannot change under it."""
+
+    def version(self, version_id: str) -> ModelVersion | None: ...
+
+    def champion(self) -> ModelVersion | None: ...
+
+    def history(self) -> list[Promotion]:
+        """Oldest first."""
+        ...
+
+    def apply(self, change: Promotion) -> None:
+        """Retire the previous champion, crown the new one and record it."""
+        ...
+
+
+class ModelRegistryPort(Protocol):
+    def add(
+        self, entries: Sequence[tuple[ModelVersion, Sequence[ModelMetric]]]
+    ) -> list[str]:
+        """All or nothing, as candidates. Returns the ids that are new."""
+        ...
+
+    def locked(
+        self, target: str, phase: str
+    ) -> AbstractContextManager[RegistryTransaction]: ...
+
+    def champion(self, target: str, phase: str) -> ModelVersion | None: ...
+
+    def versions(self) -> list[ModelVersion]: ...
+
+    def history(self, target: str, phase: str) -> list[Promotion]: ...
+
+    def metrics(self, segment: str, metric: str) -> dict[str, ModelMetric]:
+        """One metric of every version that has it."""
+        ...
+
+
+@dataclass(frozen=True)
+class EvaluationRun:
+    """One finished evaluation as experiment history."""
+
+    evaluation_sha256: str
+    params: Mapping[str, str]
+    metrics: Mapping[str, float]
+    files: Sequence[Path]  # logged under their own names
+
+
+class RunTrackerPort(Protocol):
+    def log(self, run: EvaluationRun) -> tuple[str, bool]:
+        """(run id, whether it is new). One finished run per evaluation."""
         ...

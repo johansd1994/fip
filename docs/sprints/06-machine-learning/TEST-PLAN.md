@@ -1,10 +1,10 @@
 # Sprint 06 — Plan de pruebas
-Ejecutadas las de la entrega 1, con datos sintéticos y la corrida real de 2023/24. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
+Ejecutadas las de la entrega 1, con datos sintéticos y la corrida real de 2023/24, y las de la entrega 2, sólo con datos sintéticos. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
 | Caso | Tipo de comprobación | Pasos / evidencia | Resultado |
 |---|---|---|---|
 | A06-01 | Comparación justa con baseline | Mismo fixture/split, no ajuste test, tabla con métricas/CI. | PASS en 2023/24: `tests/unit/test_boosting*.py`, integración y [corrida real](REVIEW.md); falta la evaluación final |
-| A06-02 | Registry auditable | Candidate/champion/retired, sólo un champion por contexto, rollback probado. | PENDING |
-| A06-03 | Artefactos reproducibles | MLflow run/hash/manifest y prediction parity, no unsafe load. | PENDING |
+| A06-02 | Registry auditable | Candidate/champion/retired, sólo un champion por contexto, rollback probado. | PASS con datos sintéticos; sin campeón en la base principal |
+| A06-03 | Artefactos reproducibles | MLflow run/hash/manifest y prediction parity, no unsafe load. | PASS con datos sintéticos; falta la evaluación real |
 | A06-04 | Model promotion justificada o rechazada | Gate definido antes de test, razón documentada; no requiere mejora artificial. | PENDING |
 ## Entrega 1: guardas automáticas
 | Guarda | Prueba |
@@ -17,6 +17,19 @@ Ejecutadas las de la entrega 1, con datos sintéticos y la corrida real de 2023/
 | M0 y M1 idénticos a S05 | `test_boosting_walk.py` |
 | Ajuste rechazado, error en un proceso y arranque igual en toda plataforma | `test_boosting_parallel.py` |
 | Resultados sellados no cambian el hash | `test_model_evaluation.py` |
+
+## Entrega 2: guardas automáticas
+| Guarda | Prueba |
+|---|---|
+| Un solo campeón, historial append-only y dos promociones a la vez | `tests/integration/test_registry_store.py` |
+| Migración 0010 reversible y sin borrar historial | `tests/integration/test_registry_store.py` |
+| Reglas de promoción y de vuelta atrás | `test_model_registry.py` (unit) |
+| Registro: árbol sucio, hashes, sin restos si falla, idempotencia | `test_registry_pipeline.py` |
+| Promoción: artefacto, esquema, dataset y reproducción bit a bit | `test_registry_pipeline.py` |
+| Campeón dañado usa M0 con aviso | `test_registry_pipeline.py` |
+| Sin telemetría, sin servidor remoto, idempotente por evaluación | `test_tracking.py` |
+| Sólo `track` importa `mlflow` | `test_registry_pipeline.py` |
+| Registrar, promover, volver atrás y predecir con PostgreSQL | `test_model_evaluation.py` |
 
 ## Checks transversales
 - Ruff, Black, pytest (unit), integration cuando aplique y tests API/contratos.

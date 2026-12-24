@@ -18,6 +18,7 @@ from src.ml.boosting.evaluation import (
     BoostingGrids,
     evaluate_boosting,
 )
+from src.ml.boosting.models import BOOSTING
 from src.ml.boosting.models import SEED as MODEL_SEED
 from src.ml.evaluation.walk import build_blocks
 from src.pipelines.manifest import (
@@ -36,9 +37,15 @@ from src.pipelines.models.artifacts import (
 )
 from src.pipelines.models.charts import render_charts
 from src.pipelines.models.report import boosting_card, render_boosting, render_runtime
-from src.pipelines.models.summary import ablation, counts, decision_record, summarise
+from src.pipelines.models.summary import (
+    ablation,
+    counts,
+    decision_record,
+    metric_rows,
+    summarise,
+)
 
-_CANDIDATES = ("m5", "m6")
+_CANDIDATES = tuple(BOOSTING)
 # (model, base) rows of the ablation table.
 _ABLATION = tuple(
     (model, name)
@@ -83,6 +90,7 @@ def write_boosting(
         "tuning_grid": result.grid,
         "n": counts(data.matches, result, blocks),
         "decision": decision_record(summary.decision),
+        "metrics": metric_rows(summary),
         "ablation": ablated,
         "fallbacks": result.fallbacks,
     }

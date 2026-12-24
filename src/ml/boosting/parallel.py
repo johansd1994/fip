@@ -7,7 +7,7 @@ can change them.
 
 import os
 from collections.abc import Iterator, Mapping, Sequence
-from concurrent.futures import Executor, ProcessPoolExecutor
+from concurrent.futures import Executor, Future, ProcessPoolExecutor
 from contextlib import contextmanager
 from multiprocessing import get_context
 from time import perf_counter
@@ -20,37 +20,46 @@ MAX_WORKERS = 8
 
 
 def _timed(job: Job) -> tuple[Params, float]:
+    """Run one job, here or in a worker: a refusal is a result, not an error."""
     start = perf_counter()
     train, arguments = job
-    return train(*arguments), perf_counter() - start
+    try:
+        params = train(*arguments)
+    except NotConverged as error:
+        params = {"fallback": str(error)}
+    return params, perf_counter() - start
 
 
 def _fitter(executor: Executor | None, seconds: dict[str, float]) -> Fitter:
     def fit(
         models: Mapping[str, Model], data: Data, requests: Sequence[Request]
     ) -> list[Params]:
-        found: list = []  # parameters, or a future, per request
-        for name, block, hyper in requests:
+        done: dict[int, Params] = {}  # by position in `requests`
+        pending: dict[int, Future[tuple[Params, float]]] = {}
+
+        def spend(name: str, spent: float) -> None:
+            seconds[name] = seconds.get(name, 0.0) + spent
+
+        for i, (name, block, hyper) in enumerate(requests):
             model, start = models[name], perf_counter()
             try:
                 if not hasattr(model, "job"):  # the baselines are cheap
-                    found.append(model.fit(data.matches, block.targets, hyper))
+                    done[i] = model.fit(data.matches, block.targets, hyper)
                 else:
                     job = model.job(data.matches, block.targets, hyper)
-                    found.append(
-                        executor.submit(_timed, job) if executor else _timed(job)
-                    )
+                    if executor:
+                        pending[i] = executor.submit(_timed, job)
+                    else:
+                        done[i], spent = _timed(job)
+                        spend(name, spent)
                     continue
             except NotConverged as error:
-                found.append({"fallback": str(error)})
-            seconds[name] = seconds.get(name, 0.0) + perf_counter() - start
-        for i, (name, _, _) in enumerate(requests):
-            if not isinstance(found[i], dict):
-                pending = found[i]
-                params, spent = pending.result() if executor else pending
-                found[i] = params
-                seconds[name] = seconds.get(name, 0.0) + spent
-        return found
+                done[i] = {"fallback": str(error)}
+            spend(name, perf_counter() - start)
+        for i, future in pending.items():
+            done[i], spent = future.result()
+            spend(requests[i][0], spent)
+        return [done[i] for i in range(len(requests))]
 
     return fit
 

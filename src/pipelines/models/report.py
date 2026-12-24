@@ -108,6 +108,26 @@ def _edge_note(result: Evaluation, order: Sequence[str] = ORDER) -> str:
     )
 
 
+def two_value_note(grids: Mapping[str, Any]) -> str | None:
+    """A hyperparameter with two values is always chosen at an edge."""
+    names = {"depth": "la profundidad", "min_leaf": "el mínimo por hoja"}
+    found = [
+        text
+        for name, text in names.items()
+        if all(
+            len({row[name] for row in grids[library]}) == 2
+            for library in ("xgboost", "lightgbm")
+        )
+    ]
+    if not found:
+        return None
+    verb = "sólo tienen" if len(found) > 1 else "sólo tiene"
+    return (
+        f"En M5 y M6, {' y '.join(found)} {verb} dos valores: cualquiera que se "
+        "elija queda en un borde."
+    )
+
+
 def _scores(summary: Summary, name: str) -> str:
     return table(
         ["Grupo", "n", "LogLoss [IC 95 %]", "Brier [IC 95 %]"],
@@ -356,9 +376,9 @@ def render_boosting(
         "## Hiperparámetros y sensibilidad",
         "Elegidos sólo con el LogLoss de los bloques de ajuste.",
         _edge_note(result, order),
-        "En M5 y M6, la profundidad y el mínimo por hoja sólo tienen dos valores: "
-        "cualquiera que se elija queda en un borde.",
     ]
+    if note := two_value_note(content["grids"]):
+        parts.append(note)
     for name in order:
         parts += _grid(result, name)
     parts += [

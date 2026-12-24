@@ -1,10 +1,10 @@
 # Sprint 06 — Review
-Estado: entrega 1 implementada y evaluada con datos reales de 2022/23 y 2023/24. **Se mantiene M1 Elo.** Faltan las entregas 2 a 4; 2024/25 sigue sellada.
+Estado: entrega 1 implementada y evaluada con datos reales de 2022/23 y 2023/24. **Se mantiene M1 Elo.** Entrega 2 (registro, promoción, vuelta atrás y MLflow) implementada, probada con datos sintéticos y ensayada con una copia de los datos reales: **la base principal no está migrada a 0010 y no hay ningún campeón registrado**. Faltan las entregas 3 y 4; 2024/25 sigue sellada.
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
 | A06-01 | Mismos partidos, bloques y métricas de S05; tabla con intervalos abajo | PASS en 2023/24; falta la evaluación final |
-| A06-02 | Por registrar | PENDING |
-| A06-03 | Por registrar | PENDING |
+| A06-02 | Migración 0010, promoción y vuelta atrás probadas en bases `*_test` | PASS con datos sintéticos; sin campeón real |
+| A06-03 | Hashes, reproducción bit a bit, JSON/texto sin pickle y corrida de MLflow | PASS con datos sintéticos; falta la evaluación real |
 | A06-04 | Por registrar | PENDING |
 ## Resultado de la comparación
 1.752 partidos de 2023/24, sin calibrar (menor es mejor):
@@ -31,8 +31,24 @@ Entrega 1, 2026-12-23, Windows 11, datos sintéticos:
 - M5 y M6 reajustados con un programa aparte, desde el dataset de S04, en los 1.752 partidos: diferencia máxima de probabilidad 7,4e-8 y 0.
 - `evaluate` de S05 con datos reales: reporte, parámetros y predicciones sin cambios.
 - No ejecutado: frontend (sin cambios) y CI.
+## Entrega 2
+Sin commit: migración `0010_ml_model_registry`, `src/application/model_registry.py`, `src/adapters/db/model_registry.py`, `src/adapters/tracking/`, `src/pipelines/models/{bundle,registry,tracking}.py` y los comandos `register`, `promote`, `rollback`, `list` y `track`. Sin ADR ni cambios de dependencias.
+
+Fallas inyectadas a propósito, todas detectadas: sin índice de campeón único, sin trigger, sin candado, sin verificación de hashes de archivos, de manifest y de la evaluación, sin cancelación de ajustes pendientes y con la telemetría activada (con el proxy apuntando a un puerto cerrado).
+
+`report.md`, parámetros y `predictions.csv` de `evaluate` y `evaluate-boosting`: mismos hashes que el código anterior en un mundo sintético.
+
+Ensayo con datos reales, 2026-12-24, en una copia de la base y del proyecto (ya borrada la base): migración 0010, las dos evaluaciones (reportes, parámetros y predicciones iguales a los anteriores), `track`, `register` (9 versiones; repetirlo no duplica), promoción de M1, rechazo de M5 sin `--against-rule`, vuelta atrás, y un archivo dañado que activó M0 con aviso y se reparó al registrar de nuevo. El campeón devolvió la misma probabilidad que la evaluación.
+
+No ejecutado: cambios en la base principal, `mlflow ui`, frontend y CI.
+
+Pasos pendientes, con autorización del usuario y el árbol con commit:
+1. `uv run alembic upgrade head` en la base principal (antes, respaldo).
+2. Repetir `evaluate` y `evaluate-boosting` (las corridas anteriores no guardan métricas).
+3. `models track`, `models register` y `models promote` de M1.
+
 ## Documentación y diseño
-Pendiente. Enlazar los documentos que se actualizaron y verificar trazabilidad.
+[Diseño](DESIGN.md), [backlog](BACKLOG.md), [plan de pruebas](TEST-PLAN.md), [modelo de datos](../../data/02-data-model.md), [trazabilidad](../../quality/traceability.md), [instalación](../../operations/01-local-setup.md), README y changelog.
 ## Riesgos, deuda y acciones
 Pendiente.
 ## Aceptación

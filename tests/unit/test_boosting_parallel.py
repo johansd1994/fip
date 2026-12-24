@@ -1,6 +1,6 @@
 """How the parallel fitter handles failures and starts its processes."""
 
-import time
+from concurrent.futures import Future
 
 import pytest
 
@@ -25,9 +25,18 @@ class Broken:
         return int, ("not a number",)
 
 
-class Slow:
+def refuse():
+    raise NotConverged("no converge")
+
+
+class RefusedInTraining:
     def job(self, history, block, hyper):
-        return time.sleep, (0.5,)
+        return refuse, ()
+
+
+class Recorded:
+    def job(self, history, block, hyper):
+        return int, ("1",)
 
 
 @pytest.fixture(scope="module")
@@ -47,13 +56,55 @@ def test_a_refused_fit_becomes_a_fallback_and_the_order_is_kept(data, workers):
     assert found[2] == models["m0"].fit(data.matches, block.targets, HYPER)
 
 
-def test_an_error_cancels_the_fits_still_waiting(data):
+@pytest.mark.parametrize("workers", [1, 2])
+def test_a_fit_refused_while_training_becomes_the_same_fallback(data, workers):
     block = build_blocks(data)[-1]
-    requests = [(name, block, HYPER) for name in ("broken", *["slow"] * 60)]
-    start = time.perf_counter()
-    with pytest.raises(ValueError, match="not a number"), fitter(2, {}) as fit:
-        fit({"broken": Broken(), "slow": Slow()}, data, requests)
-    assert time.perf_counter() - start < 12  # all of them would take 15 s
+    models = {"m0": Frequencies(), "bad": RefusedInTraining()}
+    with fitter(workers, {}) as fit:
+        found = fit(models, data, [("bad", block, HYPER), ("m0", block, HYPER)])
+    assert found[0] == {"fallback": "no converge"}
+    assert found[1] == models["m0"].fit(data.matches, block.targets, HYPER)
+
+
+class Stalled:
+    """A pool whose first job fails and whose other jobs never start."""
+
+    def __init__(self, **options):
+        self.futures = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *error):
+        return None
+
+    def submit(self, run, job):
+        future = Future()
+        if not self.futures:
+            future.set_exception(ValueError("broken job"))
+        self.futures.append(future)
+        return future
+
+    def shutdown(self, wait=True, *, cancel_futures=False):
+        if cancel_futures:
+            for future in self.futures:
+                future.cancel()
+
+
+def test_an_error_cancels_the_fits_still_waiting(data, monkeypatch):
+    pools = []
+
+    class Pool(Stalled):
+        def __init__(self, **options):
+            super().__init__()
+            pools.append(self)
+
+    monkeypatch.setattr(parallel, "ProcessPoolExecutor", Pool)
+    block = build_blocks(data)[-1]
+    requests = [("job", block, HYPER)] * 4
+    with pytest.raises(ValueError, match="broken job"), fitter(2, {}) as fit:
+        fit({"job": Recorded()}, data, requests)
+    assert [f.cancelled() for f in pools[0].futures] == [False, True, True, True]
 
 
 def test_processes_start_the_same_way_on_every_platform(monkeypatch):

@@ -199,3 +199,6 @@ class LightGBM(_Boosting):
 
     def _shares(self, params: Params, row: np.ndarray) -> np.ndarray:
         return _lightgbm(params["model"]).predict(row, num_threads=1)[0]
+
+
+BOOSTING = {kind.name: kind for kind in (XGBoost, LightGBM)}

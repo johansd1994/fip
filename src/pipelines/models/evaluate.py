@@ -27,7 +27,12 @@ from src.pipelines.models.artifacts import (
 )
 from src.pipelines.models.charts import render_charts
 from src.pipelines.models.report import model_card, render
-from src.pipelines.models.summary import counts, decision_record, summarise
+from src.pipelines.models.summary import (
+    counts,
+    decision_record,
+    metric_rows,
+    summarise,
+)
 
 
 def write_evaluation(
@@ -57,6 +62,7 @@ def write_evaluation(
         "tuning_grid": result.grid,
         "n": counts(data.matches, result, blocks),
         "decision": decision_record(summary.decision),
+        "metrics": metric_rows(summary),
         "fallbacks": result.fallbacks,
     }
     reports = {

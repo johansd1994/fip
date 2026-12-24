@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from src.ml.baselines.contract import Data, Model
 from src.ml.baselines.elo import EloModel
 from src.ml.baselines.frequencies import Frequencies
-from src.ml.boosting.models import GRID, LightGBM, XGBoost
+from src.ml.boosting.models import BOOSTING, GRID
 from src.ml.boosting.parallel import fitter
 from src.ml.evaluation.walk import DEFAULT_GRIDS, Evaluation, Hyper, Plan, walk_forward
 
-PLAN = ("m1", "m5", "m6")  # the decision order; M0 is the fallback and reference
+PLAN = ("m1", *BOOSTING)  # the decision order; M0 is the fallback and reference
 ORDER = ("m0", *PLAN)
 # Informational: the chosen hyperparameters with other feature sets.
 ABLATION = ("m5_elo", "m5_all", "m6_elo", "m6_all")
@@ -28,7 +28,7 @@ DEFAULT_BOOSTING_GRIDS = BoostingGrids()
 
 def boosting_models(data: Data) -> dict[str, Model]:
     found: dict[str, Model] = {"m0": Frequencies(), "m1": EloModel(data)}
-    for name, kind in (("m5", XGBoost), ("m6", LightGBM)):
+    for name, kind in BOOSTING.items():
         found[name] = kind(data.features)
         found[f"{name}_elo"] = kind(("elo_diff",))
         found[f"{name}_all"] = kind(data.active)

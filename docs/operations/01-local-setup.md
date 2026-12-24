@@ -59,3 +59,16 @@ Generar y revisar locks (uv.lock, apps/web/package-lock.json) después de instal
 
 ## Parar
 Ctrl+C en terminales. `docker compose stop` conserva volumen. `docker compose down` conserva volumen por defecto. Nunca agregar -v sin respaldo y confirmación. Ver runbook.
+
+## Registro de modelos (S06)
+
+La migración 0010 crea el esquema `ml`. Haz un respaldo antes de aplicarla a una base con datos. Su downgrade se niega a borrar `ml.model_promotions` si tiene filas.
+
+Los artefactos registrados viven en `artifacts/registry` y el historial de MLflow en `artifacts/mlflow`; Git ignora ambos. PostgreSQL decide el campeón: si `artifacts/registry` se pierde, `predict` usa M0 con aviso hasta que se registre de nuevo la misma evaluación.
+
+La interfaz de MLflow es opcional y sólo local, con la telemetría apagada (Git Bash):
+
+```bash
+MLFLOW_DISABLE_TELEMETRY=true DO_NOT_TRACK=true \
+  uv run mlflow ui --backend-store-uri sqlite:///artifacts/mlflow/mlflow.db --host 127.0.0.1
+```

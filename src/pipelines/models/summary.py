@@ -233,5 +233,42 @@ def counts(
     return {**total, "blocks": found}
 
 
+def metric_rows(summary: Summary) -> list[dict[str, Any]]:
+    """The reported numbers as data: one row per model, segment and metric."""
+    rows = []
+
+    def add(model: str, segment: str, metric: str, found: Mean, n: int) -> None:
+        rows.append(
+            {
+                "model": model,
+                "segment": segment,
+                "metric": metric,
+                "value": found.value,
+                "n": n,
+                "low": found.low,
+                "high": found.high,
+            }
+        )
+
+    for model, groups in summary.official.items():
+        for segment, scores in groups.items():
+            add(model, segment, "log_loss", scores.log_loss, scores.log_loss.n)
+            add(model, segment, "brier", scores.brier, scores.brier.n)
+        calibrated = summary.calibrated[model]
+        for metric, found in (
+            ("log_loss_calibrated", calibrated.log_loss),
+            ("brier_calibrated", calibrated.brier),
+        ):
+            add(model, ALL, metric, found, found.n)
+    for model, goals in summary.goals.items():
+        for metric, found in (
+            ("goals_mae", goals.mae),
+            ("goals_rmse", goals.rmse),
+            ("goals_deviance", goals.deviance),
+        ):
+            add(model, ALL, metric, found, goals.n)
+    return rows
+
+
 def decision_record(decision: Decision) -> dict[str, Any]:
     return asdict(decision)
