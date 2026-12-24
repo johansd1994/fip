@@ -2,7 +2,7 @@
 
 Plataforma local de ingeniería de datos, analítica futbolística, estadística, Machine Learning y Graph Intelligence. Proyecto de Johan Suarez.
 
-> Estado al 23/12/2026: Sprints 00 a 04 completados (ingesta de API-Football, base de datos, análisis exploratorio y features previas al partido). Los modelos estadísticos del Sprint 05 están en revisión: en los 1.752 partidos de 2023/24, el modelo más simple basado en Elo fue el mejor o empató con los demás. La interfaz sólo muestra una pantalla técnica; los datos se consultan por comandos y reportes. Ver [estado](docs/03-project-status.md).
+> Estado al 23/12/2026: Sprints 00 a 05 completados (ingesta de API-Football, base de datos, análisis exploratorio, features previas al partido y modelos estadísticos). En los 1.752 partidos de 2023/24, el modelo más simple basado en Elo fue el mejor o empató con los demás. La interfaz sólo muestra una pantalla técnica; los datos se consultan por comandos y reportes. Ver [estado](docs/03-project-status.md).
 
 ## Empieza aquí
 

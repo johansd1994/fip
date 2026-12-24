@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
-**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 aceptado el 2026-12-23. Sprint 05 en revisión.**
+**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 aceptado el 2026-12-23. Sprint 05 aceptado el 2026-12-23. Sprint 06 en diseño.**
 
 - [x] Adaptación del template y especificación inicial.
 - [x] Scaffold de liveness/readiness, DB local, pantalla técnica y migración inicial.
@@ -25,7 +25,8 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Revisar y aceptar S04; autorizar el diseño de S05.
 - [x] Implementar los modelos de S05 y probarlos con datos sintéticos.
 - [x] Ejecutar la evaluación real de S05.
-- [ ] Revisar y aceptar S05.
+- [x] Revisar y aceptar S05; autorizar el diseño de S06.
+- [ ] Aprobar el diseño de S06.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |
@@ -36,4 +37,4 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 | Tamaño, ventana, split y baselines de evaluación | S03/S04 |
 | Duración de sprint, objetivo computacional y GNN CPU/GPU | S00/S12 |
 
-Sprints 00 a 04 completados; S05 en revisión desde el 2026-12-23 ([review](sprints/05-statistical-models/REVIEW.md)); S06–S12 pendientes. Actualizar al comienzo y cierre de cada sprint con fecha, tareas, evidencia, cambios de alcance y aprobación.
+Sprints 00 a 05 completados ([review de S05](sprints/05-statistical-models/REVIEW.md)); S06 en diseño desde el 2026-12-23; S07–S12 pendientes. Actualizar al comienzo y cierre de cada sprint con fecha, tareas, evidencia, cambios de alcance y aprobación.

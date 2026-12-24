@@ -1,5 +1,5 @@
 # Sprint 05 — Review
-Estado: EN REVISIÓN. Fecha: 2026-12-23. Implementado, probado y evaluado con datos reales de 2022/23 y 2023/24. **Modelo elegido: M1 Elo.** 2024/25 sigue sellada.
+Estado: ACEPTADO por el usuario. Fecha: 2026-12-23. Implementado, probado y evaluado con datos reales de 2022/23 y 2023/24. **Modelo elegido: M1 Elo.** 2024/25 sigue sellada.
 
 | Criterio | Evidencia | Resultado |
 |---|---|---|
@@ -37,7 +37,7 @@ uv run python -m src.pipelines.models.cli predict --fixture-id N
 Salidas en `reports/generated/models` y `artifacts/models`, ambas ignoradas por Git. `manifest.json` se escribe al final: sin él, la ejecución está incompleta.
 
 ## Documentación y diseño
-[Diseño](DESIGN.md) (precisiones de implementación), [backlog](BACKLOG.md), [protocolo ML](../../ml/01-modeling.md), [trazabilidad](../../quality/traceability.md), roadmap, estado, README y changelog. `AGENTS.md` conserva el comando de instalación sin el grupo `models`; cambiarlo lo decide el usuario.
+[Diseño](DESIGN.md) (precisiones de implementación), [backlog](BACKLOG.md), [protocolo ML](../../ml/01-modeling.md), [trazabilidad](../../quality/traceability.md), roadmap, estado, README y changelog.
 
 ## Revisión del código
 Tres revisiones aprobadas, sin hallazgos graves. Las observaciones menores se corrigieron: meses y fechas en UTC, elección independiente del texto del mensaje, resultados sin `known_at` rechazados, conteo de reemplazos, manifest dañado, aviso de versión distinta en `predict` y pruebas de las métricas publicadas.
@@ -46,7 +46,8 @@ Tres revisiones aprobadas, sin hallazgos graves. Las observaciones menores se co
 - Cuatro grillas dejaron su elección en un borde; ampliarlas no cambió el modelo elegido ([diseño](DESIGN.md)).
 - Los hiperparámetros salen de medio año, y la temperatura usa también esas predicciones: la versión calibrada es algo optimista.
 - Elegir entre cinco modelos con la misma temporada favorece un poco al ganador.
+- Para S06: el aviso de versión de `predict` aparece con cualquier commit; debería comparar sólo el código de los modelos.
 - Sincronizar sin `--group models` desinstala las librerías de los modelos.
 
 ## Aceptación
-Pendiente de revisión del usuario; no se autoriza el siguiente sprint.
+Aceptado por el usuario el 2026-12-23. El usuario autorizó iniciar Sprint 06 por el diseño.

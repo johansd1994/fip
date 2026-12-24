@@ -31,7 +31,7 @@ Consumo real sólo si habilitado, términos revisados y cuota disponible. API ke
 ## Documentación continua y Definition of Done
 Por tarea: actualiza contrato/ERD/data dictionary/model cards si afecta, y prueba unitaria + integración/e2e según riesgo. Por sprint: README (objetivo/alcance/criterios), DESIGN (diagramas, rutas, estados y diseño técnico), BACKLOG (tareas/dep/PR), TEST-PLAN (casos y evidencia), REVIEW (resultados reales y pendientes). Actualiza matriz docs/quality/traceability.md, roadmap, estado, changelog y ADR si cambia decisión. Registra comandos, salidas resumidas y pruebas omitidas con motivo; no declares éxito falso. No marques Done si faltan criterios obligatorios.
 ## Comandos base
-Desde raíz: `uv sync --group dev --group analysis`; `uv run ruff check .`; `uv run black --check .`; `uv run pytest`; `uv run alembic upgrade head`. Frontend desde apps/web: `npm ci` si existe lock, si no `npm install` en Sprint 00; `npm run typecheck`; `npm test`; `npm run build`. Usa tests aislados y PostgreSQL de pruebas. No ejecutes pruebas reales de red en CI sin autorización.
+Desde raíz: `uv sync --group dev --group analysis --group models`; `uv run ruff check .`; `uv run black --check .`; `uv run pytest`; `uv run alembic upgrade head`. Frontend desde apps/web: `npm ci` si existe lock, si no `npm install` en Sprint 00; `npm run typecheck`; `npm test`; `npm run build`. Usa tests aislados y PostgreSQL de pruebas. No ejecutes pruebas reales de red en CI sin autorización.
 
 ## Respuesta al usuario
 Resume cambios, rutas, comandos ejecutados, resultados, riesgos/pendientes y siguiente tarea. No digas que se completó un sprint sólo porque generaste archivos.

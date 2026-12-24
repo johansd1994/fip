@@ -1,5 +1,5 @@
 # Sprint 05 — Plan de pruebas
-Estado: EN REVISIÓN. Ejecutado el 2026-12-23 en Windows 11, 16 hilos, con datos sintéticos; la evaluación real sólo leyó la base principal. No hubo llamadas al proveedor.
+Estado: ACEPTADO. Ejecutado el 2026-12-23 en Windows 11, 16 hilos, con datos sintéticos; la evaluación real sólo leyó la base principal. No hubo llamadas al proveedor.
 
 | Caso | Comprobación | Evidencia | Resultado |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # Sprint 05 — Statistical Models
 
-Estado: en curso desde 2026-12-23; inicio autorizado por el usuario.
+Estado: aceptado por el usuario el 2026-12-23.
 ## Objetivo
 Establecer baselines probabilísticos explicables y fiables.
 ## Dependencias
