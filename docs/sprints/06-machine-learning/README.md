@@ -1,6 +1,6 @@
 # Sprint 06 — Machine Learning + MLOps
 
-Estado: en curso desde 2026-12-23; diseño aprobado por el usuario.
+Estado: aceptado por el usuario el 2026-12-26.
 ## Objetivo
 Comparar boosting contra baseline y formalizar registro/promoción.
 ## Dependencias

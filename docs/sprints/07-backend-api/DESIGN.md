@@ -1,16 +1,106 @@
-# Sprint 07 — Diseño técnico y visual
-Estado: especificación inicial; antes de código revisar con estado existente y registrar modificaciones.
+# Sprint 07 — Diseño técnico
+Estado: aprobado por el usuario el 2026-12-26. Migrar y publicar en la base principal exige una autorización aparte.
 
-## Diseño técnico
-FastAPI routers por feature, DTOs Pydantic, ports/query services, read-only queries parametrizadas, exception handlers. POST jobs allowlist + idempotency en metadata; worker CLI, no training en request. GET models/predictions/coverage/runs; CORS/origin y status codes. No provider calls desde requests.
-## Diseño UX / criterio visual
-Contrato frontend: estados loading/empty/error/stale, sample DTOs. Swagger + mock API contract para S08.
-## Integración
-- Revisar [arquitectura](../../architecture/01-system.md), [módulos](../../architecture/03-modules.md), [modelo data](../../data/02-data-model.md), [contrato API](../../api/01-contract.md), [UX/UI](../../design/01-ux-ui.md) y ADR relevantes.
-- Fuente/versión/cutoff explícitos, errores visibles, no datos inventados. Cambios de esquema con migración, cambios de features con versión y cambios de contrato con pruebas.
-- Diseño visual base: [prototipo](../../design/prototype.html). Cuando aplique UI, actualizar pantallas y capturas; si sprint no tiene UI, entregar esquema CLI/reporte y no fingir dashboard listo.
+## Objetivo
+Que la aplicación entregue por HTTP lo que ya existe en PostgreSQL: partidos, equipos, jugadores, predicciones, modelos y estado de los datos. S08 construye las pantallas sobre este contrato.
+
+## Qué datos hay
+| Dato | Cobertura real |
+|---|---|
+| Partidos y marcadores | 6.667, siete competiciones, 2022/23 a 2024/25 |
+| Goles, puntos y resultados por equipo | Todos los partidos |
+| Lesiones reportadas | 2.106 partidos, sólo 2024/25, con fecha de descarga y no de anuncio |
+| Eventos, alineaciones, estadísticas y jugadores | **4 partidos de muestra** |
+| Predicciones de los siete modelos | 3.504 partidos de liga (2023/24 y 2024/25) por modelo |
+| Partidos futuros | Ninguno: el plan Free no incluye la temporada actual |
+
+La API informa esas ausencias con `null`, cobertura y motivo; nunca con ceros. Las métricas de jugadores estarán casi vacías hasta tener más detalle, y las copas no tienen predicción.
+
+## Rutas
+Bajo `/api/v1`, según el [contrato](../../api/01-contract.md):
+
+- **Fútbol:** `/leagues`, `/fixtures`, `/fixtures/{id}` y sus `/injuries`, `/events`, `/statistics` y `/predictions`, `/teams`, `/teams/{id}/metrics`, `/players/{id}/metrics`.
+- **Modelos:** `/models`, `/models/{id}/metrics`.
+- **Datos:** `/data/runs`, `/data/coverage`, `/data/quota`.
+- **Trabajos:** `POST /jobs`, `GET /jobs/{id}`.
+
+Cambios al contrato: se añade `GET /teams` (buscar y elegir equipo) y `/fixtures/{id}/predictions` pierde `as_of`, porque cada predicción ya declara su `cutoff_at`. Grafos, WebSocket y similitud quedan para S09 a S11.
+
+Reglas comunes:
+- Colecciones con `items`, `next_cursor`, `as_of`, `source` y `freshness`; límite de 1 a 100 y orden estable. El cursor es opaco y se valida.
+- Errores con un solo formato: `code`, `message`, `request_id` y `details`. Sin trazas, SQL ni secretos.
+- 404 desconocido, 409 conflicto, 422 entrada inválida, 503 base no disponible.
+- `as_of` filtra por lo que el sistema ya había guardado (`available_at`). Como el historial se descargó el 2026-12-23, una fecha anterior no devuelve datos y lo dice.
+- `freshness` distingue historial cerrado de dato desactualizado.
+
+## Predicciones
+Una petición HTTP nunca entrena ni calcula un modelo. Un comando publica en `ml.predictions` las que ya produjo la evaluación final:
+
+- Verifica el manifest y `predictions.csv` contra el hash registrado en `ml.season_opening_results`. Si no coinciden, no publica.
+- Publica los bloques de 2023/24 y 2024/25. Excluye enero a junio de 2023, porque con ellos se eligieron los hiperparámetros.
+- No repite la evaluación ni abre otra vez la temporada.
+
+`/fixtures/{id}/predictions` devuelve por defecto la del campeón, con versión, corte, features y avisos; `model_version` permite pedir otra. Las probabilidades oficiales son las no calibradas.
+
+M1 Elo no estima goles: responde `expected_goals` y `joint_distribution` en `null` con el motivo. M2 y M3 sí los tienen: la matriz de marcadores se calcula con la función existente desde los goles esperados y `rho` guardados, con la masa restante en `tail`, y siempre identificada como de otro modelo.
+
+Sin predicción, la respuesta es 200 con `prediction: null` y `unavailable_reason` (`competition_not_modelled`, `outside_published_period` o `no_champion`).
+
+## Trabajos
+- Apagados por defecto: `JOBS_ENABLED=false`. Con la opción apagada, `POST /jobs` responde 403.
+- **Sólo dos tipos, ambos locales y sin cuota:** `refresh_metrics` y `build_features`. Ningún trabajo llama al proveedor; la ingesta sigue por comando y se revisa en S09.
+- Sin parámetros libres: no se aceptan rutas, URL ni comandos.
+- La misma `idempotency_key` devuelve el mismo trabajo; con otro tipo, 409.
+- La API sólo encola. Los ejecuta un worker aparte, `uv run python -m src.pipelines.jobs.cli work`, con bloqueo en PostgreSQL, tres intentos como máximo y errores sin detalle interno.
+
+## Estructura
+```mermaid
+flowchart LR
+  UI[Navegador o Swagger] --> R[apps/api: rutas y DTO]
+  R --> Q[src/application: consultas y trabajos]
+  Q --> P[Puertos]
+  A[src/adapters/db: sólo lectura] -. implementa .-> P
+  A --> DB[(PostgreSQL)]
+  CLI[Comando publicar predicciones] --> DB
+  W[Worker local] --> DB
+```
+- Rutas por área en `apps/api/src/football_api/routers`; Pydantic sólo en ese límite.
+- Consultas parametrizadas en transacciones de sólo lectura, con tiempo máximo.
+- Un pool de conexiones por proceso.
+
+Migración 0012: `ml.predictions` (sólo inserciones; única por partido, versión y corte) y `metadata.jobs`.
+
+## Seguridad
+- La API escucha en `127.0.0.1` y valida `Host`, para que una página externa no la alcance mediante DNS.
+- CORS limitado a los orígenes del frontend; `POST` exige además un `Origin` permitido.
+- Sin autenticación, porque es local. Exponerla fuera del equipo exige un ADR.
+- Los errores y registros no incluyen la clave, la URL de la base ni datos del proveedor.
+
+## Resultados de 2024/25
+La temporada ya se abrió, así que la API muestra sus resultados. Las features, los entrenamientos y los reportes conservan el sello en `COHORT`: mostrarlos no habilita usarlos para ajustar modelos.
+
+## Pruebas
+- Unitarias por ruta con puertos falsos: válido, 404, 422, 503, paginación, `null` y falta de cobertura.
+- Integración con PostgreSQL de prueba, incluidos cursores con empates, intentos de inyección SQL y dos workers a la vez.
+- El OpenAPI se guarda en `docs/api/openapi.json`; una prueba falla si cambia sin actualizarlo.
+- Cada probabilidad servida se compara con `predictions.csv`.
+- Rendimiento con la base real, en lectura: p50 y p95 por ruta. **Objetivo: p95 menor a 200 ms.** Si una consulta no llega, se añade el índice que justifique `EXPLAIN`.
+
+## Dependencias
+Ninguna nueva y sin costo: FastAPI, SQLAlchemy y Pydantic ya están instalados.
+
+## Entregas
+1. Base común, ligas, partidos y equipos. **Desde aquí se puede explorar en `/docs`.**
+2. Predicciones y modelos, con la migración 0012. Migrar y publicar en la base principal exige autorización.
+3. Lesiones, eventos, estadísticas, jugadores y estado de los datos.
+4. Trabajos, worker, medición de rendimiento y cierre.
+
+Corrección aparte, en la entrega 1: `AGENTS.md` instala sin `--group ml` y eso desinstala las librerías de S06.
+
+## Fuera de alcance
+Pantallas (S08), datos en vivo y programación automática (S09), grafos (S10), llamadas al proveedor y predicciones de partidos futuros.
 
 ## Riesgos
-SQL de agregación pesada; índices/materialización justificados.
-## Validación del diseño
-Registrar cambios respecto a esta propuesta, diagramas/decisiones y ejemplos de contratos antes de implementar. Revisar dependencias de S02,S03,S05,S06, pruebas y cobertura.
+- Contrato que S08 necesite cambiar: se prueba con ejemplos sintéticos y se versiona.
+- Poca cobertura de jugadores y eventos: se muestra como falta de datos, no como función terminada.
+- `artifacts/final` es local y no está en Git. Tras publicar, las predicciones quedan en PostgreSQL y en su respaldo.

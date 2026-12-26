@@ -1,6 +1,6 @@
 # Sprint 07 — Backend API
 
-Estado: planificado, no aceptado.
+Estado: en curso desde 2026-12-26; diseño aprobado por el usuario.
 ## Objetivo
 Exponer lecturas y trabajos locales mediante contratos v1 tipados.
 ## Dependencias

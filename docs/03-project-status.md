@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
-**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 aceptado el 2026-12-23. Sprint 05 aceptado el 2026-12-23. Sprint 06 en curso.**
+**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 aceptado el 2026-12-23. Sprint 05 aceptado el 2026-12-23. Sprint 06 aceptado el 2026-12-26. Sprint 07 en curso.**
 
 - [x] Adaptación del template y especificación inicial.
 - [x] Scaffold de liveness/readiness, DB local, pantalla técnica y migración inicial.
@@ -31,7 +31,8 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Crear el registro de modelos y el historial de MLflow; M1 Elo es el campeón.
 - [x] Construir la evaluación final y probarla con datos sintéticos.
 - [x] Autorizar la apertura de 2024/25 y ejecutar la evaluación final: M1 Elo mejora a M0 y se mantiene ([reporte](../reports/s06-final/report.md)).
-- [ ] Revisar y aceptar S06; autorizar el diseño de S07.
+- [x] Revisar y aceptar S06; autorizar el diseño de S07.
+- [x] Aprobar el diseño de S07.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |
@@ -42,4 +43,4 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 | Tamaño, ventana, split y baselines de evaluación | S03/S04 |
 | Duración de sprint, objetivo computacional y GNN CPU/GPU | S00/S12 |
 
-Sprints 00 a 05 completados ([review de S05](sprints/05-statistical-models/REVIEW.md)); S06 en curso desde el 2026-12-23; S07–S12 pendientes. Actualizar al comienzo y cierre de cada sprint con fecha, tareas, evidencia, cambios de alcance y aprobación.
+Sprints 00 a 06 completados ([review de S06](sprints/06-machine-learning/REVIEW.md)); S07 en curso desde el 2026-12-26; S08–S12 pendientes. Actualizar al comienzo y cierre de cada sprint con fecha, tareas, evidencia, cambios de alcance y aprobación.

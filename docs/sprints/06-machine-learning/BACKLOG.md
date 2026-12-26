@@ -1,5 +1,5 @@
 # Sprint 06 — Backlog
-Las cuatro entregas están implementadas y 2024/25 se evaluó una sola vez, el 2026-12-24. Pendiente: aceptación del usuario. Cada fila es una unidad revisable; estimación inicial S/M/L a ajustar con hardware y datos.
+Las cuatro entregas están implementadas y 2024/25 se evaluó una sola vez, el 2026-12-24. Aceptado por el usuario el 2026-12-26. Cada fila es una unidad revisable; estimación inicial S/M/L a ajustar con hardware y datos.
 | ID | Tarea | Depende de | Est. | Estado |
 |---|---|---|---|---|
 | T06-01 | Instalar deps ML compatibles, configurar MLflow local y persistencia metadata. | S04,S05 | M | DONE: grupo `ml` sin cambios en `uv.lock`; `models track` y migración 0010 aplicada |

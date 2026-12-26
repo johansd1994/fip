@@ -1,5 +1,5 @@
 # Sprint 06 — Review
-Estado: implementado y evaluado con datos reales; pendiente de aceptación. **M1 Elo es el campeón** (`m1-51a3e9a9f730`) y se mantiene tras la evaluación final con 2024/25, abierta una sola vez el 2026-12-24 con autorización del usuario.
+Estado: ACEPTADO por el usuario. Fecha: 2026-12-26. Implementado y evaluado con datos reales. **M1 Elo es el campeón** (`m1-51a3e9a9f730`) y se mantiene tras la evaluación final con 2024/25, abierta una sola vez el 2026-12-24 con autorización del usuario.
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
 | A06-01 | Mismos partidos, bloques y métricas para los siete modelos, en 2023/24 y en 2024/25, con intervalos; nada se ajustó con el test | PASS |
@@ -91,4 +91,4 @@ No ejecutado: `mlflow ui`, frontend y CI.
 - Si `openings.md` está bloqueado al terminar, el error es poco claro; se repara repitiendo el comando.
 - `AGENTS.md` no incluye `--group ml` en el comando de instalación; sin él se desinstalan XGBoost, LightGBM y MLflow.
 ## Aceptación
-Pendiente de revisión del usuario; no se autoriza el siguiente sprint automáticamente.
+Aceptado por el usuario el 2026-12-26. El usuario autorizó iniciar Sprint 07 por el diseño.
