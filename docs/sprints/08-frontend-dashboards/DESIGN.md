@@ -1,5 +1,5 @@
 # Sprint 08 — Diseño técnico y visual
-Estado: PROPUESTO el 2026-12-26; pendiente de aprobación. No hay código.
+Estado: aprobado por el usuario el 2026-12-26.
 
 ## Objetivo
 Que el usuario consulte en pantalla lo que la API de S07 ya entrega: partidos, predicciones, equipos, jugadores, modelos y estado de los datos. Base visual: [guía UX/UI](../../design/01-ux-ui.md) y [prototipo](../../design/prototype.html).
@@ -71,6 +71,7 @@ flowchart LR
 Cada entrega se puede abrir y probar en el navegador.
 
 ## Pruebas
+- Rutas nuevas de la API, con pytest y PostgreSQL: búsqueda sin resultados, ids inexistentes, denominadores con datos faltantes y tramos de calibración vacíos o con pocos partidos.
 - Vitest y Testing Library: cliente, formatos, filtros y estados de cada pantalla.
 - Playwright con el Edge instalado, sin descargar otro navegador, y una API de datos sintéticos: recorridos, teclado, tema y tamaños 360, 768 y 1440.
 - Comparación de lo que muestra la pantalla con la respuesta de la API.
@@ -83,7 +84,7 @@ Cada entrega se puede abrir y probar en el navegador.
 | Confundir ausencia con cero | Estados distintos y `n` visible |
 | ECharts pesa | Importar sólo lo usado y medir el tamaño final |
 
-## Decisiones que requieren aprobación
+## Decisiones aprobadas
 1. Las tres rutas nuevas de lectura.
 2. Las dependencias, sin Tailwind.
 3. Capturas públicas sólo con datos sintéticos.

@@ -1,6 +1,6 @@
 # Sprint 08 — Frontend & Dashboards
 
-Estado: planificado, no aceptado.
+Estado: en curso desde 2026-12-26; diseño aprobado por el usuario.
 ## Objetivo
 Implementar UI operativa para analítica histórica y modelos.
 ## Dependencias
