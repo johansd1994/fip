@@ -1,16 +1,90 @@
 # Sprint 08 — Diseño técnico y visual
-Estado: especificación inicial; antes de código revisar con estado existente y registrar modificaciones.
+Estado: PROPUESTO el 2026-12-26; pendiente de aprobación. No hay código.
+
+## Objetivo
+Que el usuario consulte en pantalla lo que la API de S07 ya entrega: partidos, predicciones, equipos, jugadores, modelos y estado de los datos. Base visual: [guía UX/UI](../../design/01-ux-ui.md) y [prototipo](../../design/prototype.html).
+
+## Punto de partida
+| Hecho | Consecuencia en la interfaz |
+|---|---|
+| Sólo hay temporadas cerradas (2022/23 a 2024/25) y ningún partido futuro | El inicio abre en 2024/25 y muestra resultados, no «próximos partidos» |
+| Predicciones sólo de las cinco ligas, 2023/24 y 2024/25 | Se presentan como **evaluación retrospectiva**, junto al resultado real |
+| El campeón, M1 Elo, no estima goles | La matriz de marcadores sale de M2 o M3 y lo indica en su título |
+| Eventos, estadísticas y jugadores de 4 partidos | «No recopilado» es un estado propio, distinto de «sin datos» |
+| Lesiones sólo de 2024/25, sin registro previo al partido | Se rotulan como lo que el proveedor informa hoy |
+| El proveedor omite valores donde probablemente hay un cero | Todo promedio muestra su `n`; con `n` bajo, un aviso |
+
+## Pantallas
+| Ruta | Contenido |
+|---|---|
+| `/dashboard` | Filtros de competición, temporada y fechas; indicadores con denominador; lista de partidos |
+| `/fixtures/:id` | Resultado, probabilidades, matriz de marcadores, lesiones, eventos y estadísticas |
+| `/teams` | Uno o dos equipos: puntos, goles, local y visitante, evolución |
+| `/players` | Búsqueda, minutos, totales y valores por 90 minutos |
+| `/models` | Comparación de las siete versiones con intervalos, por liga y periodo; calibración |
+| `/data` | Cobertura, ingestas, cuota y trabajos locales |
+| `/live`, `/graphs` | Aviso «Disponible en el Sprint 09» y «Sprint 10», sin contenido simulado |
+
+La guía preveía `/predictions` con un selector de partido; se propone `/fixtures/:id`, a la que se llega desde cualquier lista. Los filtros viven en la URL, para compartir y volver atrás.
+
+**Fuera de este sprint:** promover modelos desde la pantalla (sigue por comando, con su registro de auditoría), radar de equipos (faltan tiros y xG), datos en vivo y grafos.
+
+## Huecos de la API
+Tres rutas GET nuevas, de sólo lectura, sin migración, con las reglas de S07:
+
+| Ruta | Para qué |
+|---|---|
+| `GET /players` | Buscar jugadores por nombre; hoy sólo se consultan por id |
+| `GET /leagues/{id}/metrics` | Indicadores de una competición (RF-04); hoy sólo los hay por equipo |
+| `GET /models/{id}/calibration` | Probabilidad publicada frente a frecuencia real, por tramos y con `n`. Resume lo publicado; no calcula modelos |
 
 ## Diseño técnico
-React feature modules, route/page, TanStack Query caché por query keys/cutoff, ECharts configs con tabla accesible, error boundaries. Use typed API client; Vite proxy. Router, tokens y filtros; tests Vitest/Playwright. Tailwind opcional tras decisión, mantener CSS tokens.
-## Diseño UX / criterio visual
-Ver prototype.html: dashboard 12-col, fixtures list, probabilities/heatmap; Model Lab comparison; Data Center runs; Teams/Players comparisons. Live/Graph pueden mostrar 'pendiente Sprint 09/10' hasta integración.
-## Integración
-- Revisar [arquitectura](../../architecture/01-system.md), [módulos](../../architecture/03-modules.md), [modelo data](../../data/02-data-model.md), [contrato API](../../api/01-contract.md), [UX/UI](../../design/01-ux-ui.md) y ADR relevantes.
-- Fuente/versión/cutoff explícitos, errores visibles, no datos inventados. Cambios de esquema con migración, cambios de features con versión y cambios de contrato con pruebas.
-- Diseño visual base: [prototipo](../../design/prototype.html). Cuando aplique UI, actualizar pantallas y capturas; si sprint no tiene UI, entregar esquema CLI/reporte y no fingir dashboard listo.
+- **Dependencias nuevas** (ya previstas en el [stack](../../architecture/02-stack.md)): React Router 8, TanStack Query 5 y Apache ECharts 6. De desarrollo: Playwright, Testing Library, jsdom y openapi-typescript. Licencias MIT o Apache-2.0. React Router 8 exige Node 22.22 o superior y se actualiza `engines`.
+- **Sin Tailwind:** los colores y espacios de la guía van como variables CSS; no hace falta otra herramienta.
+- **Contrato:** los tipos se generan desde `docs/api/openapi.json`; una prueba falla si quedan desactualizados.
+- **Estructura:** `src/app` (rutas y layout), `src/features/<pantalla>`, `src/components`, `src/lib` (cliente y formatos).
+- **Datos:** TanStack Query, sin reintentos ante 4xx, y cancelación al cambiar de filtro. El navegador sólo habla con la API local: ni fuentes, ni escudos, ni otros recursos externos. Los equipos se muestran con sus iniciales.
+- **Gráficos:** ECharts cargado sólo en las pantallas que lo usan, con leyenda, unidades, fuente y fecha. Cada gráfico tiene su tabla. La matriz de marcadores es una tabla coloreada, con la probabilidad restante visible.
+- **Fechas:** hora de Bogotá, indicada en pantalla.
+- **Estados:** cargando, error con el id de solicitud y botón para reintentar, vacío, no recopilado y desactualizado.
+- **Accesibilidad:** teclado, foco visible, contraste AA comprobado, y local, empate y visitante con texto además de color.
+- **Trabajos:** la pantalla de datos permite pedir los dos existentes. Con `JOBS_ENABLED=false`, explica cómo activarlos.
+
+```mermaid
+flowchart LR
+  U[Usuario] --> P[Pantalla y filtros en la URL]
+  P --> Q[TanStack Query]
+  Q --> C[Cliente tipado]
+  C --> V[Proxy de Vite] --> A[API local v1]
+  O[openapi.json] -. genera tipos .-> C
+```
+
+## Entregas
+| Entrega | Contenido |
+|---|---|
+| 1 | Base: navegación, tema, cliente, estados y filtros; inicio con partidos e indicadores; `GET /leagues/{id}/metrics` |
+| 2 | Partido: predicción, marcadores, lesiones, eventos y estadísticas |
+| 3 | Equipos y jugadores; `GET /players` |
+| 4 | Modelos y datos; `GET /models/{id}/calibration` |
+| 5 | Pruebas de extremo a extremo, capturas, accesibilidad y cierre |
+
+Cada entrega se puede abrir y probar en el navegador.
+
+## Pruebas
+- Vitest y Testing Library: cliente, formatos, filtros y estados de cada pantalla.
+- Playwright con el Edge instalado, sin descargar otro navegador, y una API de datos sintéticos: recorridos, teclado, tema y tamaños 360, 768 y 1440.
+- Comparación de lo que muestra la pantalla con la respuesta de la API.
+- Revisión manual con los datos reales. **Las capturas que se publican usan sólo datos sintéticos**, porque el repositorio es público y los datos del proveedor no se redistribuyen.
 
 ## Riesgos
-Contratos incompletos; levantar issue, no ocultar errors con demo.
-## Validación del diseño
-Registrar cambios respecto a esta propuesta, diagramas/decisiones y ejemplos de contratos antes de implementar. Revisar dependencias de S07, pruebas y cobertura.
+| Riesgo | Mitigación |
+|---|---|
+| Leer una evaluación pasada como pronóstico | Rótulo visible y resultado real al lado |
+| Confundir ausencia con cero | Estados distintos y `n` visible |
+| ECharts pesa | Importar sólo lo usado y medir el tamaño final |
+
+## Decisiones que requieren aprobación
+1. Las tres rutas nuevas de lectura.
+2. Las dependencias, sin Tailwind.
+3. Capturas públicas sólo con datos sintéticos.
+4. Dejar la promoción de modelos por comando.
