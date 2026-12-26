@@ -14,7 +14,7 @@ from football_api.middleware import (
     RequestContext,
     configure_logging,
 )
-from football_api.routers import fixtures, leagues, models, teams
+from football_api.routers import data, fixtures, leagues, models, players, teams
 from src.application.ports import ReadinessPort
 from src.config.settings import get_settings
 
@@ -54,7 +54,7 @@ app.add_middleware(
 )
 app.add_middleware(HostGuard, allowed=settings.allowed_hosts)
 app.add_middleware(RequestContext)
-for area in (leagues, fixtures, teams, models):
+for area in (leagues, fixtures, teams, players, models, data):
     app.include_router(area.router, prefix="/api/v1")
 
 

@@ -47,7 +47,7 @@ def snapshot(engine: Engine) -> Iterator[Connection]:
     except (OperationalError, InterfaceError, TimeoutError) as error:
         raise DataUnavailable from error
     except ProgrammingError as error:
-        # An undefined table: the database is behind the code's migrations.
-        if getattr(error.orig, "sqlstate", None) != "42P01":
+        # Undefined table or column: the database is behind the code's migrations.
+        if getattr(error.orig, "sqlstate", None) not in ("42P01", "42703"):
             raise
         raise DataUnavailable from error

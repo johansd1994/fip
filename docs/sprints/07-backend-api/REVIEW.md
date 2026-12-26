@@ -1,12 +1,12 @@
 # Sprint 07 — Review
-Estado: entregas 1 y 2 implementadas, **sin aceptar**. Las entregas 3 y 4 no han empezado.
+Estado: entregas 1 a 3 implementadas, **sin aceptar**. La entrega 4 no ha empezado.
 
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
-| A07-01 | Entrega 1: pruebas unitarias y de integración, `docs/api/openapi.json` | PARCIAL |
-| A07-02 | Entrega 2: pruebas y ensayo en bases de prueba; la base principal no está migrada ni publicada | PARCIAL |
+| A07-01 | Entregas 1 a 3: pruebas unitarias y de integración, `docs/api/openapi.json` | PARCIAL |
+| A07-02 | Entrega 2: pruebas, ensayo y publicación en la base principal | PARCIAL |
 | A07-03 | Entrega 4 | PENDING |
-| A07-04 | Entrega 1: tiempos, CORS, `Host`, inyección SQL y redacción de errores | PARCIAL |
+| A07-04 | Entregas 1 a 3: tiempos, CORS, `Host`, inyección SQL y redacción de errores | PARCIAL |
 
 ## Implementación (entrega 1)
 `/leagues`, `/fixtures`, `/fixtures/{id}`, `/teams` y `/teams/{id}/metrics`, con la base común. Sin migraciones, dependencias ni cambios de frontend. Detalles en «Precisiones de implementación (entrega 1)» del [diseño](DESIGN.md).
@@ -65,9 +65,46 @@ En `football_s07b_test`, copia de la base principal, borrada al terminar:
 | `/models` | 8 | 14 |
 | `/models/{id}/metrics` | 7 | 10 |
 
+## Publicación en la base principal (2026-12-26, autorizada)
+Respaldo local previo, migración 0012, ensayo (24.528 nuevas) y `publish --write` (24.528 insertadas). Los conteos de partidos, revisiones, métricas, versiones y aperturas no cambiaron. Las 24.528 filas pedidas a la API coinciden con el CSV en probabilidades, goles de ambos equipos, `tail` y bloque: 0 diferencias.
+
 ## Pendiente de la entrega 2
-- Migrar la base principal a 0012 y publicar exige autorización. Hasta entonces, allí `/models` responde y la ruta de predicciones da 500 (comprobado).
 - La publicación lee `artifacts/final` y `artifacts/registry`, que son locales y no están en Git.
+
+## Implementación (entrega 3)
+`/fixtures/{id}/injuries`, `/events`, `/statistics`, `/players/{id}/metrics`, `/data/runs`, `/data/coverage`, `/data/quota` y las correcciones de la revisión de la entrega 2. Sin migraciones, índices, dependencias ni cambios de frontend. Detalles en «Precisiones de implementación (entrega 3)» del [diseño](DESIGN.md).
+
+## Pruebas de la entrega 3 (2026-12-26, mismo entorno)
+- `uv lock --check`, Ruff, Black, `git diff --check`: sin errores.
+- mypy: 124 archivos en `src` y 14 en `football_api`, sin errores.
+- Unitarias: 912 pasan. Integración en cuatro bases `*_test`: 244 pasan.
+- Fallas inyectadas: nunca recopilado como lista vacía, `as_of` ignorado, ausente promediado como cero, texto de error en ingestas, cursor de eventos y de ingestas sin filtros y cursor que sobrevive a una foto nueva. Todas detectadas.
+
+## Comprobación con datos reales (base principal, sólo lectura, puerto 8010)
+Comparado con SQL escrito aparte, sin diferencias:
+
+- Lesiones de los 6.667 partidos: 2.106 `available`, 198 `empty`, 4.363 `not_collected`; mismas cantidades de filas.
+- Eventos (68) y estadísticas (136) de los 4 partidos de muestra; el resto, `not_collected`.
+- Métricas de los 170 jugadores con estadísticas.
+- 23 ingestas en 5 páginas y 21 temporadas de cobertura en 6 páginas, en el mismo orden.
+- Cuota: 0 intentos en 24 horas; último saldo informado del 2026-12-23.
+
+30 solicitudes por caso tras calentamiento, sin carga concurrente:
+
+| Caso | p50 ms | p95 ms |
+|---|---|---|
+| Lesiones (partido con más filas) | 35 | 49 |
+| Lesiones con `as_of` | 32 | 45 |
+| Eventos | 32 | 46 |
+| Estadísticas | 33 | 44 |
+| Métricas de jugador | 46 | 60 |
+| `/data/runs` | 32 | 47 |
+| `/data/coverage?limit=100` | 59 | 95 |
+| `/data/quota` | 32 | 43 |
+
+## Pendiente de la entrega 3
+- El cambio supera las 3.000 líneas; la mayor parte es `openapi.json`.
+- Con datos reales no hay ejemplo de foto `empty` de eventos ni de código de fallo en ingestas: sólo en pruebas.
 
 ## Riesgos, deuda y acciones
 - `--reload` no terminó de recargar en un backend lanzado en segundo plano, ni siquiera vigilando sólo el código; en una terminal no se comprobó. Si un cambio no aparece, reiniciar.

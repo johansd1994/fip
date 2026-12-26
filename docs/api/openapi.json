@@ -1,6 +1,15 @@
 {
   "components": {
     "schemas": {
+      "Availability": {
+        "enum": [
+          "not_collected",
+          "empty",
+          "available"
+        ],
+        "title": "Availability",
+        "type": "string"
+      },
       "Average": {
         "properties": {
           "n": {
@@ -25,6 +34,97 @@
           "n"
         ],
         "title": "Average",
+        "type": "object"
+      },
+      "Coverage": {
+        "properties": {
+          "coverage": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CoverageCount"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Partidos con datos por capacidad; null: desconocido.",
+            "title": "Coverage",
+            "type": "object"
+          },
+          "fixtures": {
+            "title": "Fixtures",
+            "type": "integer"
+          },
+          "league": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "season": {
+            "title": "Season",
+            "type": "string"
+          }
+        },
+        "required": [
+          "league",
+          "season",
+          "fixtures",
+          "coverage"
+        ],
+        "title": "Coverage",
+        "type": "object"
+      },
+      "CoverageCollection": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Coverage"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "items",
+          "next_cursor"
+        ],
+        "title": "CoverageCollection",
         "type": "object"
       },
       "CoverageCount": {
@@ -95,6 +195,86 @@
           "error"
         ],
         "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "Event": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "elapsed": {
+            "title": "Elapsed",
+            "type": "integer"
+          },
+          "extra": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related_player": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "assist o player_in.",
+            "title": "Related Role"
+          },
+          "sequence": {
+            "description": "Posición en la lista del proveedor.",
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "team": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence",
+          "team",
+          "player",
+          "related_player",
+          "related_role",
+          "type",
+          "detail",
+          "elapsed",
+          "extra"
+        ],
+        "title": "Event",
         "type": "object"
       },
       "Fixture": {
@@ -299,6 +479,134 @@
         "title": "FixtureDetail",
         "type": "object"
       },
+      "FixtureEvents": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "not_collected: nunca recopilado (items null); empty: recopilado sin filas; available: con datos."
+          },
+          "fixture_id": {
+            "title": "Fixture Id",
+            "type": "integer"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Event"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "fixture_id",
+          "availability",
+          "items",
+          "next_cursor"
+        ],
+        "title": "FixtureEvents",
+        "type": "object"
+      },
+      "FixtureInjuries": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "not_collected: nunca recopilado (items null); empty: recopilado sin filas; available: con datos."
+          },
+          "fixture_id": {
+            "title": "Fixture Id",
+            "type": "integer"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Injury"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "fixture_id",
+          "availability",
+          "items"
+        ],
+        "title": "FixtureInjuries",
+        "type": "object"
+      },
       "FixturePredictions": {
         "properties": {
           "fixture_id": {
@@ -324,7 +632,7 @@
                 "type": "null"
               }
             ],
-            "description": "competition_not_modelled, outside_published_period o no_champion.",
+            "description": "competition_not_modelled, no_champion, outside_published_period o not_published.",
             "title": "Unavailable Reason"
           }
         },
@@ -334,6 +642,64 @@
           "unavailable_reason"
         ],
         "title": "FixturePredictions",
+        "type": "object"
+      },
+      "FixtureStatistics": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "not_collected: nunca recopilado (items null); empty: recopilado sin filas; available: con datos."
+          },
+          "fixture_id": {
+            "title": "Fixture Id",
+            "type": "integer"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Statistic"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "fixture_id",
+          "availability",
+          "items"
+        ],
+        "title": "FixtureStatistics",
         "type": "object"
       },
       "Freshness": {
@@ -389,6 +755,32 @@
           "away"
         ],
         "title": "Goals",
+        "type": "object"
+      },
+      "Injury": {
+        "properties": {
+          "player": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "report_kind": {
+            "title": "Report Kind",
+            "type": "string"
+          },
+          "team": {
+            "$ref": "#/components/schemas/Ref"
+          }
+        },
+        "required": [
+          "team",
+          "player",
+          "report_kind",
+          "reason"
+        ],
+        "title": "Injury",
         "type": "object"
       },
       "JointDistribution": {
@@ -813,6 +1205,31 @@
         "title": "MetricCoverage",
         "type": "object"
       },
+      "Minutes": {
+        "properties": {
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "total",
+          "n"
+        ],
+        "title": "Minutes",
+        "type": "object"
+      },
       "Model": {
         "properties": {
           "chosen_by_rule": {
@@ -954,6 +1371,44 @@
         "title": "ModelMetrics",
         "type": "object"
       },
+      "ObservedQuota": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "daily_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Remaining"
+          },
+          "minute_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minute Remaining"
+          }
+        },
+        "required": [
+          "at",
+          "daily_remaining",
+          "minute_remaining"
+        ],
+        "title": "ObservedQuota",
+        "type": "object"
+      },
       "Outcomes": {
         "properties": {
           "away": {
@@ -975,6 +1430,122 @@
           "away"
         ],
         "title": "Outcomes",
+        "type": "object"
+      },
+      "Per90": {
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "n": {
+            "description": "Partidos con el dato y minutos mayores que cero.",
+            "title": "N",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "n",
+          "minutes"
+        ],
+        "title": "Per90",
+        "type": "object"
+      },
+      "PlayerCoverage": {
+        "properties": {
+          "fixtures_collected": {
+            "description": "Partidos de estos filtros con estadísticas de jugadores.",
+            "title": "Fixtures Collected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fixtures_collected"
+        ],
+        "title": "PlayerCoverage",
+        "type": "object"
+      },
+      "PlayerMetrics": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability",
+            "description": "not_collected: ningún partido del filtro tiene estadísticas de jugadores; empty: las hay y este jugador no figura; available: con datos."
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/PlayerCoverage"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "matches": {
+            "description": "Partidos con datos del jugador.",
+            "title": "Matches",
+            "type": "integer"
+          },
+          "minutes": {
+            "$ref": "#/components/schemas/Minutes"
+          },
+          "player": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          },
+          "statistics": {
+            "items": {
+              "$ref": "#/components/schemas/StatSummary"
+            },
+            "title": "Statistics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "player",
+          "availability",
+          "matches",
+          "minutes",
+          "statistics",
+          "coverage"
+        ],
+        "title": "PlayerMetrics",
         "type": "object"
       },
       "Prediction": {
@@ -1134,6 +1705,108 @@
         "title": "Provenance",
         "type": "object"
       },
+      "Quota": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "attempted_last_24h": {
+            "title": "Attempted Last 24H",
+            "type": "integer"
+          },
+          "attempted_last_minute": {
+            "title": "Attempted Last Minute",
+            "type": "integer"
+          },
+          "attempted_utc_day": {
+            "description": "Intentos en ese día UTC.",
+            "title": "Attempted Utc Day",
+            "type": "integer"
+          },
+          "blocked_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Until"
+          },
+          "daily_limit": {
+            "description": "Presupuesto local en 24 horas móviles.",
+            "title": "Daily Limit",
+            "type": "integer"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObservedQuota"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Último saldo que informó el proveedor."
+          },
+          "per_minute_limit": {
+            "title": "Per Minute Limit",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "remaining_last_24h": {
+            "description": "daily_limit menos attempted_last_24h; puede haber un bloqueo.",
+            "title": "Remaining Last 24H",
+            "type": "integer"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          },
+          "utc_day": {
+            "description": "Día UTC en curso.",
+            "title": "Utc Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "provider",
+          "utc_day",
+          "attempted_utc_day",
+          "daily_limit",
+          "per_minute_limit",
+          "attempted_last_24h",
+          "attempted_last_minute",
+          "remaining_last_24h",
+          "blocked_until",
+          "observed"
+        ],
+        "title": "Quota",
+        "type": "object"
+      },
       "Ref": {
         "properties": {
           "id": {
@@ -1244,6 +1917,138 @@
         "title": "Revision",
         "type": "object"
       },
+      "Run": {
+        "properties": {
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Clase del fallo, sin mensaje.",
+            "title": "Error Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "request_count": {
+            "title": "Request Count",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "stored_count": {
+            "title": "Stored Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "provider",
+          "command",
+          "state",
+          "started_at",
+          "finished_at",
+          "request_count",
+          "stored_count",
+          "error_code"
+        ],
+        "title": "Run",
+        "type": "object"
+      },
+      "RunCollection": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "items",
+          "next_cursor"
+        ],
+        "title": "RunCollection",
+        "type": "object"
+      },
+      "RunState": {
+        "enum": [
+          "running",
+          "succeeded",
+          "stopped",
+          "failed"
+        ],
+        "title": "RunState",
+        "type": "string"
+      },
       "Score": {
         "properties": {
           "away": {
@@ -1320,6 +2125,87 @@
           "coverage"
         ],
         "title": "SeasonCoverage",
+        "type": "object"
+      },
+      "StatSummary": {
+        "properties": {
+          "average": {
+            "$ref": "#/components/schemas/Average"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "per90": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Per90"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sólo para conteos."
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Suma de lo conocido, sólo en conteos e indicadores.",
+            "title": "Total"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "unit",
+          "total",
+          "average",
+          "per90"
+        ],
+        "title": "StatSummary",
+        "type": "object"
+      },
+      "Statistic": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "team": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "team",
+          "code",
+          "value",
+          "unit"
+        ],
+        "title": "Statistic",
         "type": "object"
       },
       "Team": {
@@ -1485,6 +2371,609 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/data/coverage": {
+      "get": {
+        "description": "Una fila por temporada. `null` significa que nunca se registró.",
+        "operationId": "listDataCoverage",
+        "parameters": [
+          {
+            "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Elementos por página.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Elementos por página.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "league_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "League Id"
+            }
+          },
+          {
+            "description": "Año inicial de la temporada, por ejemplo 2023.",
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Año inicial de la temporada, por ejemplo 2023.",
+              "title": "Season"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "items": [
+                        {
+                          "coverage": {
+                            "events": {
+                              "covered": 1,
+                              "observed_at": "2025-01-15T12:00:00Z",
+                              "provider": "api_football",
+                              "total": 380
+                            },
+                            "injuries": null,
+                            "lineups": null,
+                            "players": null,
+                            "statistics": null
+                          },
+                          "fixtures": 380,
+                          "league": {
+                            "id": 1,
+                            "name": "Liga Sintética"
+                          },
+                          "season": "2023"
+                        }
+                      ],
+                      "next_cursor": null,
+                      "source": [
+                        "api_football"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_cursor": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_cursor",
+                        "details": {},
+                        "message": "El cursor no es válido o no corresponde a los filtros.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Cobertura por competición y temporada",
+        "tags": [
+          "Datos"
+        ]
+      }
+    },
+    "/api/v1/data/quota": {
+      "get": {
+        "description": "Sólo del registro local de solicitudes: no consulta al proveedor. El presupuesto se aplica sobre 24 horas móviles.",
+        "operationId": "getDataQuota",
+        "parameters": [
+          {
+            "description": "Único proveedor con cuota.",
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "const": "api_football",
+              "default": "api_football",
+              "description": "Único proveedor con cuota.",
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "attempted_last_24h": 3,
+                      "attempted_last_minute": 0,
+                      "attempted_utc_day": 3,
+                      "blocked_until": null,
+                      "daily_limit": 90,
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "observed": {
+                        "at": "2025-01-15T12:00:00Z",
+                        "daily_remaining": 97,
+                        "minute_remaining": 9
+                      },
+                      "per_minute_limit": 8,
+                      "provider": "api_football",
+                      "remaining_last_24h": 87,
+                      "source": [
+                        "api_football"
+                      ],
+                      "utc_day": "2025-01-15"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Quota"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Cuota del proveedor",
+        "tags": [
+          "Datos"
+        ]
+      }
+    },
+    "/api/v1/data/runs": {
+      "get": {
+        "description": "De la más reciente a la más antigua: conteos y clase del fallo, sin contenido, parámetros ni mensajes.",
+        "operationId": "listDataRuns",
+        "parameters": [
+          {
+            "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Elementos por página.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Elementos por página.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "description": "Estado de la ingesta.",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RunState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Estado de la ingesta.",
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "items": [
+                        {
+                          "command": "transform details",
+                          "error_code": null,
+                          "finished_at": "2025-01-15T12:00:00Z",
+                          "provider": "api_football",
+                          "request_count": 0,
+                          "run_id": "00000000-0000-0000-0000-000000000001",
+                          "started_at": "2025-01-15T12:00:00Z",
+                          "state": "succeeded",
+                          "stored_count": 4
+                        }
+                      ],
+                      "next_cursor": null,
+                      "source": [
+                        "api_football"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RunCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_cursor": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_cursor",
+                        "details": {},
+                        "message": "El cursor no es válido o no corresponde a los filtros.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Ingestas ejecutadas",
+        "tags": [
+          "Datos"
+        ]
+      }
+    },
     "/api/v1/fixtures": {
       "get": {
         "description": "Partidos ordenados por fecha de inicio, con su revisión vigente.",
@@ -2010,6 +3499,445 @@
         ]
       }
     },
+    "/api/v1/fixtures/{fixture_id}/events": {
+      "get": {
+        "description": "En el orden del proveedor. Un evento retirado desaparece de la lista siguiente; el cursor de la anterior deja de valer. `availability` distingue nunca recopilado (`items` null), recopilado sin filas y con datos. Con `as_of` sólo cuenta lo guardado hasta ese instante.",
+        "operationId": "getFixtureEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fixture_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Fixture Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Sólo lo que el sistema ya había guardado entonces. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sólo lo que el sistema ya había guardado entonces. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+              "title": "As Of"
+            }
+          },
+          {
+            "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Elementos por página.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Elementos por página.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": null,
+                      "availability": "available",
+                      "fixture_id": 1,
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "items": [
+                        {
+                          "detail": "Normal Goal",
+                          "elapsed": 90,
+                          "extra": 2,
+                          "player": {
+                            "id": 100,
+                            "name": "Jugador Sintético"
+                          },
+                          "related_player": null,
+                          "related_role": null,
+                          "sequence": 0,
+                          "team": {
+                            "id": 10,
+                            "name": "Club Sintético A"
+                          },
+                          "type": "Goal"
+                        }
+                      ],
+                      "next_cursor": null,
+                      "source": [
+                        "api_football"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FixtureEvents"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "details": {},
+                        "message": "El recurso solicitado no existe.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso solicitado no existe."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_cursor": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_cursor",
+                        "details": {},
+                        "message": "El cursor no es válido o no corresponde a los filtros.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Eventos de un partido",
+        "tags": [
+          "Partidos"
+        ]
+      }
+    },
+    "/api/v1/fixtures/{fixture_id}/injuries": {
+      "get": {
+        "description": "Del último reporte de la temporada; la fecha es la de descarga, no la del anuncio. `availability` distingue nunca recopilado (`items` null), recopilado sin filas y con datos. Con `as_of` sólo cuenta lo guardado hasta ese instante.",
+        "operationId": "getFixtureInjuries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fixture_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Fixture Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Sólo lo que el sistema ya había guardado entonces. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sólo lo que el sistema ya había guardado entonces. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": null,
+                      "availability": "available",
+                      "fixture_id": 1,
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "items": [
+                        {
+                          "player": {
+                            "id": 100,
+                            "name": "Jugador Sintético"
+                          },
+                          "reason": "Motivo sintético",
+                          "report_kind": "Questionable",
+                          "team": {
+                            "id": 10,
+                            "name": "Club Sintético A"
+                          }
+                        }
+                      ],
+                      "source": [
+                        "api_football"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FixtureInjuries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "details": {},
+                        "message": "El recurso solicitado no existe.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso solicitado no existe."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Lesiones y dudas reportadas",
+        "tags": [
+          "Partidos"
+        ]
+      }
+    },
     "/api/v1/fixtures/{fixture_id}/predictions": {
       "get": {
         "description": "Evaluación retrospectiva, no un pronóstico en vivo: son las probabilidades que la evaluación final calculó con lo disponible en `cutoff_at`, publicadas después. Sin `model_version` responde la del campeón. Sin predicción responde 200 con `prediction` null y `unavailable_reason`.",
@@ -2225,6 +4153,198 @@
         "summary": "Predicción publicada de un partido",
         "tags": [
           "Modelos"
+        ]
+      }
+    },
+    "/api/v1/fixtures/{fixture_id}/statistics": {
+      "get": {
+        "description": "Con su unidad; `value` null si el proveedor no lo informó. `availability` distingue nunca recopilado (`items` null), recopilado sin filas y con datos. Con `as_of` sólo cuenta lo guardado hasta ese instante.",
+        "operationId": "getFixtureStatistics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fixture_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Fixture Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Sólo lo que el sistema ya había guardado entonces. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sólo lo que el sistema ya había guardado entonces. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": null,
+                      "availability": "available",
+                      "fixture_id": 1,
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "items": [
+                        {
+                          "code": "red_cards",
+                          "team": {
+                            "id": 10,
+                            "name": "Club Sintético A"
+                          },
+                          "unit": "count",
+                          "value": null
+                        }
+                      ],
+                      "source": [
+                        "api_football"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FixtureStatistics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "details": {},
+                        "message": "El recurso solicitado no existe.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso solicitado no existe."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Estadísticas por equipo",
+        "tags": [
+          "Partidos"
         ]
       }
     },
@@ -2914,6 +5034,252 @@
         "summary": "Métricas guardadas de una versión",
         "tags": [
           "Modelos"
+        ]
+      }
+    },
+    "/api/v1/players/{player_id}/metrics": {
+      "get": {
+        "description": "Sólo de los partidos con estadísticas de jugadores, que hoy son muy pocos. El proveedor omite muchos valores: cada cifra usa sólo los conocidos (`n`) y un valor ausente nunca cuenta como cero.",
+        "operationId": "getPlayerMetrics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Player Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Inicio, incluido. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inicio, incluido. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Fin, incluido. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fin, incluido. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Año inicial de la temporada, por ejemplo 2023.",
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Año inicial de la temporada, por ejemplo 2023.",
+              "title": "Season"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "availability": "available",
+                      "coverage": {
+                        "fixtures_collected": 1
+                      },
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "matches": 1,
+                      "minutes": {
+                        "n": 1,
+                        "total": 45.0
+                      },
+                      "player": {
+                        "id": 100,
+                        "name": "Jugador Sintético"
+                      },
+                      "source": [
+                        "api_football"
+                      ],
+                      "statistics": [
+                        {
+                          "average": {
+                            "n": 1,
+                            "value": 1.0
+                          },
+                          "code": "shots.total",
+                          "per90": {
+                            "minutes": 45.0,
+                            "n": 1,
+                            "value": 2.0
+                          },
+                          "total": 1.0,
+                          "unit": "count"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "details": {},
+                        "message": "El recurso solicitado no existe.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso solicitado no existe."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Indicadores de un jugador",
+        "tags": [
+          "Jugadores"
         ]
       }
     },

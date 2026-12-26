@@ -27,6 +27,13 @@ ROUTES = (
     "/api/v1/fixtures/5/predictions",
     "/api/v1/teams/10/metrics",
     "/api/v1/models/m2-sintetico/metrics",
+    "/api/v1/fixtures/5/injuries",
+    "/api/v1/fixtures/5/events",
+    "/api/v1/fixtures/5/statistics",
+    "/api/v1/players/100/metrics",
+    "/api/v1/data/runs",
+    "/api/v1/data/coverage",
+    "/api/v1/data/quota",
 )
 ENVELOPE = {"items", "next_cursor", "as_of", "source", "freshness"}
 
@@ -40,6 +47,8 @@ def fake():
         dependencies.get_team_queries,
         dependencies.get_prediction_queries,
         dependencies.get_model_queries,
+        dependencies.get_match_queries,
+        dependencies.get_data_queries,
     ):
         app.dependency_overrides[provider] = lambda: found
     app.dependency_overrides[dependencies.get_clock] = lambda: lambda: NOW

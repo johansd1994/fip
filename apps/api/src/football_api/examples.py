@@ -39,6 +39,19 @@ def example(value: dict) -> dict:
     return {200: {"content": {"application/json": content}}}
 
 
+_COVERAGE = {
+    "injuries": None,
+    "events": {
+        "covered": 1,
+        "total": 380,
+        "observed_at": _OBSERVED,
+        "provider": "api_football",
+    },
+    "statistics": None,
+    "lineups": None,
+    "players": None,
+}
+
 LEAGUES = {
     "items": [
         {
@@ -50,18 +63,7 @@ LEAGUES = {
                     "fixtures": 380,
                     "first_kickoff_at": "2023-08-12T14:00:00Z",
                     "last_kickoff_at": "2024-05-19T15:00:00Z",
-                    "coverage": {
-                        "injuries": None,
-                        "events": {
-                            "covered": 1,
-                            "total": 380,
-                            "observed_at": _OBSERVED,
-                            "provider": "api_football",
-                        },
-                        "statistics": None,
-                        "lineups": None,
-                        "players": None,
-                    },
+                    "coverage": _COVERAGE,
                 }
             ],
         }
@@ -222,4 +224,107 @@ MODEL_METRICS = {
             "high": None,
         },
     ],
+}
+
+_PLAYER = {"id": 100, "name": "Jugador Sintético"}
+
+
+def _collected(*items: dict) -> dict:
+    return {
+        **_META,
+        "as_of": None,
+        "fixture_id": 1,
+        "availability": "available",
+        "items": list(items),
+    }
+
+
+INJURIES = _collected(
+    {
+        "team": _HOME,
+        "player": _PLAYER,
+        "report_kind": "Questionable",
+        "reason": "Motivo sintético",
+    }
+)
+
+EVENTS = _collected(
+    {
+        "sequence": 0,
+        "team": _HOME,
+        "player": _PLAYER,
+        "related_player": None,
+        "related_role": None,
+        "type": "Goal",
+        "detail": "Normal Goal",
+        "elapsed": 90,
+        "extra": 2,
+    }
+) | {"next_cursor": None}
+
+STATISTICS = _collected(
+    {"team": _HOME, "code": "red_cards", "value": None, "unit": "count"}
+)
+
+PLAYER_METRICS = {
+    **_META,
+    "player": _PLAYER,
+    "availability": "available",
+    "matches": 1,
+    "minutes": {"total": 45.0, "n": 1},
+    "statistics": [
+        {
+            "code": "shots.total",
+            "unit": "count",
+            "total": 1.0,
+            "average": {"value": 1.0, "n": 1},
+            "per90": {"value": 2.0, "n": 1, "minutes": 45.0},
+        }
+    ],
+    "coverage": {"fixtures_collected": 1},
+}
+
+RUNS = {
+    **_META,
+    "items": [
+        {
+            "run_id": "00000000-0000-0000-0000-000000000001",
+            "provider": "api_football",
+            "command": "transform details",
+            "state": "succeeded",
+            "started_at": _OBSERVED,
+            "finished_at": _OBSERVED,
+            "request_count": 0,
+            "stored_count": 4,
+            "error_code": None,
+        }
+    ],
+    "next_cursor": None,
+}
+
+COVERAGE = {
+    **_META,
+    "items": [
+        {
+            "league": _LEAGUE,
+            "season": "2023",
+            "fixtures": 380,
+            "coverage": _COVERAGE,
+        }
+    ],
+    "next_cursor": None,
+}
+
+QUOTA = {
+    **_META,
+    "provider": "api_football",
+    "utc_day": "2025-01-15",
+    "attempted_utc_day": 3,
+    "daily_limit": 90,
+    "per_minute_limit": 8,
+    "attempted_last_24h": 3,
+    "attempted_last_minute": 0,
+    "remaining_last_24h": 87,
+    "blocked_until": None,
+    "observed": {"at": _OBSERVED, "daily_remaining": 97, "minute_remaining": 9},
 }

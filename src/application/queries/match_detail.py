@@ -90,7 +90,7 @@ class FixtureCollection:
     availability: Availability
     items: tuple[Injury | Event | Statistic, ...] | None  # None: not collected
     next_cursor: str | None
-    as_of: datetime | None
+    as_of: datetime | None  # the instant asked for; freshness has the observation
     source: tuple[str, ...]
     freshness: Freshness
 
@@ -127,7 +127,7 @@ class GetFixtureRows:
         walked = after = None
         if cursor is not None:
             walked, position = decode_cursor(cursor, _KIND, bound)
-            after = position - 1
+            after = position - 1  # shifted below: a cursor id is never zero
         more = None if limit is None else limit + 1
         found = self._queries.fixture_rows(fixture_id, kind, as_of, after, more)
         if found is None:

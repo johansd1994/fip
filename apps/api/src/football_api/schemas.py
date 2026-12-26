@@ -1,7 +1,7 @@
 """Pydantic types of the HTTP boundary: query parameters and responses."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     AfterValidator,
@@ -14,7 +14,9 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from src.application.ports import RunState
 from src.application.queries.common import MAX_CURSOR, MAX_ID, FreshnessStatus
+from src.application.queries.match_detail import Availability
 
 
 def _no_nul(value: str) -> str:
@@ -38,6 +40,8 @@ Provider = Annotated[str, StringConstraints(max_length=40), _NoNul]
 Status = Annotated[str, StringConstraints(max_length=10), _NoNul]
 Search = Annotated[str, StringConstraints(max_length=100), _NoNul]
 VersionId = Annotated[str, StringConstraints(max_length=100), _NoNul]
+Split = Annotated[str, StringConstraints(max_length=40), _NoNul]
+Segment = Annotated[str, StringConstraints(max_length=40), _NoNul]
 _INSTANT = "Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z."
 _SEASON = "Año inicial de la temporada, por ejemplo 2023."
 
@@ -111,10 +115,35 @@ class PredictionQuery(Query):
     )
 
 
-class MetricsQuery(Query):
-    split: Provider | None = Field(None, description="validation o test.")
-    segment: Provider | None = Field(
+class ModelMetricsQuery(Query):
+    split: Split | None = Field(None, description="validation o test.")
+    segment: Segment | None = Field(
         None, description="all, new_teams o id de liga del proveedor."
+    )
+
+
+class EventQuery(AsOfQuery):
+    cursor: str | None = Field(
+        None,
+        max_length=MAX_CURSOR,
+        description="`next_cursor` de la página anterior, con los mismos filtros.",
+    )
+    limit: int = Field(50, ge=1, le=100, description="Elementos por página.")
+
+
+class RunQuery(PageQuery):
+    provider: Provider | None = None
+    state: RunState | None = Field(None, description="Estado de la ingesta.")
+
+
+class CoverageQuery(PageQuery):
+    league_id: Id | None = None
+    season: Season | None = Field(None, description=_SEASON)
+
+
+class QuotaQuery(Query):
+    provider: Literal["api_football"] = Field(
+        "api_football", description="Único proveedor con cuota."
     )
 
 
@@ -343,7 +372,8 @@ class FixturePredictions(Response):
     fixture_id: int
     prediction: Prediction | None
     unavailable_reason: str | None = Field(
-        description="competition_not_modelled, outside_published_period o no_champion."
+        description="competition_not_modelled, no_champion, outside_published_period "
+        "o not_published."
     )
 
 
@@ -379,3 +409,146 @@ class ModelCollection(Meta):
 class ModelMetrics(Response):
     model: Model
     metrics: list[Metric]
+
+
+_AVAILABILITY = (
+    "not_collected: nunca recopilado (items null); empty: recopilado sin filas; "
+    "available: con datos."
+)
+
+
+class FixtureRows(Meta):
+    fixture_id: int
+    availability: Availability = Field(description=_AVAILABILITY)
+
+
+class Injury(Response):
+    team: Ref
+    player: Ref
+    report_kind: str
+    reason: str
+
+
+class FixtureInjuries(FixtureRows):
+    items: list[Injury] | None
+
+
+class Event(Response):
+    sequence: int = Field(description="Posición en la lista del proveedor.")
+    team: Ref
+    player: Ref | None
+    related_player: Ref | None
+    related_role: str | None = Field(description="assist o player_in.")
+    type: str
+    detail: str
+    elapsed: int
+    extra: int | None
+
+
+class FixtureEvents(FixtureRows):
+    items: list[Event] | None
+    next_cursor: str | None
+
+
+class Statistic(Response):
+    team: Ref
+    code: str
+    value: float | None
+    unit: str
+
+
+class FixtureStatistics(FixtureRows):
+    items: list[Statistic] | None
+
+
+class Minutes(Response):
+    total: float | None
+    n: int
+
+
+class Per90(Response):
+    value: float | None
+    n: int = Field(description="Partidos con el dato y minutos mayores que cero.")
+    minutes: float | None
+
+
+class StatSummary(Response):
+    code: str
+    unit: str
+    total: float | None = Field(
+        description="Suma de lo conocido, sólo en conteos e indicadores."
+    )
+    average: Average
+    per90: Per90 | None = Field(description="Sólo para conteos.")
+
+
+class PlayerCoverage(Response):
+    fixtures_collected: int = Field(
+        description="Partidos de estos filtros con estadísticas de jugadores."
+    )
+
+
+class PlayerMetrics(Meta):
+    player: Ref
+    availability: Availability = Field(
+        description="not_collected: ningún partido del filtro tiene estadísticas de "
+        "jugadores; empty: las hay y este jugador no figura; available: con datos."
+    )
+    matches: int = Field(description="Partidos con datos del jugador.")
+    minutes: Minutes
+    statistics: list[StatSummary]
+    coverage: PlayerCoverage
+
+
+class Run(Response):
+    run_id: str
+    provider: str
+    command: str
+    state: RunState
+    started_at: datetime
+    finished_at: datetime | None
+    request_count: int
+    stored_count: int
+    error_code: str | None = Field(description="Clase del fallo, sin mensaje.")
+
+
+class RunCollection(Meta):
+    items: list[Run]
+    next_cursor: str | None
+
+
+class Coverage(Response):
+    league: Ref
+    season: str
+    fixtures: int
+    coverage: dict[str, CoverageCount | None] = Field(
+        description="Partidos con datos por capacidad; null: desconocido."
+    )
+
+
+class CoverageCollection(Meta):
+    items: list[Coverage]
+    next_cursor: str | None
+
+
+class ObservedQuota(Response):
+    at: datetime
+    daily_remaining: int | None
+    minute_remaining: int | None
+
+
+class Quota(Meta):
+    provider: str
+    utc_day: str = Field(description="Día UTC en curso.")
+    attempted_utc_day: int = Field(description="Intentos en ese día UTC.")
+    daily_limit: int = Field(description="Presupuesto local en 24 horas móviles.")
+    per_minute_limit: int
+    attempted_last_24h: int
+    attempted_last_minute: int
+    remaining_last_24h: int = Field(
+        description="daily_limit menos attempted_last_24h; puede haber un bloqueo."
+    )
+    blocked_until: datetime | None
+    observed: ObservedQuota | None = Field(
+        description="Último saldo que informó el proveedor."
+    )

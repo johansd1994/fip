@@ -12,6 +12,8 @@ from src.application.queries.match_detail import Availability
 from src.application.queries.teams import Average, MetricFilters, average
 
 _MINUTES = "games.minutes"
+# Ratings, percentages and codes of unknown meaning do not add up.
+_ADDITIVE = ("count", "flag")
 
 
 @dataclass(frozen=True)
@@ -96,7 +98,7 @@ def _summary(
 ) -> StatSummary:
     unit = rows[0].unit
     known = [row.value for row in rows if row.value is not None]
-    total = sum(known) if known and unit != "rating" else None
+    total = sum(known) if known and unit in _ADDITIVE else None
     per90 = _per90(rows, minutes) if unit == "count" else None
     return StatSummary(code, unit, total, average([r.value for r in rows]), per90)
 

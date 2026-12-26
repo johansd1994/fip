@@ -125,4 +125,16 @@ El detalle observable está en el [contrato](../../api/01-contract.md).
 - **Migración 0012:** sólo `ml.predictions`. `metadata.jobs` tendrá su propia migración en la entrega 4.
 - **Modelos:** `/models` no tiene filtros `target` ni `phase` (sólo existe un valor de cada uno) y `/models/{id}/metrics` no pagina.
 - **`features`:** se entrega `feature_version`; los valores de las features no se publican.
-- **Base sin la 0012:** la ruta de predicciones responde 500.
+- **Base sin la 0012:** la ruta de predicciones responde 503 (500 hasta la entrega 3).
+
+## Precisiones de implementación (entrega 3)
+El detalle observable está en el [contrato](../../api/01-contract.md).
+
+- **Tres respuestas distintas:** `availability` y `items` null distinguen nunca recopilado de recopilado y vacío.
+- **Lecturas:** de `silver.snapshots` por `available_at`, no de las vistas vigentes, para que `as_of` sirva. Lesiones por temporada; el resto, por partido.
+- **Cursor de eventos:** ligado al partido, a `as_of` y a la foto recorrida.
+- **Cuota:** el diseño pedía el día UTC, pero el registro aplica 24 horas móviles (ADR 010): se informan los dos.
+- **Cobertura:** filtro `league_id` (no `league`), como en `/fixtures`, y paginada como las demás colecciones.
+- **Estados de predicción:** se añade `not_published`; `outside_published_period` sólo cuando la fecha queda fuera de lo publicado.
+- **Base sin migrar:** una tabla o columna ausente responde 503, no 500.
+- **Sin migraciones ni índices:** los tiempos medidos cumplen el objetivo.

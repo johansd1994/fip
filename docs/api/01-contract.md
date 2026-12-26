@@ -1,4 +1,4 @@
-# Contrato API v1 (implementados: health, ready, leagues, fixtures, detalle de fixture, teams, métricas de equipo, predicciones y modelos)
+# Contrato API v1 (implementados: health, ready, leagues, fixtures, detalle de fixture, teams, métricas de equipo, predicciones, modelos, detalle de partido, métricas de jugador y datos)
 
 REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI generado y revisado por cambios. Los endpoints previstos se implementan en sprint correspondiente. Errores RFC-style: `{error:{code,message,request_id,details}}` sin trace ni secrets; standard FastAPI 422 se adapta S07. Version v1; breaking changes v2 y ADR. Colecciones envelope `items, next_cursor, as_of, source, freshness`, page_limit 1..100, stable sort. Filtros allowlist.
 
@@ -9,8 +9,8 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /leagues | season, provider | coverage por competición | 07 |
 | GET /fixtures | from,to,league_id,season,team_id,status,cursor,limit | calendario/score/observed_at | 07 |
 | GET /fixtures/{id} | as_of opcional | detalle/revision/status | 07 |
-| GET /fixtures/{id}/injuries | as_of | observaciones y availability | 07 |
-| GET /fixtures/{id}/events | as_of,cursor | eventos/retract | 07/09 |
+| GET /fixtures/{id}/injuries | as_of | reportes y availability | 07 |
+| GET /fixtures/{id}/events | as_of,cursor,limit | eventos y availability | 07/09 |
 | GET /fixtures/{id}/statistics | as_of | stats, unidades, source | 07 |
 | GET /fixtures/{id}/predictions | model_version | predicción publicada o motivo | 07 |
 | GET /teams | search,league_id,season,cursor,limit | equipos | 07 |
@@ -18,9 +18,9 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /players/{id}/metrics | season,from,to | per90, sample size, availability | 07 |
 | GET /models | cursor,limit | versiones, estado y LogLoss | 07 |
 | GET /models/{id}/metrics | split,segment | métricas, intervalos y n | 07 |
-| GET /data/runs | provider,state,cursor | ingestas, conteos, fallos neutrales | 07 |
-| GET /data/coverage | league,season | lista capabilities con null unknown | 07 |
-| GET /data/quota | provider | allocated, attempted, remaining, observed | 07 |
+| GET /data/runs | provider,state,cursor,limit | ingestas, conteos, fallos neutrales | 07 |
+| GET /data/coverage | league_id,season,cursor,limit | capacidades por temporada; null desconocido | 07 |
+| GET /data/quota | provider | límites, intentos, restante y saldo informado | 07 |
 | POST /jobs | type,params,idempotency_key | 202 job_id, state | 07/09 |
 | GET /jobs/{id} | — | status/progress/redacted error | 07/09 |
 | WS /ws/fixtures/{id} | last_sequence (reconectar) | fixture_updated/prediction_updated/reset | 09 |
@@ -63,7 +63,7 @@ El detalle exacto de campos está en [openapi.json](openapi.json), que se regene
 | 422 | `validation_error` | Parámetro inválido; `details.fields` indica campo y regla, sin el valor |
 | 422 | `invalid_cursor` | Cursor inválido o de otros filtros |
 | 500 | `internal_error` | Fallo inesperado; el registro guarda clase y ubicación, sin mensaje |
-| 503 | `database_unavailable` | Sin conexión, sin conexiones libres o consulta de más de 5 s |
+| 503 | `database_unavailable` | Sin conexión, sin conexiones libres, consulta de más de 5 s o tabla o columna ausente (base sin migrar) |
 
 El rechazo de un preflight CORS lo responde el middleware con texto plano; no usa este formato.
 
@@ -89,12 +89,34 @@ El rechazo de un preflight CORS lo responde el middleware con texto plano; no us
 |---|---|
 | `competition_not_modelled` | Copas y competiciones fuera de la cohorte |
 | `no_champion` | Sin `model_version` y sin campeón |
-| `outside_published_period` | Liga modelada sin predicción publicada de esa versión para el partido (2022/23, o una versión no publicada) |
+| `outside_published_period` | El partido empieza antes o después de todo lo publicado de esa versión (por ejemplo 2022/23) |
+| `not_published` | La versión no tiene predicciones publicadas, o no la de este partido aunque su fecha está dentro de lo publicado |
 
 404: partido o `model_version` desconocidos.
 
 - `GET /models`: colección ordenada por id (`limit`, `cursor`), con `state`, `chosen_by_rule` y `log_loss` sobre todas las ligas por split. `as_of` es el último registro; `source`, el proveedor de los datos de entrenamiento.
 - `GET /models/{id}/metrics`: `{model, metrics}` sin paginar; filtros `split` y `segment` (`all`, `new_teams` o id de liga del proveedor). Con `n = 0`, `value`, `low` y `high` son null. 404 si la versión no existe.
+
+## Detalle, jugadores y datos (Sprint 07, entrega 3)
+**Detalle de partido** (`injuries`, `events`, `statistics`): `{fixture_id, availability, items}` más `as_of`, `source` y `freshness`.
+
+| `availability` | `items` | Significado |
+|---|---|---|
+| `not_collected` | null | Nunca se guardó (o no hasta `as_of`): no dice nada del partido |
+| `empty` | [] | Se guardó y no trae nada de este partido |
+| `available` | filas | Con datos |
+
+- Se sirve la última foto guardada; con `as_of`, la última guardada hasta entonces. `as_of` de la respuesta es el pedido y `freshness.observed_at` el de la foto. El estado (`closed`, `fresh`, `stale`) sale del partido.
+- **Lesiones:** se recopilan por temporada; `empty` significa que el reporte de la temporada no incluye el partido, no que no hubiera lesionados. Sólo equipo, jugador, `report_kind` y `reason`; primero el local.
+- **Eventos:** en el orden del proveedor, con `limit` 1 a 100 y cursor. Sin comentarios libres. Un evento retirado desaparece de la foto siguiente; un cursor de la anterior responde 422 `invalid_cursor`.
+- **Estadísticas:** una fila por equipo y código, con `unit`; `value` puede ser null. Una respuesta vacía del proveedor se descarta al transformar y figura como `not_collected`.
+
+**`/players/{id}/metrics`** (`season`, `from`, `to`; sin `as_of`): `matches`, `minutes {total, n}`, `statistics` y `coverage.fixtures_collected`. Por código: `total` (sólo en conteos e indicadores sí/no; null en el resto), `average {value, n}` sobre los valores conocidos y, sólo para conteos, `per90 {value, n, minutes}` con los partidos con dato y minutos mayores que cero; sin ellos, `value` null. El proveedor omite muchos valores (a menudo en lugar de cero), así que con `n` bajo las cifras no representan todos los partidos. `availability`: `not_collected` si ningún partido del filtro tiene estadísticas de jugadores, `empty` si las hay y el jugador no figura. 404 si el jugador no existe.
+
+**Datos:**
+- `/data/runs`: de la más reciente a la más antigua; `state` es `running`, `succeeded`, `stopped` o `failed`. Conteos y `error_code` como nombre de clase; cualquier otro texto se sustituye por `unrecognized_error`.
+- `/data/coverage`: una fila por temporada, ordenada por id interno de temporada.
+- `/data/quota`: sólo del registro persistente, nunca consulta al proveedor. `utc_day` y `attempted_utc_day` describen el día UTC en curso; el presupuesto (`daily_limit`, `remaining_last_24h`) se aplica sobre 24 horas móviles ([ADR 010](../adr/010-rolling-quota-window.md)). `observed` es el último saldo que informó el proveedor y puede ser antiguo. Sólo `api_football`.
 
 ## Live
 WS notifica invalidaciones incluso correcciones, con sequence persistida por fixture y observed_at. UI reconecta con backoff; si gap, expire o reset, refetch REST. No almacenar todos los eventos en browser. Polling al backend si WS cae, no al proveedor. Freshness timestamp se refiere a observación, no promesa de evento instantáneo.

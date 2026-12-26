@@ -67,7 +67,7 @@ def list_models(
 )
 def get_model_metrics(
     model_version: Annotated[schemas.VersionId, Path()],
-    query: Annotated[schemas.MetricsQuery, Params()],
+    query: Annotated[schemas.ModelMetricsQuery, Params()],
     queries: ModelQueries = Depends(get_model_queries),
 ):
     return GetModelMetrics(queries).execute(model_version, query.split, query.segment)

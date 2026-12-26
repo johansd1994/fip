@@ -86,13 +86,29 @@ class HostGuard:
         await self.app(scope, receive, send)
 
 
+def _library(path: Path) -> str:
+    """Without the folders above it, which would name the machine's user."""
+    parts = path.parts
+    if "site-packages" in parts:
+        return "/".join(parts[parts.index("site-packages") + 1 :])
+    return "/".join(parts[-2:])
+
+
 def _our_frames(error: Exception) -> str:
-    """Innermost first. Library frames would hide which of our lines failed."""
-    found = []
-    for frame in reversed(traceback.extract_tb(error.__traceback__)):
+    """Innermost first. Library frames would hide which of our lines failed.
+
+    When only this middleware is ours, the innermost library line is all there is.
+    """
+    frames = traceback.extract_tb(error.__traceback__)
+    found, only_here = [], True
+    for frame in reversed(frames):
         path = Path(frame.filename)
         if path.is_relative_to(ROOT) and ".venv" not in path.parts:
             found.append(f"{path.relative_to(ROOT).as_posix()}:{frame.lineno}")
+            only_here = only_here and frame.filename == __file__
+    if frames and only_here:
+        last = frames[-1]
+        found.insert(0, f"{_library(Path(last.filename))}:{last.lineno}")
     return " < ".join(found)
 
 

@@ -5,9 +5,9 @@
 | RF-01 | 01,09 | coverage manifest, quota tests | S01 completado; S09 pendiente |
 | RF-02 | 01,02,07,09 | fixture/injury revision demos | Pendiente |
 | RF-03 | 02 | migraciones, idempotencia, mapping review | S02 aceptado; mapping entre fuentes en S10 |
-| RF-04 | 03,07,08 | KPI validation + UI screenshots | S07 entrega 1: KPIs de equipo por API ([pruebas S07](../sprints/07-backend-api/TEST-PLAN.md)); UI pendiente |
+| RF-04 | 03,07,08 | KPI validation + UI screenshots | S07 entrega 1: KPIs de equipo por API ([pruebas S07](../sprints/07-backend-api/TEST-PLAN.md)); entrega 3: métricas de jugador (4 partidos de muestra); UI pendiente |
 | RF-05 | 03,04,08 | comparaciones con sample counts | S04: cobertura por feature medida con datos reales; resto pendiente |
-| RF-06 | 04,05,06,07,08 | point-in-time, backtest, prediction | Point-in-time: [pruebas S04](../sprints/04-feature-engineering/TEST-PLAN.md). Backtest y predicción con datos reales: [pruebas S05](../sprints/05-statistical-models/TEST-PLAN.md). Predicciones por API: [pruebas S07](../sprints/07-backend-api/TEST-PLAN.md), publicación en la base principal pendiente |
+| RF-06 | 04,05,06,07,08 | point-in-time, backtest, prediction | Point-in-time: [pruebas S04](../sprints/04-feature-engineering/TEST-PLAN.md). Backtest y predicción con datos reales: [pruebas S05](../sprints/05-statistical-models/TEST-PLAN.md). Predicciones por API: [pruebas S07](../sprints/07-backend-api/TEST-PLAN.md), publicadas en la base principal |
 | RF-07 | 05,06,08 | model cards, registry, comparador | S05: generación de model cards y comparación. S06: registry con promoción y vuelta atrás, con M1 como campeón ([pruebas S06](../sprints/06-machine-learning/TEST-PLAN.md)). Evaluación final con 2024/25: [reporte](../../reports/s06-final/report.md). S07 entrega 2: versiones y métricas por API; UI pendiente |
 | RF-08 | 09 | replay de eventos y WS stale | Pendiente |
 | RF-09 | 01,02,07,08 | logs, runs, quota/coverage | Pendiente |
@@ -16,7 +16,7 @@
 | RF-12 | 03,06,08,12 | reportes permitidos y provenance | Pendiente |
 | RNF-01/02 | 00–12 | locks, tests y lineage | Pendiente |
 | RNF-03/04 | 00,07,08,09,12 | benchmarks hardware real | Pendiente |
-| RNF-05 | 00,01,07,09 | security checklist | S07 entrega 1: Host, CORS, sólo lectura, inyección SQL y errores sin detalle probados; resto pendiente |
+| RNF-05 | 00,01,07,09 | security checklist | S07 entrega 1: Host, CORS, sólo lectura, inyección SQL y errores sin detalle probados; entrega 3: ingestas sin texto de error ni parámetros; resto pendiente |
 | RNF-06 | 08–10 | responsive, keyboard, contrast | Pendiente |
 | RNF-07/08 | 01,09 | stale/quotas/replay | Pendiente |
 | RNF-09 | 00,09 | backup restore y runbook | Pendiente |

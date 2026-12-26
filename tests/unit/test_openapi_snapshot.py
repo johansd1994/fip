@@ -18,6 +18,13 @@ OPERATIONS = {
     "/api/v1/fixtures/{fixture_id}/predictions": "getFixturePredictions",
     "/api/v1/models": "listModels",
     "/api/v1/models/{model_version}/metrics": "getModelMetrics",
+    "/api/v1/fixtures/{fixture_id}/injuries": "getFixtureInjuries",
+    "/api/v1/fixtures/{fixture_id}/events": "getFixtureEvents",
+    "/api/v1/fixtures/{fixture_id}/statistics": "getFixtureStatistics",
+    "/api/v1/players/{player_id}/metrics": "getPlayerMetrics",
+    "/api/v1/data/runs": "listDataRuns",
+    "/api/v1/data/coverage": "listDataCoverage",
+    "/api/v1/data/quota": "getDataQuota",
 }
 
 
@@ -52,6 +59,13 @@ MODELS = {
     "getFixturePredictions": schemas.FixturePredictions,
     "listModels": schemas.ModelCollection,
     "getModelMetrics": schemas.ModelMetrics,
+    "getFixtureInjuries": schemas.FixtureInjuries,
+    "getFixtureEvents": schemas.FixtureEvents,
+    "getFixtureStatistics": schemas.FixtureStatistics,
+    "getPlayerMetrics": schemas.PlayerMetrics,
+    "listDataRuns": schemas.RunCollection,
+    "listDataCoverage": schemas.CoverageCollection,
+    "getDataQuota": schemas.Quota,
 }
 
 
