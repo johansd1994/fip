@@ -68,7 +68,7 @@ Los artefactos registrados viven en `artifacts/registry` y el historial de MLflo
 
 ### Evaluación final con 2024/25
 
-**2024/25 no se ha abierto y la migración 0011 no está aplicada a la base principal.** La apertura exige autorización expresa. Pasos, en orden:
+**2024/25 ya se abrió, el 2026-12-24, y la migración 0011 está aplicada a la base principal** ([reporte](../../reports/s06-final/report.md)). Repetirla añade otra apertura al registro y exige autorización expresa. Pasos, en orden:
 
 1. Commit y push del código (el comando exige árbol limpio y `HEAD` en la rama remota).
 2. Respaldo y `uv run alembic upgrade head` (0011; su downgrade se niega a borrar aperturas).

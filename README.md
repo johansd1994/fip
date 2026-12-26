@@ -84,7 +84,7 @@ uv run python -m src.pipelines.models.cli rollback --reason "motivo"
 uv run python -m src.pipelines.models.cli predict --fixture-id N   # usa el campeón
 ```
 
-La evaluación final de 2024/25 tiene su comando. Sin opciones sólo ensaya y no lee la temporada; abrirla exige autorización y queda registrada ([pasos](docs/operations/01-local-setup.md#evaluación-final-con-202425)). Todavía no se ha abierto.
+La evaluación final de 2024/25 tiene su comando. Sin opciones sólo ensaya y no lee la temporada; volver a abrirla exige autorización y queda registrada ([pasos](docs/operations/01-local-setup.md#evaluación-final-con-202425)). Se abrió una sola vez, el 2026-12-24: M1 Elo mejoró a la referencia y sigue como campeón ([reporte](reports/s06-final/report.md)).
 
 ```bash
 uv run python -m src.pipelines.models.cli final               # ensayo

@@ -1,0 +1,1667 @@
+{
+  "content": {
+    "season": "2024",
+    "setup": {
+      "champion": "m1-51a3e9a9f730",
+      "versions": {
+        "m0": {
+          "version_id": "m0-51a3e9a9f730",
+          "artifact_sha256": "d95d8240cccb89197cf837e15074920cf23ac5f9aaba5b148a872899b38c0b33"
+        },
+        "m1": {
+          "version_id": "m1-51a3e9a9f730",
+          "artifact_sha256": "e03ac19763daea26d62358e0d4d96a3e06544853f0ba2bf1edda34923237c1e3"
+        },
+        "m2": {
+          "version_id": "m2-51a3e9a9f730",
+          "artifact_sha256": "c6b78a60fd3f9fc192445e77aea9fa4e8f4fa27382e35c2d67e71f33165ed079"
+        },
+        "m3": {
+          "version_id": "m3-51a3e9a9f730",
+          "artifact_sha256": "2cff4a06d75748df49972bb4e8b96fbc7b9f2ae925033f401fc6741282059e12"
+        },
+        "m4": {
+          "version_id": "m4-51a3e9a9f730",
+          "artifact_sha256": "8037fd7c298375904f901d99f9c22b4b1dceadcd2b191abe82fc8afd64e8a28c"
+        },
+        "m5": {
+          "version_id": "m5-eaa25d1aef8d",
+          "artifact_sha256": "f4affe20a38cd28e53857fd8b8b7afbca31d621ffc1c0f2b7957c3181d9c5c75"
+        },
+        "m6": {
+          "version_id": "m6-eaa25d1aef8d",
+          "artifact_sha256": "de54c7513651e7bc2d51e618d04328260fccfcf83ac560a5f8270b4a7581feb8"
+        }
+      },
+      "hyperparameters": {
+        "m0": {
+          "strength": 300.0
+        },
+        "m1": {
+          "k": 40.0,
+          "home_advantage": 100.0
+        },
+        "m2": {
+          "ridge": 10.0,
+          "half_life": 180.0
+        },
+        "m3": {
+          "ridge": 10.0,
+          "half_life": 180.0
+        },
+        "m4": {
+          "c": 0.001
+        },
+        "m5": {
+          "depth": 2.0,
+          "trees": 100.0,
+          "min_leaf": 20.0
+        },
+        "m6": {
+          "depth": 2.0,
+          "trees": 100.0,
+          "min_leaf": 60.0
+        }
+      },
+      "features": [
+        "home_goals_for_avg_5",
+        "home_goals_against_avg_5",
+        "home_points_avg_5",
+        "home_matches_known",
+        "home_elo",
+        "home_rest_days",
+        "home_matches_14d",
+        "away_goals_for_avg_5",
+        "away_goals_against_avg_5",
+        "away_points_avg_5",
+        "away_matches_known",
+        "away_elo",
+        "away_rest_days",
+        "away_matches_14d",
+        "elo_diff"
+      ],
+      "active_features": [
+        "home_goals_for_avg_5",
+        "home_goals_for_avg_10",
+        "home_goals_against_avg_5",
+        "home_goals_against_avg_10",
+        "home_points_avg_5",
+        "home_points_avg_10",
+        "home_venue_points_avg_5",
+        "home_matches_known",
+        "home_elo",
+        "home_rest_days",
+        "home_matches_14d",
+        "away_goals_for_avg_5",
+        "away_goals_for_avg_10",
+        "away_goals_against_avg_5",
+        "away_goals_against_avg_10",
+        "away_points_avg_5",
+        "away_points_avg_10",
+        "away_venue_points_avg_5",
+        "away_matches_known",
+        "away_elo",
+        "away_rest_days",
+        "away_matches_14d",
+        "elo_diff"
+      ],
+      "dataset_sha256": "515fd369fb5fe47ec4b8871a718e73ad8f255ab73c62d4aecbef4c4bf43ab731",
+      "schema_sha256": "50b0afdd5183c968a838933197192cd88a80090354e318732304ded97b42674b",
+      "code_sha256": "03edd2c8aa467ac58db2cd5b93ceedb8490f2b49bce20faf46b6878bd818dc61",
+      "libraries": {
+        "python": "3.12.10",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.10.0",
+        "xgboost": "3.5.0",
+        "lightgbm": "4.7.0",
+        "matplotlib": "3.11.2"
+      }
+    },
+    "setup_sha256": "3d21f39c486189dccb544d46f7ba368535f25aefeaa2757bc2962142d4488324",
+    "feature_version": "pre_match-1",
+    "schema_sha256": "50b0afdd5183c968a838933197192cd88a80090354e318732304ded97b42674b",
+    "dataset_sha256": "13afd1087f14545aac8ca485c52081e3664161e67e958fdd7b1c0fd9ccbee36b",
+    "features": [
+      "home_goals_for_avg_5",
+      "home_goals_against_avg_5",
+      "home_points_avg_5",
+      "home_matches_known",
+      "home_elo",
+      "home_rest_days",
+      "home_matches_14d",
+      "away_goals_for_avg_5",
+      "away_goals_against_avg_5",
+      "away_points_avg_5",
+      "away_matches_known",
+      "away_elo",
+      "away_rest_days",
+      "away_matches_14d",
+      "elo_diff"
+    ],
+    "libraries": {
+      "python": "3.12.10",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.10.0",
+      "xgboost": "3.5.0",
+      "lightgbm": "4.7.0",
+      "matplotlib": "3.11.2"
+    },
+    "seeds": {
+      "bootstrap": 42,
+      "replicates": 1000
+    },
+    "n": {
+      "test": 1752,
+      "unscored": 0,
+      "blocks": [
+        {
+          "block": "test-2024-08",
+          "n": 125
+        },
+        {
+          "block": "test-2024-09",
+          "n": 174
+        },
+        {
+          "block": "test-2024-10",
+          "n": 153
+        },
+        {
+          "block": "test-2024-11",
+          "n": 167
+        },
+        {
+          "block": "test-2024-12",
+          "n": 199
+        },
+        {
+          "block": "test-2025-01",
+          "n": 185
+        },
+        {
+          "block": "test-2025-02",
+          "n": 196
+        },
+        {
+          "block": "test-2025-03",
+          "n": 165
+        },
+        {
+          "block": "test-2025-04",
+          "n": 203
+        },
+        {
+          "block": "test-2025-05",
+          "n": 185
+        }
+      ]
+    },
+    "metrics": [
+      {
+        "model": "m0",
+        "segment": "all",
+        "metric": "log_loss",
+        "value": 1.0785099191527086,
+        "n": 1752,
+        "low": 1.067479947415117,
+        "high": 1.0888655631120074
+      },
+      {
+        "model": "m0",
+        "segment": "all",
+        "metric": "brier",
+        "value": 0.6535404836533628,
+        "n": 1752,
+        "low": 0.6458438900301784,
+        "high": 0.6608597995991525
+      },
+      {
+        "model": "m0",
+        "segment": "135",
+        "metric": "log_loss",
+        "value": 1.0907649406548907,
+        "n": 380,
+        "low": 1.0719951431279873,
+        "high": 1.1095339419840051
+      },
+      {
+        "model": "m0",
+        "segment": "135",
+        "metric": "brier",
+        "value": 0.6613961285594024,
+        "n": 380,
+        "low": 0.6485567007317847,
+        "high": 0.6746954655793764
+      },
+      {
+        "model": "m0",
+        "segment": "140",
+        "metric": "log_loss",
+        "value": 1.0708915739383833,
+        "n": 380,
+        "low": 1.0473643661900902,
+        "high": 1.095167148659201
+      },
+      {
+        "model": "m0",
+        "segment": "140",
+        "metric": "brier",
+        "value": 0.647553673844923,
+        "n": 380,
+        "low": 0.6306446189377202,
+        "high": 0.664824422418851
+      },
+      {
+        "model": "m0",
+        "segment": "39",
+        "metric": "log_loss",
+        "value": 1.083387959640319,
+        "n": 380,
+        "low": 1.0579286710390834,
+        "high": 1.1087532349082119
+      },
+      {
+        "model": "m0",
+        "segment": "39",
+        "metric": "brier",
+        "value": 0.6574200257524,
+        "n": 380,
+        "low": 0.6400038439686788,
+        "high": 0.6751712155990449
+      },
+      {
+        "model": "m0",
+        "segment": "61",
+        "metric": "log_loss",
+        "value": 1.0514569082588592,
+        "n": 306,
+        "low": 1.0293627170842592,
+        "high": 1.0739296959371267
+      },
+      {
+        "model": "m0",
+        "segment": "61",
+        "metric": "brier",
+        "value": 0.6355265890139562,
+        "n": 306,
+        "low": 0.6204482254352339,
+        "high": 0.6503199317059805
+      },
+      {
+        "model": "m0",
+        "segment": "78",
+        "metric": "log_loss",
+        "value": 1.093747268691402,
+        "n": 306,
+        "low": 1.0635569478417268,
+        "high": 1.1205509873036774
+      },
+      {
+        "model": "m0",
+        "segment": "78",
+        "metric": "brier",
+        "value": 0.6644158706629585,
+        "n": 306,
+        "low": 0.6437575958383718,
+        "high": 0.6840721483007532
+      },
+      {
+        "model": "m0",
+        "segment": "new_teams",
+        "metric": "log_loss",
+        "value": 1.06958471435921,
+        "n": 486,
+        "low": 1.0515098837208754,
+        "high": 1.0884755916696802
+      },
+      {
+        "model": "m0",
+        "segment": "new_teams",
+        "metric": "brier",
+        "value": 0.6478304144528138,
+        "n": 486,
+        "low": 0.6351645821947792,
+        "high": 0.6604794918228064
+      },
+      {
+        "model": "m0",
+        "segment": "all",
+        "metric": "log_loss_calibrated",
+        "value": 1.0780635759984274,
+        "n": 1752,
+        "low": 1.0680252011160984,
+        "high": 1.0875168266576951
+      },
+      {
+        "model": "m0",
+        "segment": "all",
+        "metric": "brier_calibrated",
+        "value": 0.6531304626730928,
+        "n": 1752,
+        "low": 0.6461272269095796,
+        "high": 0.6597425436421649
+      },
+      {
+        "model": "m1",
+        "segment": "all",
+        "metric": "log_loss",
+        "value": 0.98785075370031,
+        "n": 1752,
+        "low": 0.9655877681909564,
+        "high": 1.0101993870695876
+      },
+      {
+        "model": "m1",
+        "segment": "all",
+        "metric": "brier",
+        "value": 0.5889845292284113,
+        "n": 1752,
+        "low": 0.5730946401744695,
+        "high": 0.6042836439031296
+      },
+      {
+        "model": "m1",
+        "segment": "135",
+        "metric": "log_loss",
+        "value": 0.9821363410799318,
+        "n": 380,
+        "low": 0.9298112662944177,
+        "high": 1.0337938647265916
+      },
+      {
+        "model": "m1",
+        "segment": "135",
+        "metric": "brier",
+        "value": 0.5885947038466982,
+        "n": 380,
+        "low": 0.551393407261914,
+        "high": 0.6233078806221403
+      },
+      {
+        "model": "m1",
+        "segment": "140",
+        "metric": "log_loss",
+        "value": 0.9783016588329333,
+        "n": 380,
+        "low": 0.9263789663151104,
+        "high": 1.0317764187469818
+      },
+      {
+        "model": "m1",
+        "segment": "140",
+        "metric": "brier",
+        "value": 0.5808851922898909,
+        "n": 380,
+        "low": 0.5452185241515884,
+        "high": 0.6178509673445329
+      },
+      {
+        "model": "m1",
+        "segment": "39",
+        "metric": "log_loss",
+        "value": 0.9808182327078301,
+        "n": 380,
+        "low": 0.9219285980547919,
+        "high": 1.0334431856296682
+      },
+      {
+        "model": "m1",
+        "segment": "39",
+        "metric": "brier",
+        "value": 0.5850059775605745,
+        "n": 380,
+        "low": 0.5442072130191646,
+        "high": 0.6217941843767889
+      },
+      {
+        "model": "m1",
+        "segment": "61",
+        "metric": "log_loss",
+        "value": 0.9780206787727802,
+        "n": 306,
+        "low": 0.9206044615001636,
+        "high": 1.0294047976086589
+      },
+      {
+        "model": "m1",
+        "segment": "61",
+        "metric": "brier",
+        "value": 0.5795790285488569,
+        "n": 306,
+        "low": 0.5399460245712161,
+        "high": 0.6154675902200845
+      },
+      {
+        "model": "m1",
+        "segment": "78",
+        "metric": "log_loss",
+        "value": 1.0253687071327071,
+        "n": 306,
+        "low": 0.9566900119410767,
+        "high": 1.0925110339769506
+      },
+      {
+        "model": "m1",
+        "segment": "78",
+        "metric": "brier",
+        "value": 0.6138728119846543,
+        "n": 306,
+        "low": 0.5704110989152533,
+        "high": 0.6542774627800931
+      },
+      {
+        "model": "m1",
+        "segment": "new_teams",
+        "metric": "log_loss",
+        "value": 0.9373598892866429,
+        "n": 486,
+        "low": 0.8911459005156699,
+        "high": 0.9889205829742225
+      },
+      {
+        "model": "m1",
+        "segment": "new_teams",
+        "metric": "brier",
+        "value": 0.55529343186197,
+        "n": 486,
+        "low": 0.5233017288632331,
+        "high": 0.5903741686820165
+      },
+      {
+        "model": "m1",
+        "segment": "all",
+        "metric": "log_loss_calibrated",
+        "value": 0.9861290573887413,
+        "n": 1752,
+        "low": 0.9662674548323993,
+        "high": 1.0056276194012177
+      },
+      {
+        "model": "m1",
+        "segment": "all",
+        "metric": "brier_calibrated",
+        "value": 0.5881287108923713,
+        "n": 1752,
+        "low": 0.5745950875053484,
+        "high": 0.6014499074891964
+      },
+      {
+        "model": "m2",
+        "segment": "all",
+        "metric": "log_loss",
+        "value": 0.9901548578078705,
+        "n": 1752,
+        "low": 0.9718201700779293,
+        "high": 1.0089969931633735
+      },
+      {
+        "model": "m2",
+        "segment": "all",
+        "metric": "brier",
+        "value": 0.5902243162353048,
+        "n": 1752,
+        "low": 0.577286597155918,
+        "high": 0.6034174626376605
+      },
+      {
+        "model": "m2",
+        "segment": "135",
+        "metric": "log_loss",
+        "value": 0.9874683449488652,
+        "n": 380,
+        "low": 0.947896643536701,
+        "high": 1.0267639610407946
+      },
+      {
+        "model": "m2",
+        "segment": "135",
+        "metric": "brier",
+        "value": 0.589178663731546,
+        "n": 380,
+        "low": 0.5608177122459196,
+        "high": 0.6168211201386116
+      },
+      {
+        "model": "m2",
+        "segment": "140",
+        "metric": "log_loss",
+        "value": 0.9795274076971165,
+        "n": 380,
+        "low": 0.9394498620658255,
+        "high": 1.0235499739905207
+      },
+      {
+        "model": "m2",
+        "segment": "140",
+        "metric": "brier",
+        "value": 0.5815519561301686,
+        "n": 380,
+        "low": 0.5536772347015211,
+        "high": 0.6114306273204719
+      },
+      {
+        "model": "m2",
+        "segment": "39",
+        "metric": "log_loss",
+        "value": 0.9865035678583084,
+        "n": 380,
+        "low": 0.9434462893920479,
+        "high": 1.0267187587485709
+      },
+      {
+        "model": "m2",
+        "segment": "39",
+        "metric": "brier",
+        "value": 0.5887376502804497,
+        "n": 380,
+        "low": 0.5579199064065329,
+        "high": 0.61748072861327
+      },
+      {
+        "model": "m2",
+        "segment": "61",
+        "metric": "log_loss",
+        "value": 0.9718346657870554,
+        "n": 306,
+        "low": 0.9267435203250183,
+        "high": 1.0096329321798256
+      },
+      {
+        "model": "m2",
+        "segment": "61",
+        "metric": "brier",
+        "value": 0.5773714998848212,
+        "n": 306,
+        "low": 0.5447660770083022,
+        "high": 0.6054789493414687
+      },
+      {
+        "model": "m2",
+        "segment": "78",
+        "metric": "log_loss",
+        "value": 1.0295430109703256,
+        "n": 306,
+        "low": 0.969385368781361,
+        "high": 1.0865711191345475
+      },
+      {
+        "model": "m2",
+        "segment": "78",
+        "metric": "brier",
+        "value": 0.616991439298942,
+        "n": 306,
+        "low": 0.5766317301507106,
+        "high": 0.6542133918503099
+      },
+      {
+        "model": "m2",
+        "segment": "new_teams",
+        "metric": "log_loss",
+        "value": 0.9464130790570664,
+        "n": 486,
+        "low": 0.9100441013788849,
+        "high": 0.9819823362264388
+      },
+      {
+        "model": "m2",
+        "segment": "new_teams",
+        "metric": "brier",
+        "value": 0.55982200856669,
+        "n": 486,
+        "low": 0.5346929673984268,
+        "high": 0.5853949243595972
+      },
+      {
+        "model": "m2",
+        "segment": "all",
+        "metric": "log_loss_calibrated",
+        "value": 0.9893259656817026,
+        "n": 1752,
+        "low": 0.9696118749914969,
+        "high": 1.0098419522526454
+      },
+      {
+        "model": "m2",
+        "segment": "all",
+        "metric": "brier_calibrated",
+        "value": 0.5897365756491113,
+        "n": 1752,
+        "low": 0.5759029145340513,
+        "high": 0.6037802566210038
+      },
+      {
+        "model": "m3",
+        "segment": "all",
+        "metric": "log_loss",
+        "value": 0.9903426203640581,
+        "n": 1752,
+        "low": 0.9724450117188256,
+        "high": 1.008077449430418
+      },
+      {
+        "model": "m3",
+        "segment": "all",
+        "metric": "brier",
+        "value": 0.5906036429057131,
+        "n": 1752,
+        "low": 0.5779739678072355,
+        "high": 0.6030280634263493
+      },
+      {
+        "model": "m3",
+        "segment": "135",
+        "metric": "log_loss",
+        "value": 0.9841609968747994,
+        "n": 380,
+        "low": 0.9479938806259581,
+        "high": 1.021028999147625
+      },
+      {
+        "model": "m3",
+        "segment": "135",
+        "metric": "brier",
+        "value": 0.5880786253916979,
+        "n": 380,
+        "low": 0.5618775115173997,
+        "high": 0.6142676226036473
+      },
+      {
+        "model": "m3",
+        "segment": "140",
+        "metric": "log_loss",
+        "value": 0.9800920684802547,
+        "n": 380,
+        "low": 0.9395562715598537,
+        "high": 1.0240581774755555
+      },
+      {
+        "model": "m3",
+        "segment": "140",
+        "metric": "brier",
+        "value": 0.5818872423811099,
+        "n": 380,
+        "low": 0.5541010049163607,
+        "high": 0.6117290896195527
+      },
+      {
+        "model": "m3",
+        "segment": "39",
+        "metric": "log_loss",
+        "value": 0.9860515657363293,
+        "n": 380,
+        "low": 0.9440605623521015,
+        "high": 1.0252309147024674
+      },
+      {
+        "model": "m3",
+        "segment": "39",
+        "metric": "brier",
+        "value": 0.5885856876520956,
+        "n": 380,
+        "low": 0.558527263098823,
+        "high": 0.6164744683237396
+      },
+      {
+        "model": "m3",
+        "segment": "61",
+        "metric": "log_loss",
+        "value": 0.976727835181377,
+        "n": 306,
+        "low": 0.9331888093547436,
+        "high": 1.0135830194718323
+      },
+      {
+        "model": "m3",
+        "segment": "61",
+        "metric": "brier",
+        "value": 0.5805214296977578,
+        "n": 306,
+        "low": 0.5491627933606814,
+        "high": 0.6072779554303958
+      },
+      {
+        "model": "m3",
+        "segment": "78",
+        "metric": "log_loss",
+        "value": 1.02969213561308,
+        "n": 306,
+        "low": 0.9733718569779093,
+        "high": 1.0835710813240562
+      },
+      {
+        "model": "m3",
+        "segment": "78",
+        "metric": "brier",
+        "value": 0.6171517445157917,
+        "n": 306,
+        "low": 0.5800295762762705,
+        "high": 0.6518646158589297
+      },
+      {
+        "model": "m3",
+        "segment": "new_teams",
+        "metric": "log_loss",
+        "value": 0.9478838348025499,
+        "n": 486,
+        "low": 0.9129398523989806,
+        "high": 0.9833369952105304
+      },
+      {
+        "model": "m3",
+        "segment": "new_teams",
+        "metric": "brier",
+        "value": 0.5608581930337558,
+        "n": 486,
+        "low": 0.536442291642511,
+        "high": 0.5859516244130963
+      },
+      {
+        "model": "m3",
+        "segment": "all",
+        "metric": "log_loss_calibrated",
+        "value": 0.9889201140053373,
+        "n": 1752,
+        "low": 0.9696157342706704,
+        "high": 1.008499796619202
+      },
+      {
+        "model": "m3",
+        "segment": "all",
+        "metric": "brier_calibrated",
+        "value": 0.589724477941434,
+        "n": 1752,
+        "low": 0.5760687672634864,
+        "high": 0.6033885450233315
+      },
+      {
+        "model": "m4",
+        "segment": "all",
+        "metric": "log_loss",
+        "value": 0.9885845696591287,
+        "n": 1752,
+        "low": 0.9688999831253402,
+        "high": 1.008533877491981
+      },
+      {
+        "model": "m4",
+        "segment": "all",
+        "metric": "brier",
+        "value": 0.5896005585644376,
+        "n": 1752,
+        "low": 0.5757349877139707,
+        "high": 0.6032605271562982
+      },
+      {
+        "model": "m4",
+        "segment": "135",
+        "metric": "log_loss",
+        "value": 0.9806775030771384,
+        "n": 380,
+        "low": 0.937636693646851,
+        "high": 1.0221760810486924
+      },
+      {
+        "model": "m4",
+        "segment": "135",
+        "metric": "brier",
+        "value": 0.5866379595001888,
+        "n": 380,
+        "low": 0.5549985052093105,
+        "high": 0.6161239541932478
+      },
+      {
+        "model": "m4",
+        "segment": "140",
+        "metric": "log_loss",
+        "value": 0.9770079617565336,
+        "n": 380,
+        "low": 0.9342716555927826,
+        "high": 1.0240569933570798
+      },
+      {
+        "model": "m4",
+        "segment": "140",
+        "metric": "brier",
+        "value": 0.5801847074024837,
+        "n": 380,
+        "low": 0.5512243853401653,
+        "high": 0.6119240917513111
+      },
+      {
+        "model": "m4",
+        "segment": "39",
+        "metric": "log_loss",
+        "value": 0.9905264506808183,
+        "n": 380,
+        "low": 0.9400847567077637,
+        "high": 1.0353993639830543
+      },
+      {
+        "model": "m4",
+        "segment": "39",
+        "metric": "brier",
+        "value": 0.5925249857299337,
+        "n": 380,
+        "low": 0.5578380500790534,
+        "high": 0.6235749517159723
+      },
+      {
+        "model": "m4",
+        "segment": "61",
+        "metric": "log_loss",
+        "value": 0.9796304233789178,
+        "n": 306,
+        "low": 0.9318550209109396,
+        "high": 1.02183186188315
+      },
+      {
+        "model": "m4",
+        "segment": "61",
+        "metric": "brier",
+        "value": 0.5815116824408028,
+        "n": 306,
+        "low": 0.547260742654585,
+        "high": 0.6111508544125686
+      },
+      {
+        "model": "m4",
+        "segment": "78",
+        "metric": "log_loss",
+        "value": 1.0193226424618893,
+        "n": 306,
+        "low": 0.9636790051740447,
+        "high": 1.075071917502949
+      },
+      {
+        "model": "m4",
+        "segment": "78",
+        "metric": "brier",
+        "value": 0.6094297247634596,
+        "n": 306,
+        "low": 0.5736069038858229,
+        "high": 0.6439273639834197
+      },
+      {
+        "model": "m4",
+        "segment": "new_teams",
+        "metric": "log_loss",
+        "value": 0.9410249966966974,
+        "n": 486,
+        "low": 0.8995456453755045,
+        "high": 0.9845079746584849
+      },
+      {
+        "model": "m4",
+        "segment": "new_teams",
+        "metric": "brier",
+        "value": 0.5580779130299532,
+        "n": 486,
+        "low": 0.5289452659364506,
+        "high": 0.5878682078809835
+      },
+      {
+        "model": "m4",
+        "segment": "all",
+        "metric": "log_loss_calibrated",
+        "value": 0.9887978883539756,
+        "n": 1752,
+        "low": 0.9665630325698741,
+        "high": 1.01121268283062
+      },
+      {
+        "model": "m4",
+        "segment": "all",
+        "metric": "brier_calibrated",
+        "value": 0.5895489743565653,
+        "n": 1752,
+        "low": 0.5738768118352048,
+        "high": 0.604744009106879
+      },
+      {
+        "model": "m5",
+        "segment": "all",
+        "metric": "log_loss",
+        "value": 0.990143423550153,
+        "n": 1752,
+        "low": 0.9687489662014924,
+        "high": 1.0111924482598096
+      },
+      {
+        "model": "m5",
+        "segment": "all",
+        "metric": "brier",
+        "value": 0.5907224045487404,
+        "n": 1752,
+        "low": 0.5756754466631053,
+        "high": 0.6052414006058906
+      },
+      {
+        "model": "m5",
+        "segment": "135",
+        "metric": "log_loss",
+        "value": 0.9851276809676697,
+        "n": 380,
+        "low": 0.9380585132760096,
+        "high": 1.0276648280067189
+      },
+      {
+        "model": "m5",
+        "segment": "135",
+        "metric": "brier",
+        "value": 0.5895518812029459,
+        "n": 380,
+        "low": 0.5564467389447861,
+        "high": 0.6186698965297
+      },
+      {
+        "model": "m5",
+        "segment": "140",
+        "metric": "log_loss",
+        "value": 0.979689899064392,
+        "n": 380,
+        "low": 0.9341919359990143,
+        "high": 1.027291351530003
+      },
+      {
+        "model": "m5",
+        "segment": "140",
+        "metric": "brier",
+        "value": 0.582035952771947,
+        "n": 380,
+        "low": 0.5502818334363019,
+        "high": 0.6161795941428061
+      },
+      {
+        "model": "m5",
+        "segment": "39",
+        "metric": "log_loss",
+        "value": 0.9974082616936725,
+        "n": 380,
+        "low": 0.9474866434311685,
+        "high": 1.0408053079035733
+      },
+      {
+        "model": "m5",
+        "segment": "39",
+        "metric": "brier",
+        "value": 0.5960463197742317,
+        "n": 380,
+        "low": 0.5613689156659081,
+        "high": 0.6266492693376229
+      },
+      {
+        "model": "m5",
+        "segment": "61",
+        "metric": "log_loss",
+        "value": 0.9735992610309488,
+        "n": 306,
+        "low": 0.9230128554895969,
+        "high": 1.017836293570042
+      },
+      {
+        "model": "m5",
+        "segment": "61",
+        "metric": "brier",
+        "value": 0.5777164034569656,
+        "n": 306,
+        "low": 0.5423811203299596,
+        "high": 0.6085054924654977
+      },
+      {
+        "model": "m5",
+        "segment": "78",
+        "metric": "log_loss",
+        "value": 1.0168760925771851,
+        "n": 306,
+        "low": 0.9618759088924977,
+        "high": 1.0679977800825273
+      },
+      {
+        "model": "m5",
+        "segment": "78",
+        "metric": "brier",
+        "value": 0.6093576957088048,
+        "n": 306,
+        "low": 0.5723502974579157,
+        "high": 0.6437244799916726
+      },
+      {
+        "model": "m5",
+        "segment": "new_teams",
+        "metric": "log_loss",
+        "value": 0.950074177015627,
+        "n": 486,
+        "low": 0.9145050710837703,
+        "high": 0.9885347912684963
+      },
+      {
+        "model": "m5",
+        "segment": "new_teams",
+        "metric": "brier",
+        "value": 0.5643596938361188,
+        "n": 486,
+        "low": 0.537799593435658,
+        "high": 0.5916148931896932
+      },
+      {
+        "model": "m5",
+        "segment": "all",
+        "metric": "log_loss_calibrated",
+        "value": 0.990559530791966,
+        "n": 1752,
+        "low": 0.9700581567829716,
+        "high": 1.0109213953081246
+      },
+      {
+        "model": "m5",
+        "segment": "all",
+        "metric": "brier_calibrated",
+        "value": 0.5910151993070901,
+        "n": 1752,
+        "low": 0.57648825380711,
+        "high": 0.6050228092653532
+      },
+      {
+        "model": "m6",
+        "segment": "all",
+        "metric": "log_loss",
+        "value": 0.9904212258071131,
+        "n": 1752,
+        "low": 0.9684398453957228,
+        "high": 1.0116385437888005
+      },
+      {
+        "model": "m6",
+        "segment": "all",
+        "metric": "brier",
+        "value": 0.5907194712665492,
+        "n": 1752,
+        "low": 0.5756252162993168,
+        "high": 0.6053010426602533
+      },
+      {
+        "model": "m6",
+        "segment": "135",
+        "metric": "log_loss",
+        "value": 0.9861629085531685,
+        "n": 380,
+        "low": 0.9384277290244183,
+        "high": 1.0294275808625981
+      },
+      {
+        "model": "m6",
+        "segment": "135",
+        "metric": "brier",
+        "value": 0.590272945608875,
+        "n": 380,
+        "low": 0.5558671844691563,
+        "high": 0.6209439322183933
+      },
+      {
+        "model": "m6",
+        "segment": "140",
+        "metric": "log_loss",
+        "value": 0.978198059439392,
+        "n": 380,
+        "low": 0.9317686581034533,
+        "high": 1.027180943321197
+      },
+      {
+        "model": "m6",
+        "segment": "140",
+        "metric": "brier",
+        "value": 0.581110480478452,
+        "n": 380,
+        "low": 0.5486714886598419,
+        "high": 0.6161695994797417
+      },
+      {
+        "model": "m6",
+        "segment": "39",
+        "metric": "log_loss",
+        "value": 0.9982239684246688,
+        "n": 380,
+        "low": 0.9492421747054877,
+        "high": 1.0421923365323338
+      },
+      {
+        "model": "m6",
+        "segment": "39",
+        "metric": "brier",
+        "value": 0.5966675974803398,
+        "n": 380,
+        "low": 0.5624471598335431,
+        "high": 0.628724491012106
+      },
+      {
+        "model": "m6",
+        "segment": "61",
+        "metric": "log_loss",
+        "value": 0.9706929623830138,
+        "n": 306,
+        "low": 0.9190563202487106,
+        "high": 1.017008210189321
+      },
+      {
+        "model": "m6",
+        "segment": "61",
+        "metric": "brier",
+        "value": 0.5750717539427606,
+        "n": 306,
+        "low": 0.5390665030355429,
+        "high": 0.6074401575025766
+      },
+      {
+        "model": "m6",
+        "segment": "78",
+        "metric": "log_loss",
+        "value": 1.0209270107395843,
+        "n": 306,
+        "low": 0.9639593397912452,
+        "high": 1.0741760527839503
+      },
+      {
+        "model": "m6",
+        "segment": "78",
+        "metric": "brier",
+        "value": 0.6114678692705754,
+        "n": 306,
+        "low": 0.5745357312331021,
+        "high": 0.6471381580886436
+      },
+      {
+        "model": "m6",
+        "segment": "new_teams",
+        "metric": "log_loss",
+        "value": 0.9477675030354791,
+        "n": 486,
+        "low": 0.9098352416438604,
+        "high": 0.9867855173153086
+      },
+      {
+        "model": "m6",
+        "segment": "new_teams",
+        "metric": "brier",
+        "value": 0.5623838116188139,
+        "n": 486,
+        "low": 0.5348793215381609,
+        "high": 0.5909024057153287
+      },
+      {
+        "model": "m6",
+        "segment": "all",
+        "metric": "log_loss_calibrated",
+        "value": 0.9906436287879247,
+        "n": 1752,
+        "low": 0.969676539630596,
+        "high": 1.0109489707257164
+      },
+      {
+        "model": "m6",
+        "segment": "all",
+        "metric": "brier_calibrated",
+        "value": 0.5909052001007898,
+        "n": 1752,
+        "low": 0.5763000820926386,
+        "high": 0.6049949715880253
+      },
+      {
+        "model": "m0",
+        "segment": "all",
+        "metric": "goals_mae",
+        "value": 0.9812993495660242,
+        "n": 3504,
+        "low": 0.9568947640674046,
+        "high": 1.0073749147209143
+      },
+      {
+        "model": "m0",
+        "segment": "all",
+        "metric": "goals_rmse",
+        "value": 1.2278481499784815,
+        "n": 3504,
+        "low": 1.1935070843342988,
+        "high": 1.264726556590701
+      },
+      {
+        "model": "m0",
+        "segment": "all",
+        "metric": "goals_deviance",
+        "value": 1.209198911426991,
+        "n": 3504,
+        "low": 1.1636477300603472,
+        "high": 1.2571459520816666
+      },
+      {
+        "model": "m2",
+        "segment": "all",
+        "metric": "goals_mae",
+        "value": 0.9096265919987152,
+        "n": 3504,
+        "low": 0.8851247422178615,
+        "high": 0.933725787721284
+      },
+      {
+        "model": "m2",
+        "segment": "all",
+        "metric": "goals_rmse",
+        "value": 1.151657226252977,
+        "n": 3504,
+        "low": 1.1192229192935472,
+        "high": 1.1834768440670473
+      },
+      {
+        "model": "m2",
+        "segment": "all",
+        "metric": "goals_deviance",
+        "value": 1.0876542443877026,
+        "n": 3504,
+        "low": 1.0462367709891847,
+        "high": 1.1281037320558536
+      },
+      {
+        "model": "m3",
+        "segment": "all",
+        "metric": "goals_mae",
+        "value": 0.9096265919987152,
+        "n": 3504,
+        "low": 0.8851247422178615,
+        "high": 0.933725787721284
+      },
+      {
+        "model": "m3",
+        "segment": "all",
+        "metric": "goals_rmse",
+        "value": 1.151657226252977,
+        "n": 3504,
+        "low": 1.1192229192935472,
+        "high": 1.1834768440670473
+      },
+      {
+        "model": "m3",
+        "segment": "all",
+        "metric": "goals_deviance",
+        "value": 1.0876542443877026,
+        "n": 3504,
+        "low": 1.0462367709891847,
+        "high": 1.1281037320558536
+      }
+    ],
+    "paired_with_m1": {
+      "m0": {
+        "n": 1752,
+        "missing": 0,
+        "value": 0.09065916545239851,
+        "low": 0.07121179891283277,
+        "high": 0.10811329387665895
+      },
+      "m2": {
+        "n": 1752,
+        "missing": 0,
+        "value": 0.002304104107560402,
+        "low": -0.006773019198123528,
+        "high": 0.010715612106377842
+      },
+      "m3": {
+        "n": 1752,
+        "missing": 0,
+        "value": 0.002491866663747951,
+        "low": -0.006698980149589497,
+        "high": 0.011447392976360495
+      },
+      "m4": {
+        "n": 1752,
+        "missing": 0,
+        "value": 0.0007338159588185791,
+        "low": -0.005147338045343973,
+        "high": 0.0067990395093066695
+      },
+      "m5": {
+        "n": 1752,
+        "missing": 0,
+        "value": 0.002292669849842926,
+        "low": -0.004803598439381421,
+        "high": 0.009548589586785072
+      },
+      "m6": {
+        "n": 1752,
+        "missing": 0,
+        "value": 0.0025704721068030094,
+        "low": -0.00454765641210156,
+        "high": 0.009611941062242035
+      }
+    },
+    "champion_minus_m0": {
+      "n": 1752,
+      "missing": 0,
+      "value": -0.09065916545239851,
+      "low": -0.10811329387665895,
+      "high": -0.07121179891283277
+    },
+    "retirement_command": null,
+    "coverage": {
+      "home_goals_for_avg_5": {
+        "train": 0.8658269441401971,
+        "validation": 0.9823059360730594,
+        "test": 0.990296803652968
+      },
+      "home_goals_for_avg_10": {
+        "train": 0.731106243154436,
+        "validation": 0.9634703196347032,
+        "test": 0.9788812785388128
+      },
+      "home_goals_against_avg_5": {
+        "train": 0.8658269441401971,
+        "validation": 0.9823059360730594,
+        "test": 0.990296803652968
+      },
+      "home_goals_against_avg_10": {
+        "train": 0.731106243154436,
+        "validation": 0.9634703196347032,
+        "test": 0.9788812785388128
+      },
+      "home_points_avg_5": {
+        "train": 0.8658269441401971,
+        "validation": 0.9823059360730594,
+        "test": 0.990296803652968
+      },
+      "home_points_avg_10": {
+        "train": 0.731106243154436,
+        "validation": 0.9634703196347032,
+        "test": 0.9788812785388128
+      },
+      "home_venue_points_avg_5": {
+        "train": 0.7316538882803943,
+        "validation": 0.9628995433789954,
+        "test": 0.9771689497716894
+      },
+      "home_matches_known": {
+        "train": 1.0,
+        "validation": 1.0,
+        "test": 1.0
+      },
+      "home_elo": {
+        "train": 1.0,
+        "validation": 1.0,
+        "test": 1.0
+      },
+      "home_rest_days": {
+        "train": 0.9463307776560789,
+        "validation": 0.9731735159817352,
+        "test": 0.9726027397260274
+      },
+      "home_matches_14d": {
+        "train": 1.0,
+        "validation": 1.0,
+        "test": 1.0
+      },
+      "away_goals_for_avg_5": {
+        "train": 0.8658269441401971,
+        "validation": 0.980593607305936,
+        "test": 0.9868721461187214
+      },
+      "away_goals_for_avg_10": {
+        "train": 0.7322015334063526,
+        "validation": 0.9623287671232876,
+        "test": 0.9754566210045662
+      },
+      "away_goals_against_avg_5": {
+        "train": 0.8658269441401971,
+        "validation": 0.980593607305936,
+        "test": 0.9868721461187214
+      },
+      "away_goals_against_avg_10": {
+        "train": 0.7322015334063526,
+        "validation": 0.9623287671232876,
+        "test": 0.9754566210045662
+      },
+      "away_points_avg_5": {
+        "train": 0.8658269441401971,
+        "validation": 0.980593607305936,
+        "test": 0.9868721461187214
+      },
+      "away_points_avg_10": {
+        "train": 0.7322015334063526,
+        "validation": 0.9623287671232876,
+        "test": 0.9754566210045662
+      },
+      "away_venue_points_avg_5": {
+        "train": 0.7316538882803943,
+        "validation": 0.9628995433789954,
+        "test": 0.9771689497716894
+      },
+      "away_matches_known": {
+        "train": 1.0,
+        "validation": 1.0,
+        "test": 1.0
+      },
+      "away_elo": {
+        "train": 1.0,
+        "validation": 1.0,
+        "test": 1.0
+      },
+      "away_rest_days": {
+        "train": 0.9468784227820373,
+        "validation": 0.9726027397260274,
+        "test": 0.9726027397260274
+      },
+      "away_matches_14d": {
+        "train": 1.0,
+        "validation": 1.0,
+        "test": 1.0
+      },
+      "elo_diff": {
+        "train": 1.0,
+        "validation": 1.0,
+        "test": 1.0
+      }
+    },
+    "fallbacks": [],
+    "outputs": {
+      "report.md": "c299e980afa41d18bbba1d5a91d3e24e2d524e4e3485c7ad347c073eee4d13e8",
+      "log_loss.png": "9bd4c1e781ef549f6f31d828042b338fa5c4c67cf679163ea295e6711d0abf85",
+      "calibration.png": "fbd4752d60a24afedc297c7a1c39384b5637fbe894866c258c2364e35190ea2b",
+      "model_card_m0.md": "de4c3e8f870f44e577bcc446600ad770330702814aa369ec21f2a540a41deb51",
+      "model_card_m1.md": "ba631219f2635b87352cab58b32a34d1a7ad3265ec48b21f4f974316773c44f4",
+      "model_card_m2.md": "87f40a8199e974743c7e7eaa856832a7dd69255981ffbaa135c8d435a6cdf22b",
+      "model_card_m3.md": "323654c59bc2101e2d6c5fc9ddb9d90ff836197fca25d50bd556a66e596234dd",
+      "model_card_m4.md": "fab86ad469e9f5ae3cb7ec4ae252a1f4f4e2d9975189205db7176e84bd905e65",
+      "model_card_m5.md": "6f38741e71ba390ab4fa0149555830ce87f7062affb182c2a8d7c605a4898774",
+      "model_card_m6.md": "ae7ff70d381bcce5a7fb22d0947f704f4bb00031600fb37fc15b3527758912b1",
+      "artifacts/predictions.csv": "fcc1642198cf6246da0a015d9f4288ab579b2875c670643436d217efab127268",
+      "artifacts/params/m0/tuning-2023-01.json": "f833dee7acd992cb881f3d0004f20551b92f62b806ae8680e7797905207c3b91",
+      "artifacts/params/m0/tuning-2023-02.json": "942e2a740e0be74cc8a60e2c583dbc36ba0beea413442b2b1e464a5325f8679f",
+      "artifacts/params/m0/tuning-2023-03.json": "79b15d999ee0e61381ff160f0fd19a4d722d86a2c14e2c48bc050510cd40a0a2",
+      "artifacts/params/m0/tuning-2023-04.json": "b90b15eb692b1cc9f1eb58cc7a17d111fb7f4a624bf88534fd3d6dbf393c2861",
+      "artifacts/params/m0/tuning-2023-05.json": "1ec857aab9afd388c78e66e6cd568c1b215a78dbfe579790f60ef4e17663f059",
+      "artifacts/params/m0/tuning-2023-06.json": "ee355cdd0d80a3c05a4c5b46935b50f7033a576082eeb16ab6cf5c7246a9832e",
+      "artifacts/params/m0/comparison-2023-08.json": "18dd0247c11121434868ac2b9c1518369f61b4e72244dc4f7a8398d53ed431a5",
+      "artifacts/params/m0/comparison-2023-09.json": "2b5ac16eaa22975bc8e16b910175e3c30fe40b20c3e05cb87adbf80c5ffe5b74",
+      "artifacts/params/m0/comparison-2023-10.json": "ff8d50c6c528a22fa0ac6ddd4931e57f808ed690b7c7b8891cdcf7e98ca5235e",
+      "artifacts/params/m0/comparison-2023-11.json": "5a0d9c114e628ad171a8c7237f344fdc04637af597e95a696db5195d68c17980",
+      "artifacts/params/m0/comparison-2023-12.json": "571c9939022143abd55489f29f75b25c131b59555e42b4ec3c24520566dc1787",
+      "artifacts/params/m0/comparison-2024-01.json": "482dcedf3960bc1da1ed9ad9c45e0279254ef17f0ab5be00d0725d3ef3aa0015",
+      "artifacts/params/m0/comparison-2024-02.json": "9ef632913bd38d29250504380577979590391545ce145b720a77c151a04e676b",
+      "artifacts/params/m0/comparison-2024-03.json": "093647ea83af90ded508eb136aa71da26fc56067d7a5a36c02b98a28458e4603",
+      "artifacts/params/m0/comparison-2024-04.json": "f24fa9674c3df0e7597ca219fe59ae793dbecf37fc65260b4d3336f708ff02bb",
+      "artifacts/params/m0/comparison-2024-05.json": "0443ca03d8baa83afec259ff693d1b56db81a8595b0041e11f2528472318beb1",
+      "artifacts/params/m0/comparison-2024-06.json": "10ee007aab7312c0d09735d5d5912f784e98e289226551567107dcd887cd6187",
+      "artifacts/params/m0/test-2024-08.json": "a06c5e83a3f18b5377f7e4cdd88ad741a62baf37a745d73daeaafbc39762fe8e",
+      "artifacts/params/m0/test-2024-09.json": "ebb5f6d78c412de5425b883e0e76807d816dcfb329892cf66ca9870d2ddcad38",
+      "artifacts/params/m0/test-2024-10.json": "e080e71acd7bcf03f89a232737f8d14c7b811d57775b677f5d5f35efbd213179",
+      "artifacts/params/m0/test-2024-11.json": "713a823516de1a16a2bd2797c380739ccca5a78131171aa6094f02b5257c1a3a",
+      "artifacts/params/m0/test-2024-12.json": "aed2d7e0cb23bdcf9c24880fa48a5a02db086b34c55f82d7a64f70ab542145d0",
+      "artifacts/params/m0/test-2025-01.json": "77de25bf1b626d50e1ecb7b8e7fcc8ebc4c70839c9bbe52ca858066d29b96631",
+      "artifacts/params/m0/test-2025-02.json": "df65ad5fb300160990d80dd5591e855a58ae69adce83393bee6a65829570700a",
+      "artifacts/params/m0/test-2025-03.json": "7ee01d012086632d76c7210ceb04e2cb00c9e0ab02e708a4380bc84209450811",
+      "artifacts/params/m0/test-2025-04.json": "b80dc359683879545862a22990b9d7f1a7f4abed232b1e553c4ddb909516e965",
+      "artifacts/params/m0/test-2025-05.json": "284be91d4c2712dc4d8ea02f51beb34028e66ea00d172b57857ff3f4744508e2",
+      "artifacts/params/m1/tuning-2023-01.json": "e62ac4b002eb33c324d1662da46b6ef0ed783e7d17a7d9448a20a287b3f75d0f",
+      "artifacts/params/m1/tuning-2023-02.json": "f51940e9e1f1be772a60d085d4efb9be2b4fb7e8fabc9e5a9ac298055d53a6f9",
+      "artifacts/params/m1/tuning-2023-03.json": "ff9ea770fee96dc075496968a50e6f7aa4861aab747f3bf4f36d368d4418fa1c",
+      "artifacts/params/m1/tuning-2023-04.json": "5513c9af6de22557ada53e1003ee7f6c6f9341083f9bcb3028306bc4bf8fe519",
+      "artifacts/params/m1/tuning-2023-05.json": "d9fa2364be5e7704caf2dfa1022165a031355af88e886b3b65f54c200eedb752",
+      "artifacts/params/m1/tuning-2023-06.json": "99fa912bebfab9180071ef9203aa7268b999d9777e83f12f2e374df76e18e7e8",
+      "artifacts/params/m1/comparison-2023-08.json": "d9a5f2d4650bd338b872562599b932b1666551f83fcd141cd26dce248aae4df4",
+      "artifacts/params/m1/comparison-2023-09.json": "fc7177124ebf34e9aacd599a85f274cfdf644b8366eb31a0fb2e3750a468895b",
+      "artifacts/params/m1/comparison-2023-10.json": "1d701df8878025a292f38639326c8f665aa12c57e8db049f90f81c7b8705fba5",
+      "artifacts/params/m1/comparison-2023-11.json": "a24857c791eb7d04e38121a7fb6cbd5c2f15dfa7b0e85a2b5c363a6684962586",
+      "artifacts/params/m1/comparison-2023-12.json": "d3373f174d22cf8bf1b3b4942cd6bdad18c5999cbc524a351ba2edca81d932c3",
+      "artifacts/params/m1/comparison-2024-01.json": "667216837e185b84976dc53514eb30babca0ba768310139d5beac045bb7ede6a",
+      "artifacts/params/m1/comparison-2024-02.json": "be18bf7653f3641ca9510aa34b2dc84d2cab3405cffd9c11fc36a33d8e0759b8",
+      "artifacts/params/m1/comparison-2024-03.json": "384834e8498759116e6f0596cbe3922414cde10b3117e828a1f7f7a012396721",
+      "artifacts/params/m1/comparison-2024-04.json": "9558e3fc992657a1e960a4e3b4c39b36223a4472de9f1c81ffcf670f393298ac",
+      "artifacts/params/m1/comparison-2024-05.json": "5fa3bc34c071f47a3bb34130a7dc0155115f80c3475533ae87583c88c46453e3",
+      "artifacts/params/m1/comparison-2024-06.json": "6e80c3e784ebe92bd15ae39de0a5ae3808abb6281d0985a41d42b809a6da93ec",
+      "artifacts/params/m1/test-2024-08.json": "fa0b527e4d06f4ed52ac1f928dc0fb9bfeace521f5430d915f278f7929e4e675",
+      "artifacts/params/m1/test-2024-09.json": "849be4cde46cc4814edf273c5ac0cdbb3bf9cef2753d28bc6f6cdfe83ace6426",
+      "artifacts/params/m1/test-2024-10.json": "19bfae35d64100507793154c880d0785674a83de473d988e6652fa1cf89a4b78",
+      "artifacts/params/m1/test-2024-11.json": "5127324e534dc5a2fd1c6c301f37c4898d563db2fee61eea5e85813c54fe93f3",
+      "artifacts/params/m1/test-2024-12.json": "7b5691ec11b6bd109b9bb926001146e79e5d2a98b571103f8f3d78a9501fd09b",
+      "artifacts/params/m1/test-2025-01.json": "ee4e74532abe06c8b08880118826413dafd81ddd1cdc48de55880be7f4e82f1a",
+      "artifacts/params/m1/test-2025-02.json": "a76f1d7ca98590b261797c905176fd43a598549bf404f1cb0f776a25680659df",
+      "artifacts/params/m1/test-2025-03.json": "fceafc521c8999590f50f3173e6e22de2edef51f2c57e6e85b71e6953550bb07",
+      "artifacts/params/m1/test-2025-04.json": "fdc587557a6dbd054342de77d9ab8d432ff2592fe813eb818f672ef543e02ee0",
+      "artifacts/params/m1/test-2025-05.json": "6467788cf66626d4fcca05e9992529f8a61c9a23b506379f1dc01bc2b1f0d645",
+      "artifacts/params/m2/tuning-2023-01.json": "f58b3b550721c91aee2c6a8a879e1ab34cc61b9efa7487a6690132c6edc0c85d",
+      "artifacts/params/m2/tuning-2023-02.json": "0e20c4a0b32de87929782ec12e313278573c977e3e1a0a260e397b06d4369adc",
+      "artifacts/params/m2/tuning-2023-03.json": "261cf0c20f4e715411789b99559327504c9d2b1f63c9a27ccdfa5fc9c983f437",
+      "artifacts/params/m2/tuning-2023-04.json": "d2e10bfd87e85f052a25e566eec51beb2b4f76aca06bc25f5e1fb3efb87f4549",
+      "artifacts/params/m2/tuning-2023-05.json": "ea63b44ead8b890fe06848dda07762dc690247d8d10cf0ade1706670f0ea3cb5",
+      "artifacts/params/m2/tuning-2023-06.json": "bc71eec56174a89a536eac0b0a4b78ca77ff163d5cd147e939ab3ecbebafd53c",
+      "artifacts/params/m2/comparison-2023-08.json": "df3d9c8715a47c8104c9cdbc5854b87649d3a37ef30febc5cc3b9a61d583adf3",
+      "artifacts/params/m2/comparison-2023-09.json": "6f4f5f3fc59b10f7d0c96ef9e8f89aecd7fee05508321764a76fda96dc230f7e",
+      "artifacts/params/m2/comparison-2023-10.json": "ea06d27ab0bc1fccc4e6040212e56bd34d5c24e353c4af10261b5e3f9156ce22",
+      "artifacts/params/m2/comparison-2023-11.json": "0111da8afc7db9a16a49c9986e3fb26628b071589fc44db24b791ab4475ee02c",
+      "artifacts/params/m2/comparison-2023-12.json": "679583927396004e77bf83cc9581be06ca4df59143757832846165990b05bb74",
+      "artifacts/params/m2/comparison-2024-01.json": "ca6476c129979b58d22a4f17d0cd91696b92990bb854d836aaec5be8a4f9d71b",
+      "artifacts/params/m2/comparison-2024-02.json": "b1eed1429851e03cc369215990d8c03af61420ed9b4a2a053fca5444c86a2f15",
+      "artifacts/params/m2/comparison-2024-03.json": "964a536533c2e4163067df75269736300c7ee897bdb40724c86ebaafe7f504ee",
+      "artifacts/params/m2/comparison-2024-04.json": "494e6a0989c0623b1056d27c33a3e93768e511db19767a239f46442badfc837a",
+      "artifacts/params/m2/comparison-2024-05.json": "08f0d67a7ea2987da9422eb133391e6756f997d39e2488851b3817adb806c2f7",
+      "artifacts/params/m2/comparison-2024-06.json": "9703ec8d628299a815f10ceb20e52b194281de65b1f542117acb978f1b0dd875",
+      "artifacts/params/m2/test-2024-08.json": "93778664b658f1d0bc9a960332e16a744c2801eb171215564a9e7e5c363aed29",
+      "artifacts/params/m2/test-2024-09.json": "09de4ec0a36a896b172c93afc2accf6aac8539e34ab854af21cb9139de45f61f",
+      "artifacts/params/m2/test-2024-10.json": "df5bf871d18cd594943097f126dd8e060e802034b7cf2c83eab512930e4ddb9b",
+      "artifacts/params/m2/test-2024-11.json": "127058272c5b834483f8b4dcdb2e62388566bee3038a4eae31c228cebad6afd4",
+      "artifacts/params/m2/test-2024-12.json": "40943db297ac441ac16a3cae82dafc9ccf69a7328ccad43fdf9ff5f5cebdd3b5",
+      "artifacts/params/m2/test-2025-01.json": "fee851798d334cece55e5c842d86fa6f46b46bfded9db42fef0e141220234e43",
+      "artifacts/params/m2/test-2025-02.json": "41b3708c41df7188d199a119cf1552ce5785051f60c5db1fe82eb13eb93d2156",
+      "artifacts/params/m2/test-2025-03.json": "c61c38953d1f08f0956220dcfa2f21122f692b74190f247f28ddccbab997a227",
+      "artifacts/params/m2/test-2025-04.json": "0093cccb7c3142f93b56d7fa6db896a61ab1a828f37b99d799bdf17a43bdf42c",
+      "artifacts/params/m2/test-2025-05.json": "30e6e164320b8a9c23846a1b4647be74a3d95b16629c059d8ed7ceab2d13368d",
+      "artifacts/params/m3/tuning-2023-01.json": "e9bcaf4a08c1d79429b15310edb459299f98de2e46d222593b32caf54c877b12",
+      "artifacts/params/m3/tuning-2023-02.json": "5ede41b3ab4ca3db97b00a9d3237c86a65ba92aeaed2e0915bffcaa09f38e1a0",
+      "artifacts/params/m3/tuning-2023-03.json": "b7c41dcf5f13c751da5eb35369ac8f41fb817fea62b672948e8f8f71f42807b1",
+      "artifacts/params/m3/tuning-2023-04.json": "d9c6ef4f26f1aff1d2a3e72fd5e408bcdcd8f81ca1284b247d2eaf0fa35f0141",
+      "artifacts/params/m3/tuning-2023-05.json": "5643ccfbeceacdd53c1cf0cc2499a56fa9e59611df85f8c5a64197db2b5ff744",
+      "artifacts/params/m3/tuning-2023-06.json": "6e339cd6da273665117f724a461782fcf5948aa66647f77c50508bc648a9f722",
+      "artifacts/params/m3/comparison-2023-08.json": "7d0087faac9c40ff7666f79b915a3bac18c3e9a354c06b53ee17f53680da1f02",
+      "artifacts/params/m3/comparison-2023-09.json": "1bf1ee4a1f1c9bfbd4d8a3915b297d6a8646594430f8d46e8dfb53d25e39f8d5",
+      "artifacts/params/m3/comparison-2023-10.json": "7747b2d8de6cf8d43441a1965a01c1a801f431962dc8c414481ff07ae7560c04",
+      "artifacts/params/m3/comparison-2023-11.json": "0f913c36ba493866105d1e739c60f035744decc6af3979d1975964d5a83c6a54",
+      "artifacts/params/m3/comparison-2023-12.json": "f2f230e292a9598169bb65136129ea69ce3a86541d8b1a28d999e90b4ab01840",
+      "artifacts/params/m3/comparison-2024-01.json": "124dc180a5120ab7deb850fa86a293cb1801491b355b3a2c2716483feb10f528",
+      "artifacts/params/m3/comparison-2024-02.json": "8df2c9efca04e35ac632f3907dcba73935bf4a41e091a39bb964256515160f3c",
+      "artifacts/params/m3/comparison-2024-03.json": "a163e1ac737438552acf49139bc0ba373a898325c493b88062f15453685d23e0",
+      "artifacts/params/m3/comparison-2024-04.json": "272712d4ad6d84b341775ab91a53f9602383200f9a8075416406a60346b4d579",
+      "artifacts/params/m3/comparison-2024-05.json": "c54878c09b6e5e3deb448304dca292a693a733aade5ebc3f28701483d077154a",
+      "artifacts/params/m3/comparison-2024-06.json": "5b0d784e3a5f8e6f744901d133e80d13d9a1d08bb19de8d8b0c1537b623e6834",
+      "artifacts/params/m3/test-2024-08.json": "f3018895ef1982f35e9f17f96a5654cd2f494c885531457b3bc69e504487ee3f",
+      "artifacts/params/m3/test-2024-09.json": "fd36c3953df8809544315a8dbe9327db07853a65ae2aa26221d41935c4a5e91b",
+      "artifacts/params/m3/test-2024-10.json": "950ff0cb9241ac1895778f83f37fbaa60df02b81b911cd1695215f4631c5c70a",
+      "artifacts/params/m3/test-2024-11.json": "cf540182ab0ee6860d2c4433f45e0dc2f300de0582bbf14a31f0defda43554be",
+      "artifacts/params/m3/test-2024-12.json": "f74c7feb233d4f3172de2a8947f9cecff6914dc414ade48f795996e6c852b8dd",
+      "artifacts/params/m3/test-2025-01.json": "ace5e03039efaa7586cbca044b4efe56d199ab6586f87d8ab692c761798a3ece",
+      "artifacts/params/m3/test-2025-02.json": "422ed97ddc02ce6b7258e2821d46cd7db1cea60e54d25e2febb7fd1eb95b70bd",
+      "artifacts/params/m3/test-2025-03.json": "76e8b77a0b62cb9128e36e8a548cca19706590be98d38c89122402e84a0ae8a3",
+      "artifacts/params/m3/test-2025-04.json": "63319c45a2e45db4c1065e5b1410d34df92f332a5392a6fb5dcc8502848e5b2b",
+      "artifacts/params/m3/test-2025-05.json": "05d9ae9c94c8259393b01a0ab524fe01f47dfa9a7d3164d8d8ca082c4f9f185f",
+      "artifacts/params/m4/tuning-2023-01.json": "e25c6af5a7e832f5ba4b60c0cf6f6f8cfcc46a834036de7d4e65a441c219a23f",
+      "artifacts/params/m4/tuning-2023-02.json": "6127a48b03b52526b1f69269b6be97fa00bde87ac1498d0f825b3540826e6619",
+      "artifacts/params/m4/tuning-2023-03.json": "a2fa5d8a40e83838da15b159017f2da54568672f4a5004cfec7daaa2399a4df2",
+      "artifacts/params/m4/tuning-2023-04.json": "081e550f8da6b1b2b594e59951caa7b6043873a1472a41a9f43f42914917147f",
+      "artifacts/params/m4/tuning-2023-05.json": "c2110cf3a582573de51187728b9c4e82ba8f95895fd04435a07eec3de4dbc612",
+      "artifacts/params/m4/tuning-2023-06.json": "a8a36b60a7bb82378c3dc21db987525917b96d4bd58177ac260046825b5b7e7c",
+      "artifacts/params/m4/comparison-2023-08.json": "4454471dac769db399cc4e62bfc6d43aac17b4ee0a8cff157e94666dfabc86cf",
+      "artifacts/params/m4/comparison-2023-09.json": "9bfa165dcc865d30b10a8ee8439c9918d853d739935e5bda71a01321734befe8",
+      "artifacts/params/m4/comparison-2023-10.json": "5c6ad69925a9b4c1ff15dfa747dc922eda5233a797f7e205d2b99f00e9f93534",
+      "artifacts/params/m4/comparison-2023-11.json": "059973a814712aec204f8b2505687f1bbd614305f78cf4f6682e34841f6234d2",
+      "artifacts/params/m4/comparison-2023-12.json": "014bdc640bc456e7f2a20f7cfc42f156626c22dd303704ad753e58ac8c442149",
+      "artifacts/params/m4/comparison-2024-01.json": "3dc756d9198a12a1b4b9f2288144fe99d18caec3a353410fd360e0911c8bc597",
+      "artifacts/params/m4/comparison-2024-02.json": "b630befd8dacb8499795b536fc4e4f142b2537e8fe9adb879c9da7e292ed3be7",
+      "artifacts/params/m4/comparison-2024-03.json": "3a0b2cbbbaa3eb4cc744e3957a97547b2b92c79de0197afff86ef6ef99e8276e",
+      "artifacts/params/m4/comparison-2024-04.json": "0235c6c2e99f57496dcf32d94deb9a7c6d7698d82b19526e2439bcb1b14f3c21",
+      "artifacts/params/m4/comparison-2024-05.json": "3cd3766dbbeb4f83c9d3dcdda791b811c2ce19657b9bfbc321854636c52d9f76",
+      "artifacts/params/m4/comparison-2024-06.json": "33038fc907fdd50a82a43f879ca24eaebd710d0426b2ea86cda43b4c302e925a",
+      "artifacts/params/m4/test-2024-08.json": "fc11afbd4dadaef37da3fcb10e66d0b2a89a86e80c54eba61d22dee623069566",
+      "artifacts/params/m4/test-2024-09.json": "b0c009e255a64deed50177be9b6678f2c4e5c69bd6f55f622ad51742c2cf3df8",
+      "artifacts/params/m4/test-2024-10.json": "83f605e7fe03ee71bc507804296e2235a46558ece06f2cc567b2b5c6a25bafa3",
+      "artifacts/params/m4/test-2024-11.json": "ccc7d934d970a8a9a4603c8f8406a7a1c17ac1b13bcaeeb5c0baf6cfcf684226",
+      "artifacts/params/m4/test-2024-12.json": "8d22902d30a26910e9f1b5f9000b17bdddfe676641edfb973c7618473963ae75",
+      "artifacts/params/m4/test-2025-01.json": "7bf90518d64ee4e090faac7976ceba5100830aa0f5166b16fc90e64e07d3ead9",
+      "artifacts/params/m4/test-2025-02.json": "4172171055b43740a8e7183e987146d01f1b684b24d36b0811e759f16944a77c",
+      "artifacts/params/m4/test-2025-03.json": "ae4ebcb4b21e23b86bcd38c6c42e2b93f7bd87fb16613506e342fea4e22d9366",
+      "artifacts/params/m4/test-2025-04.json": "8dcbdbcde8992e62d248d17aa5c18ff6be4fdc8821c7df51b465be0d516eaf2a",
+      "artifacts/params/m4/test-2025-05.json": "9f6a12e6c1bb335f6bae3c8b602f378b0f87d91a1a65c25eae467a8a16f0b3c9",
+      "artifacts/params/m5/tuning-2023-01.json": "a41abb351d2aac84a5a0b1eeade320b0e02c51d0e0097215e9dc1b9bb5d95913",
+      "artifacts/params/m5/tuning-2023-02.json": "a6fbbf0b67e46ec63656875362dcdfe08cf0a927a5c869b3d3d3c5c691df4866",
+      "artifacts/params/m5/tuning-2023-03.json": "3b5714b3e1df91cdc7b8dadfe72be320d550f12f197546e676ba67cb3347bd17",
+      "artifacts/params/m5/tuning-2023-04.json": "0221449cd26716f77353c0eb0673f3d921cd90e2b292f0f8c4fb32684cd3f6ba",
+      "artifacts/params/m5/tuning-2023-05.json": "22a4517055c05cb243c1bc40e8312ba4ae0da865f98702716d4e882b142fbbd3",
+      "artifacts/params/m5/tuning-2023-06.json": "e6b235c680171b1e7d2520daac081c0f1750076849a078dc200dc7cf52f6a35e",
+      "artifacts/params/m5/comparison-2023-08.json": "0322f2cad27a555e4f4fa6e8b07f93048242132148cc93a7a59d789bd9701a29",
+      "artifacts/params/m5/comparison-2023-09.json": "dcf497c154264ae6911b3ffdbe406ad21cf82e0ad2330e0252bf505598a4ba3b",
+      "artifacts/params/m5/comparison-2023-10.json": "0f22a6565ea9173b2b50a2ec9d086e4b90fdf187ada2205dcc5751f6d67fd946",
+      "artifacts/params/m5/comparison-2023-11.json": "17eb09d5ec89d0a1408210bc24163073acd0d8df6bcbc88f58f9fbb9d7a73cb6",
+      "artifacts/params/m5/comparison-2023-12.json": "0ea93e229f75e39a6393a403c08e2691900262e60f44de9d5a496f5d9a27bf73",
+      "artifacts/params/m5/comparison-2024-01.json": "6be4430e4e0a440269baa6bedcde9cf70de1467ed13a057b1407918c362770f9",
+      "artifacts/params/m5/comparison-2024-02.json": "e8e44a78b8e46f65498b991dc36638e0035f5ee9afcdc5377a00c731ac21a46f",
+      "artifacts/params/m5/comparison-2024-03.json": "0331350f7900a5f3d3c9b3f615ae783ad301a57667be6f6fae0ecffd7ced2b3d",
+      "artifacts/params/m5/comparison-2024-04.json": "a4013ec362502d88ce55dc17b5c03abca529f5a3b46937df1905ca4f19563fdd",
+      "artifacts/params/m5/comparison-2024-05.json": "91e326b460fa54e1d9c45ddeed02248c964569985f404f9ae2f47ad91dadf150",
+      "artifacts/params/m5/comparison-2024-06.json": "940d1339f09d1475046a2edd27ff061c5c266f75f0c605ee909cc174212f24a9",
+      "artifacts/params/m5/test-2024-08.json": "b0c8454722233de3d38484faf1afff11688f6d5befb4ded474b84e9891d462e2",
+      "artifacts/params/m5/test-2024-09.json": "88f36a714f5425acdb8a18f1b25bc31fb889b48eb84900e95117f8c8f1254301",
+      "artifacts/params/m5/test-2024-10.json": "971935a74072bae3d25a6bd28a7e429bdfbdaf05b871cb75b7d674b2250ffe5c",
+      "artifacts/params/m5/test-2024-11.json": "f45981dd1bafc10d1e8753fa730730dfaf67f11dd301d62bd23ac364bb9c7dac",
+      "artifacts/params/m5/test-2024-12.json": "268c603d86c91190825567a6d7f60c9d1a5b11669b044900f6828d64b1163a8a",
+      "artifacts/params/m5/test-2025-01.json": "e06d5fad4306c93423e98338ccfaca50a5adb6c7520bdaf620a51c4f2f7f0cc9",
+      "artifacts/params/m5/test-2025-02.json": "82a67ed29755e423617e0f9b712a940751bc5e03ceaab5d7eb1ce07e14950836",
+      "artifacts/params/m5/test-2025-03.json": "ba34c087a6c31c4767646a62eb775f8438d2aac1555245b2bcb616c2d0d47e08",
+      "artifacts/params/m5/test-2025-04.json": "e0cb42f07bf2bb3be1b5585bcf448288392d6df4b2a67fa8ba1da846bfd0be64",
+      "artifacts/params/m5/test-2025-05.json": "f7d1ff5095b9d7db7cf48caae99328603a3c5b6d810fa12a4530c76f170b46f0",
+      "artifacts/params/m6/tuning-2023-01.json": "94ac70d94b8f3d5ddeba99add77233c3ef148318d1c09ed45b980ad021fe58ea",
+      "artifacts/params/m6/tuning-2023-02.json": "871c5223a3ee004021161bde5f328fbf0369ac891f09b26df10c84b8dfb75ab7",
+      "artifacts/params/m6/tuning-2023-03.json": "9586355e38c53fddd3e5be801b137ca1a3c926736cdb935611434706913bc895",
+      "artifacts/params/m6/tuning-2023-04.json": "e226c5dcad11a881b8c252c9d800d97a5554d6dec144ab01fab1f846e20eafee",
+      "artifacts/params/m6/tuning-2023-05.json": "601728e24738139e987b94d1e7e2e3134f4a0471cbecc350e57c2ab756c165cf",
+      "artifacts/params/m6/tuning-2023-06.json": "121265ec96f14b48b0b76c264b3acc41869bc96a575f7975b188e5a836387d28",
+      "artifacts/params/m6/comparison-2023-08.json": "73d2a393a6dc39a627cacb72cafc9e0e9214209f7c38b3df635f9c7f9abc2085",
+      "artifacts/params/m6/comparison-2023-09.json": "cd50cd46e6eddc2ff416cd5b6be94a15a2eb9d53ce4fae1951adf0485850e622",
+      "artifacts/params/m6/comparison-2023-10.json": "a12cde82cfbe0c67b9b89ee6ec81f009ec2a665236331f286d1c151be08b0b64",
+      "artifacts/params/m6/comparison-2023-11.json": "6a04ca3046936931930aa5477642860505e6496e6fd83745a9390b8084c31f46",
+      "artifacts/params/m6/comparison-2023-12.json": "807f5c1e3c8d88800b91909d3425a83a8c30526e564b9d398e295b10a7a010a0",
+      "artifacts/params/m6/comparison-2024-01.json": "da7b9fcb672c8bbb961b339eba34ef0ff8c608de12628cc7cbf7bf3169fd61f5",
+      "artifacts/params/m6/comparison-2024-02.json": "d4ac695de9c79d4299545078b32efc6dfd494ed2506495e3d0d20f533b0a1e9c",
+      "artifacts/params/m6/comparison-2024-03.json": "d96b9e20f2c03cc35cb78067e26da7a3f184f0220fd73bab943427fdc94aff79",
+      "artifacts/params/m6/comparison-2024-04.json": "9a2014bdcfca1e1a52d188a8917dc6c677bcf3c41e4ecd2e752fbddabc76a55f",
+      "artifacts/params/m6/comparison-2024-05.json": "2aebf485be4376d3df9922b9a8afd8d952fa6e1d7b492a42fd1caf0a303c6630",
+      "artifacts/params/m6/comparison-2024-06.json": "81d4eaf724b29095042cc75c730105865c6da87161e193b77cd76733c110d130",
+      "artifacts/params/m6/test-2024-08.json": "125119f1504184d5337c59b17c7d983798d61cb2b3f2a5974ec96eb2e7009b27",
+      "artifacts/params/m6/test-2024-09.json": "54ac61f8b6a0a56048a6d9270b1b910c9c663a31a1ac8cbbd63b1c743f3acc35",
+      "artifacts/params/m6/test-2024-10.json": "50967f7080f320d1f6e5c15f8a75dae231c3a63db83ff8f4259257e4920651e4",
+      "artifacts/params/m6/test-2024-11.json": "e7745650373b09246b76aea16956d50edb77886c3bfb984a821dfcccab86b3ad",
+      "artifacts/params/m6/test-2024-12.json": "c67b06410c614cb6d6480d01493124e58682705bcbdbce8fab4ce7bd6df7163e",
+      "artifacts/params/m6/test-2025-01.json": "fcf9f5a14f69fd3d2ba94c6cdc2bb54de3b32161b597996a91eb8c238680bba9",
+      "artifacts/params/m6/test-2025-02.json": "b4567502634e7ef71ff4772c7edc31aad9107c4b909280f1dd94f9db7d09949a",
+      "artifacts/params/m6/test-2025-03.json": "975282ca757c286c7d13aa0aa656f8bc420e26cd830ce9538a36d4f9d0993e6d",
+      "artifacts/params/m6/test-2025-04.json": "d14b74281c6397d7ed9e928cda6e5f641784e982df5c307e7e044848246e49fc",
+      "artifacts/params/m6/test-2025-05.json": "905818542a0166d1117c53b8db41affc587c4c7547d17950cef2b6bce9f2c211"
+    }
+  },
+  "content_sha256": "5451ab1c4d51f7db457c26f237ae526de382af832ed100fd6827fce134b56a94",
+  "generated_at": "2026-12-24T23:36:32.504886+00:00"
+}

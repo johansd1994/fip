@@ -30,7 +30,8 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Comparar XGBoost y LightGBM con M1 Elo.
 - [x] Crear el registro de modelos y el historial de MLflow; M1 Elo es el campeón.
 - [x] Construir la evaluación final y probarla con datos sintéticos.
-- [ ] Autorizar la apertura de 2024/25 (sigue sin abrir; migración 0011 sin aplicar a la base principal) y publicar la evaluación final.
+- [x] Autorizar la apertura de 2024/25 y ejecutar la evaluación final: M1 Elo mejora a M0 y se mantiene ([reporte](../reports/s06-final/report.md)).
+- [ ] Revisar y aceptar S06; autorizar el diseño de S07.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |
