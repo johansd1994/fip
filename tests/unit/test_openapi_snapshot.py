@@ -2,7 +2,7 @@
 
 import pytest
 
-from football_api import examples, schemas
+from football_api import schemas
 from football_api.main import app
 from ops.scripts.export_openapi import SNAPSHOT, render
 
@@ -15,6 +15,9 @@ OPERATIONS = {
     "/api/v1/fixtures/{fixture_id}": "getFixture",
     "/api/v1/teams": "listTeams",
     "/api/v1/teams/{team_id}/metrics": "getTeamMetrics",
+    "/api/v1/fixtures/{fixture_id}/predictions": "getFixturePredictions",
+    "/api/v1/models": "listModels",
+    "/api/v1/models/{model_version}/metrics": "getModelMetrics",
 }
 
 
@@ -40,15 +43,28 @@ def test_operations_and_errors_are_declared():
     assert "HTTPValidationError" not in app.openapi()["components"]["schemas"]
 
 
-@pytest.mark.parametrize(
-    ("model", "value"),
-    [
-        (schemas.LeagueCollection, examples.LEAGUES),
-        (schemas.FixtureCollection, examples.FIXTURES),
-        (schemas.FixtureDetail, examples.FIXTURE),
-        (schemas.TeamCollection, examples.TEAMS),
-        (schemas.TeamMetrics, examples.TEAM_METRICS),
-    ],
-)
-def test_examples_match_their_schema(model, value):
-    assert model.model_validate(value).model_dump(mode="json") == value
+MODELS = {
+    "listLeagues": schemas.LeagueCollection,
+    "listFixtures": schemas.FixtureCollection,
+    "getFixture": schemas.FixtureDetail,
+    "listTeams": schemas.TeamCollection,
+    "getTeamMetrics": schemas.TeamMetrics,
+    "getFixturePredictions": schemas.FixturePredictions,
+    "listModels": schemas.ModelCollection,
+    "getModelMetrics": schemas.ModelMetrics,
+}
+
+
+@pytest.mark.parametrize("operation", MODELS)
+def test_examples_match_their_schema(operation):
+    """As published: a null must still be there, not only in the source dict."""
+    [published] = [
+        item["get"]
+        for item in app.openapi()["paths"].values()
+        if item["get"]["operationId"] == operation
+    ]
+    content = published["responses"]["200"]["content"]["application/json"]
+    assert content["examples"]
+    for found in content["examples"].values():
+        value = found["value"]
+        assert MODELS[operation].model_validate(value).model_dump(mode="json") == value

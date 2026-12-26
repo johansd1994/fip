@@ -1,16 +1,20 @@
-"""Migration 0012 and publication. All data is synthetic."""
+"""Migration 0012, publication and the two new read adapters. All data is synthetic."""
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from alembic import command
+from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import DBAPIError
 
+from football_api import dependencies
+from football_api.main import app
 from src.adapters.db.model_registry import PostgresModelRegistry
 from src.adapters.db.prediction_store import PostgresPredictionStore
-from src.application.model_registry import RegistryError
+from src.adapters.db.read_engine import create_read_engine
+from src.application.model_registry import RegistryError, promote
 from src.application.ports import ModelMetric, PublishedPrediction
 from tests.fake_registry import version
 from tests.fixture_rows import fixture_row
@@ -104,6 +108,12 @@ def test_publishing_is_idempotent_and_dry_runs_write_nothing(seeded):
     assert store.publish(again, write=True) == 0
 
 
+def test_a_rehearsal_refuses_a_repeated_prediction(seeded):
+    rows = [published(seeded), published(seeded)]
+    with pytest.raises(RegistryError, match="repetida"):
+        PostgresPredictionStore(seeded).publish(rows, write=False)
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -188,3 +198,82 @@ def test_migration_0012_is_reversible_but_keeps_predictions(
     command.upgrade(config, "head")
     assert "predictions" not in tables and "season_openings" in tables
     assert "predictions" in inspect(seeded).get_table_names(schema="ml")
+
+
+@pytest.fixture
+def client(seeded):
+    reader = create_read_engine(seeded.url.render_as_string(hide_password=False))
+    app.dependency_overrides[dependencies.get_engine] = lambda: reader
+    yield TestClient(app, base_url="http://127.0.0.1")
+    app.dependency_overrides.clear()
+    reader.dispose()
+
+
+def test_predictions_over_http(seeded, client):
+    ids = {external: found[0] for external, found in matches(seeded).items()}
+
+    def get(external, **params):
+        response = client.get(
+            f"/api/v1/fixtures/{ids[external]}/predictions", params=params
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    assert get(1000)["unavailable_reason"] == "no_champion"
+    earlier = published(seeded, "m3-a")
+    later = replace(
+        earlier,
+        cutoff_at=earlier.cutoff_at + timedelta(minutes=30),
+        probabilities=(0.2, 0.3, 0.5),
+    )
+    PostgresPredictionStore(seeded).publish(
+        [published(seeded), later, earlier], write=True
+    )
+    promote(
+        PostgresModelRegistry(seeded),
+        "m1-a",
+        "prueba",
+        against_rule=False,
+        check=lambda found: None,
+    )
+    elo = get(1000)["prediction"]
+    assert elo["model_version"] == "m1-a" and elo["is_champion"] is True
+    assert elo["probabilities"] == {"home": 0.5, "draw": 0.3, "away": 0.2}
+    assert elo["expected_goals"] is None and elo["joint_distribution"] is None
+    poisson = get(1000, model_version="m3-a")["prediction"]
+    # Two cutoffs for one match: the later one.
+    assert poisson["probabilities"]["home"] == 0.2
+    assert poisson["joint_distribution"]["matrix"] == [[0.4, 0.2], [0.2, 0.1]]
+    assert poisson["joint_distribution"]["tail"] == 0.1
+    assert poisson["warnings"] == ["rho_clipped"]
+    assert get(1001)["unavailable_reason"] == "outside_published_period"
+    assert get(2000)["unavailable_reason"] == "competition_not_modelled"
+    for path in (
+        "/api/v1/fixtures/999999999/predictions",
+        f"/api/v1/fixtures/{ids[1000]}/predictions?model_version=nada",
+        "/api/v1/models/nada/metrics",
+    ):
+        assert client.get(path).status_code == 404
+
+
+def test_models_over_http(seeded, client):
+    first = client.get("/api/v1/models", params={"limit": 1}).json()
+    assert [m["id"] for m in first["items"]] == ["m1-a"]
+    assert first["source"] == ["api_football"]
+    assert first["freshness"]["status"] == "closed" and first["as_of"]
+    params = {"limit": 1, "cursor": first["next_cursor"]}
+    second = client.get("/api/v1/models", params=params).json()
+    assert [m["id"] for m in second["items"]] == ["m3-a"]
+    assert second["next_cursor"] is None
+    [loss] = first["items"][0]["log_loss"]
+    assert loss["split"] == "validation" and loss["value"] == LOSS.value
+
+    body = client.get("/api/v1/models/m1-a/metrics").json()
+    assert len(body["metrics"]) == 2
+    params = {"split": "test", "segment": "new_teams"}
+    [row] = client.get("/api/v1/models/m1-a/metrics", params=params).json()["metrics"]
+    assert row["value"] is None and row["n"] == 0
+    params = {"split": "test' OR '1'='1"}
+    assert (
+        client.get("/api/v1/models/m1-a/metrics", params=params).json()["metrics"] == []
+    )

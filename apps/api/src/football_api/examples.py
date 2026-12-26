@@ -17,7 +17,24 @@ _MATCH = {
 }
 
 
+# FastAPI drops every null when it encodes the document, examples included.
+_NULL = "__null__"
+
+
+def _swap(value, old, new):
+    if isinstance(value, dict):
+        return {key: _swap(item, old, new) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_swap(item, old, new) for item in value]
+    return new if value == old else value
+
+
+def restore_nulls(schema: dict) -> dict:
+    return _swap(schema, _NULL, None)
+
+
 def example(value: dict) -> dict:
+    value = _swap(value, None, _NULL)
     content = {"examples": {"synthetic": {"summary": "Sintético", "value": value}}}
     return {200: {"content": {"application/json": content}}}
 
@@ -127,4 +144,82 @@ TEAM_METRICS = {
     ],
     "coverage": {"fixtures": 1, "with_metrics": 1, "with_shots": 0, "with_xg": 0},
     **_META,
+}
+
+PREDICTION = {
+    "fixture_id": 100,
+    "prediction": {
+        "model_version": "m2-sintetico",
+        "family": "m2",
+        "is_champion": False,
+        "phase": "pre_match",
+        "cutoff_at": "2023-08-12T13:00:00Z",
+        "kickoff_at": _MATCH["kickoff_at"],
+        "evaluation_split": "validation",
+        "probabilities": {"home": 0.5, "draw": 0.3, "away": 0.2},
+        "expected_goals": {"home": 1.5, "away": 1.0},
+        "expected_goals_unavailable_reason": None,
+        # A toy grid: real ones have at least eight goals a side.
+        "joint_distribution": {
+            "model_version": "m2-sintetico",
+            "family": "m2",
+            "rho": 0.0,
+            "matrix": [[0.2, 0.2], [0.3, 0.2]],
+            "tail": 0.1,
+        },
+        "joint_distribution_unavailable_reason": None,
+        "feature_version": "pre_match-1",
+        "warnings": [],
+        "provenance": {
+            "block": "comparison-2023-08",
+            "evaluation_sha256": "0" * 64,
+            "params_sha256": "1" * 64,
+            "from_registered_artifact": True,
+        },
+        "published_at": _OBSERVED,
+    },
+    "unavailable_reason": None,
+}
+
+_LOG_LOSS = {
+    "split": "validation",
+    "segment": "all",
+    "metric": "log_loss",
+    "value": 1.0,
+    "n": 10,
+    "low": 0.9,
+    "high": 1.1,
+}
+_MODEL = {
+    "id": "m2-sintetico",
+    "family": "m2",
+    "target": "result_90",
+    "phase": "pre_match",
+    "state": "candidate",
+    "chosen_by_rule": False,
+    "feature_version": "pre_match-1",
+    "evaluation_sha256": "0" * 64,
+    "code_revision": "0" * 40,
+    "created_at": _OBSERVED,
+    "log_loss": [_LOG_LOSS],
+}
+MODELS = {
+    "items": [_MODEL],
+    "next_cursor": None,
+    **_META,
+}
+MODEL_METRICS = {
+    "model": _MODEL,
+    "metrics": [
+        _LOG_LOSS,
+        {
+            "split": "test",
+            "segment": "new_teams",
+            "metric": "brier",
+            "value": None,
+            "n": 0,
+            "low": None,
+            "high": None,
+        },
+    ],
 }

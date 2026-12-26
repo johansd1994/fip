@@ -1,9 +1,9 @@
 # Sprint 07 — Plan de pruebas
-Entrega 1 ejecutada el 2026-12-26 (ver [review](REVIEW.md)); el resto, sin ejecutar. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
+Entregas 1 y 2 ejecutadas el 2026-12-26 (ver [review](REVIEW.md)); el resto, sin ejecutar. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
 | Caso | Tipo de comprobación | Pasos / evidencia | Resultado |
 |---|---|---|---|
-| A07-01 | Endpoints conforman OpenAPI | Pruebas valid/404/422/503/pagination/freshness/nullable. | PARCIAL: rutas de la entrega 1 pasan |
-| A07-02 | Predicciones versionadas | Inputs cutoff/filter correctos, fallback/no model explícitos. | PENDING |
+| A07-01 | Endpoints conforman OpenAPI | Pruebas valid/404/422/503/pagination/freshness/nullable. | PARCIAL: rutas de las entregas 1 y 2 pasan |
+| A07-02 | Predicciones versionadas | Inputs cutoff/filter correctos, fallback/no model explícitos. | Entrega 2: pasa en bases de prueba |
 | A07-03 | Job idempotente y seguro | Mismo key no duplica, tipo no autorizado rechazado; sin URLs/paths arbitrarios. | PENDING |
 | A07-04 | Performance medida y secrets no expuestos | p95 y hardware, CORS/SQL injection test, response redaction. | PARCIAL: rutas de la entrega 1 |
 ## Checks transversales
@@ -21,3 +21,12 @@ Entrega 1 ejecutada el 2026-12-26 (ver [review](REVIEW.md)); el resto, sin ejecu
 | `tests/unit/test_api.py` | Válido, 404, 422, 503, 500, paginación, límites, `null`, `Host`, CORS, id de solicitud y registro sin datos sensibles (puertos falsos) |
 | `tests/unit/test_openapi_snapshot.py` | OpenAPI al día, errores declarados y ejemplos válidos |
 | `tests/integration/test_api_queries.py` | PostgreSQL: empates de inicio, filtros, `as_of`, inyección SQL, sólo lectura, tiempo máximo, base caída y métricas sin tiros ni xG |
+
+## Casos de la entrega 2
+| Archivo | Qué comprueba |
+|---|---|
+| `tests/unit/test_publish.py` | Sólo comparación y test; sin calibrar; goles y matriz sólo donde existen; procedencia; ensayo; nada se publica con manifest, CSV, parámetros, artefacto, versión o registro de apertura que no coincidan |
+| `tests/unit/test_api_predictions.py` | Campeón y otra versión, motivos sin predicción, 404, 422, `null`, modelos, métricas, cursor y que la API no carga librerías de ML |
+| `tests/integration/test_predictions.py` | Migración 0012 y su downgrade, restricciones, sólo inserción, idempotencia, partido cambiado y rutas con PostgreSQL |
+| `tests/integration/test_final_command.py` | `final` y `publish` de extremo a extremo: cada probabilidad servida igual a la del CSV |
+| `tests/unit/test_api.py`, `test_openapi_snapshot.py` | Correcciones de la entrega 1: ejemplos publicados con `null`, marcos propios y SQLSTATE en el registro, `/ready` y el pool |

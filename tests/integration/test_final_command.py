@@ -1,5 +1,8 @@
 """`models final` on a test database. All data is synthetic."""
 
+import csv
+import json
+
 import pytest
 from sqlalchemy import Engine, event
 
@@ -7,8 +10,11 @@ from src.adapters.db.eda_queries import read_only
 from src.adapters.db.feature_store import read_inputs, read_labels
 from src.adapters.db.gold_store import refresh_team_match_metrics
 from src.adapters.db.model_registry import PostgresModelRegistry
+from src.adapters.db.prediction_queries import PostgresPredictionQueries
+from src.adapters.db.read_engine import create_read_engine
 from src.adapters.db.season_openings import PostgresOpeningLedger
 from src.analytics.cohort import Opening
+from src.application.queries.predictions import GetPrediction
 from src.pipelines.features.build import load_schema
 from src.pipelines.models import cli, final
 from src.pipelines.models.boosting import write_boosting
@@ -165,3 +171,68 @@ def test_rehearse_fail_open_and_repeat(
     code, printed = run(*opening)
     assert code == 1 and "distinto" in printed
     assert ledger.history("2024")[-1].content_sha256 is None
+
+
+def test_publish_serves_exactly_what_the_evaluation_wrote(
+    engine, settings, prepared, tmp_path, capsys  # noqa: F811
+):
+    champion, root = prepared
+
+    def run(*arguments):
+        capsys.readouterr()
+        code = cli.main(list(arguments), settings=settings)
+        output = capsys.readouterr()
+        return code, output.out + output.err
+
+    where = ["--registry", str(root)]
+    folders = ["--out", str(tmp_path / "final"), "--artifacts", str(tmp_path / "art")]
+    reason = ["--reason", "prueba"]
+    promote = ["promote", "--version", champion.version_id, "--against-rule"]
+    assert run(*promote, *reason, *where)[0] == 0
+    opening = ["final", "--open-season", "2024", *reason, *where, *folders]
+    code, printed = run(*opening)
+    assert code == 0, printed
+
+    publish = ["publish", *where, *folders]
+    code, printed = run(*publish)
+    assert code == 0 and "Ensayo" in printed, printed
+    assert query(engine, "SELECT count(*) AS n FROM ml.predictions")[0]["n"] == 0
+    with (tmp_path / "art" / "predictions.csv").open(encoding="utf-8", newline="") as f:
+        written = list(csv.DictReader(f))
+    expected = [r for r in written if not r["block"].startswith("tuning")]
+    code, printed = run(*publish, "--write")
+    assert code == 0 and f"Publicadas: {len(expected)} nuevas" in printed, printed
+    code, printed = run(*publish, "--write")
+    assert code == 0 and "Publicadas: 0 nuevas" in printed, printed
+
+    content = json.loads((tmp_path / "final" / "manifest.json").read_text("utf-8"))
+    ids = {
+        m: v["version_id"] for m, v in content["content"]["setup"]["versions"].items()
+    }
+    reader = create_read_engine(settings.database_url)
+    serve = GetPrediction(PostgresPredictionQueries(reader))
+    for row in expected:
+        found = serve.execute(int(row["fixture_id"]), ids[row["model"]]).prediction
+        shares = found.probabilities
+        assert [shares.home, shares.draw, shares.away] == [
+            float(row[k]) for k in ("p_home", "p_draw", "p_away")
+        ]
+        goals = found.expected_goals
+        assert (goals is None) == (row["expected_home"] == "")
+        if goals:
+            assert goals.home == float(row["expected_home"])
+        assert (found.joint_distribution is None) == (row["omitted"] == "")
+        if found.joint_distribution:
+            assert found.joint_distribution.tail == float(row["omitted"])
+        test = row["block"].startswith("test")
+        assert found.provenance.from_registered_artifact is not test
+        assert found.cutoff_at.isoformat() == row["cutoff"]
+    for tuned in (r for r in written if r["block"].startswith("tuning")):
+        found = serve.execute(int(tuned["fixture_id"]), ids[tuned["model"]])
+        assert found.prediction is None
+        assert found.unavailable_reason == "outside_published_period"
+    reader.dispose()
+
+    (tmp_path / "art" / "predictions.csv").write_bytes(b"tampered")
+    code, printed = run(*publish, "--write")
+    assert code == 1 and "predictions.csv" in printed

@@ -86,7 +86,7 @@ Escribe en la base principal las predicciones de la evaluación final para servi
 2. Ensayo: `uv run python -m src.pipelines.models.cli publish`. Debe anunciar 24.528 nuevas.
 3. `uv run python -m src.pipelines.models.cli publish --write`. Repetirlo inserta 0.
 
-Lee `reports/s06-final`, `artifacts/final` y `artifacts/registry` (opciones `--out`, `--artifacts`, `--registry`). Si algo no coincide con su hash o con la base, no publica nada.
+Lee `reports/s06-final`, `artifacts/final` y `artifacts/registry` (opciones `--out`, `--artifacts`, `--registry`). Tras una corrida nueva de `final`, cuyo reporte queda en `reports/generated/final`, añade `--out reports/generated/final`. Si algo no coincide con su hash o con la base, no publica nada.
 
 La interfaz de MLflow es opcional y sólo local, con la telemetría apagada (Git Bash):
 

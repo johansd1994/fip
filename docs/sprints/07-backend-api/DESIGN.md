@@ -115,3 +115,14 @@ El detalle observable está en el [contrato](../../api/01-contract.md).
 - **Frescura:** se calcula en la aplicación; margen fijo de 24 horas.
 - **Sin índices ni migraciones:** los tiempos medidos cumplen el objetivo.
 - **Sello de temporadas:** las consultas nuevas leen 2024/25; `COHORT` no cambió y los módulos de features, entrenamiento y reportes no usan estas consultas.
+
+## Precisiones de implementación (entrega 2)
+El detalle observable está en el [contrato](../../api/01-contract.md).
+
+- **Publicación:** `models publish` (ensayo; `--write` escribe). Exige que el manifest coincida con su hash y sea la última corrida terminada en `ml.season_opening_results`; que `predictions.csv` y cada archivo de parámetros coincidan con el manifest; que las siete versiones estén registradas con el mismo artefacto; y que cada partido tenga en la base la misma liga, temporada y fecha de inicio (la de alguna de sus revisiones). Una sola transacción. Una fila ya guardada con otros valores detiene toda la publicación; con los mismos, conserva su primera procedencia.
+- **Procedencia:** los bloques de 2023/24 usan parámetros byte a byte iguales a los del artefacto registrado; los de 2024/25 son reajustes mensuales con los hiperparámetros congelados y no están en ningún artefacto registrado. Cada fila guarda `block`, `params_sha256` y `from_registered_artifact`.
+- **Matriz de marcadores:** se calcula al publicar, con `score_matrix`, y se guarda. El diseño decía calcularla al servir, pero la función necesita NumPy y SciPy, que una petición no debe cargar. `rho` sale de los parámetros del bloque (recortado como al predecir) y la matriz debe reproducir las probabilidades del CSV.
+- **Migración 0012:** sólo `ml.predictions`. `metadata.jobs` tendrá su propia migración en la entrega 4.
+- **Modelos:** `/models` no tiene filtros `target` ni `phase` (sólo existe un valor de cada uno) y `/models/{id}/metrics` no pagina.
+- **`features`:** se entrega `feature_version`; los valores de las features no se publican.
+- **Base sin la 0012:** la ruta de predicciones responde 500.

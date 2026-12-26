@@ -37,6 +37,7 @@ Season = Annotated[str, StringConstraints(max_length=20), _NoNul]
 Provider = Annotated[str, StringConstraints(max_length=40), _NoNul]
 Status = Annotated[str, StringConstraints(max_length=10), _NoNul]
 Search = Annotated[str, StringConstraints(max_length=100), _NoNul]
+VersionId = Annotated[str, StringConstraints(max_length=100), _NoNul]
 _INSTANT = "Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z."
 _SEASON = "Año inicial de la temporada, por ejemplo 2023."
 
@@ -102,6 +103,19 @@ class TeamQuery(PageQuery):
 
 class MetricQuery(RangeQuery):
     season: Season | None = Field(None, description=_SEASON)
+
+
+class PredictionQuery(Query):
+    model_version: VersionId | None = Field(
+        None, description="Versión registrada; por defecto, el campeón."
+    )
+
+
+class MetricsQuery(Query):
+    split: Provider | None = Field(None, description="validation o test.")
+    segment: Provider | None = Field(
+        None, description="all, new_teams o id de liga del proveedor."
+    )
 
 
 class Response(BaseModel):
@@ -269,3 +283,99 @@ class TeamMetrics(Meta):
     kpis: Kpis
     series: list[MatchMetrics]
     coverage: MetricCoverage
+
+
+class Outcomes(Response):
+    home: float
+    draw: float
+    away: float
+
+
+class Goals(Response):
+    home: float
+    away: float
+
+
+class JointDistribution(Response):
+    model_version: str = Field(description="La distribución es de este modelo.")
+    family: str
+    rho: float
+    matrix: list[list[float]] = Field(
+        description="matrix[local][visitante]: probabilidad de ese marcador."
+    )
+    tail: float = Field(description="Masa que queda fuera de la matriz.")
+
+
+class Provenance(Response):
+    block: str = Field(description="Bloque mensual de la evaluación.")
+    evaluation_sha256: str = Field(description="Hash de la evaluación final.")
+    params_sha256: str = Field(description="Hash de los parámetros del bloque.")
+    from_registered_artifact: bool = Field(
+        description="false: los parámetros son un reajuste mensual de la evaluación "
+        "y no están en el artefacto registrado de la versión."
+    )
+
+
+class Prediction(Response):
+    model_version: str
+    family: str
+    is_champion: bool
+    phase: str
+    cutoff_at: datetime = Field(description="Instante de la información usada.")
+    kickoff_at: datetime = Field(description="Inicio conocido al evaluar.")
+    evaluation_split: str = Field(description="validation (2023/24) o test (2024/25).")
+    probabilities: Outcomes = Field(description="A 90 minutos, sin calibrar.")
+    expected_goals: Goals | None
+    expected_goals_unavailable_reason: str | None = Field(
+        description="model_does_not_estimate_goals."
+    )
+    joint_distribution: JointDistribution | None
+    joint_distribution_unavailable_reason: str | None = Field(
+        description="model_does_not_estimate_goals o model_without_score_matrix."
+    )
+    feature_version: str
+    warnings: list[str] = Field(description="Avisos de la evaluación.")
+    provenance: Provenance
+    published_at: datetime
+
+
+class FixturePredictions(Response):
+    fixture_id: int
+    prediction: Prediction | None
+    unavailable_reason: str | None = Field(
+        description="competition_not_modelled, outside_published_period o no_champion."
+    )
+
+
+class Metric(Response):
+    split: str
+    segment: str
+    metric: str
+    value: float | None
+    n: int = Field(description="Partidos medidos.")
+    low: float | None
+    high: float | None
+
+
+class Model(Response):
+    id: str
+    family: str
+    target: str
+    phase: str
+    state: str = Field(description="candidate, champion o retired.")
+    chosen_by_rule: bool
+    feature_version: str
+    evaluation_sha256: str
+    code_revision: str
+    created_at: datetime
+    log_loss: list[Metric]
+
+
+class ModelCollection(Meta):
+    items: list[Model]
+    next_cursor: str | None
+
+
+class ModelMetrics(Response):
+    model: Model
+    metrics: list[Metric]

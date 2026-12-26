@@ -24,7 +24,7 @@ Con la instalación inicial ya hecha. Abre Docker Desktop, espera a que termine 
 
 ```bash
 docker compose up -d postgres
-uv run python -m uvicorn football_api.main:app --host 127.0.0.1 --port 8000 --reload --app-dir apps/api/src
+uv run python -m uvicorn football_api.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir apps/api/src --reload-dir src --app-dir apps/api/src
 ```
 
 **Terminal 2: frontend**
@@ -97,6 +97,13 @@ La evaluación final de 2024/25 tiene su comando. Sin opciones sólo ensaya y no
 ```bash
 uv run python -m src.pipelines.models.cli final               # ensayo
 uv run python -m src.pipelines.models.cli final --open-season 2024 --reason "motivo"
+```
+
+La API sirve las predicciones de esa evaluación cuando se publican en la base (migración 0012). Sin `--write` sólo comprueba ([pasos](docs/operations/01-local-setup.md#publicar-predicciones)):
+
+```bash
+uv run python -m src.pipelines.models.cli publish           # ensayo
+uv run python -m src.pipelines.models.cli publish --write
 ```
 
 Para boosting, `track` y `register` necesitan `--out reports/generated/boosting` (`register`, además, `--artifacts artifacts/boosting`). `promote` exige `--against-rule` para un modelo que la regla no eligió. `predict --model mX [--out … --artifacts …]` sigue leyendo una carpeta de evaluación.

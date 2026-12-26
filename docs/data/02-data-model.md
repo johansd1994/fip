@@ -66,7 +66,7 @@ erDiagram
 | ml.model_promotions | promotion_id identity; sólo se agrega (trigger) | target, phase, previous_version_id nullable, version_id, kind promotion/rollback, reason no vacío, against_rule, promoted_at. Implementada en 0010 |
 | ml.season_openings | opening_id identity; sólo se agrega (trigger) | season, reason no vacío, repeat_reason nullable, code_revision, setup_sha256, champion_version_id (FK), opened_at. Se confirma antes de leer la temporada. Implementada en 0011 |
 | ml.season_opening_results | opening_id (PK y FK); sólo se agrega (trigger) | content_sha256 de la corrida terminada, completed_at. Implementada en 0011 |
-| ml.predictions | prediction_id | fixture, snapshot_id, model_version_id, generated_at, phase, cutoff_at, probabilities JSONB, expected_goals, distribution/tail, coverage, revision/supersedes |
+| ml.predictions | prediction_id identity; única por fixture_id + version_id + cutoff_at; sólo se agrega (triggers; TRUNCATE sólo si está vacía) | fixture_id y version_id (FK), cutoff_at < kickoff_at, p_home/p_draw/p_away en [0,1] que suman 1 (sin calibrar), expected_home/away nullable ≥ 0, rho + score_matrix JSONB + tail (los tres o ninguno), warnings, block, params_sha256, from_registered_artifact, evaluation_sha256, published_at. Implementada en 0012 |
 | graph.graph_snapshots | graph_id | team/fixture optional, graph_type, directed, window_start/end, as_of, algorithm_version, source, input_hash, n_nodes/edges |
 | graph.graph_nodes | graph_id + node_id | player_id/team_id, position coords nullable, metadata |
 | graph.graph_edges | graph_id + source_node + target_node + edge_type | weight, count, definition; FK both nodes in same graph |

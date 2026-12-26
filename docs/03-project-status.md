@@ -34,7 +34,9 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Revisar y aceptar S06; autorizar el diseño de S07.
 - [x] Aprobar el diseño de S07.
 - [x] S07, entrega 1: base común, ligas, partidos y equipos (implementada, pendiente de revisión).
-- [ ] S07, entregas 2 a 4: predicciones y modelos, detalle y datos, trabajos y cierre.
+- [x] S07, entrega 2: predicciones y modelos (implementada, pendiente de revisión).
+- [ ] Autorizar la migración 0012 y la publicación en la base principal.
+- [ ] S07, entregas 3 y 4: detalle y datos, trabajos y cierre.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |

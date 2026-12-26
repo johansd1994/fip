@@ -100,8 +100,16 @@ class PostgresPredictionStore:
                 for row in connection.execute(text(_STORED), versions).mappings()
             }
             new = []
+            seen = set()
             for record in map(_record, rows):
-                before = stored.get(tuple(record[c] for c in _KEY))
+                key = tuple(record[c] for c in _KEY)
+                if key in seen:
+                    raise RegistryError(
+                        f"La predicción del partido {record['fixture_id']} con "
+                        f"{record['version_id']} está repetida: no se publica nada."
+                    )
+                seen.add(key)
+                before = stored.get(key)
                 if before is None:
                     new.append(record)
                 elif before != tuple(record[c] for c in _VALUES):

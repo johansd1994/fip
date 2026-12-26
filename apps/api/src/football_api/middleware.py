@@ -12,6 +12,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from football_api.errors import error_response
+from src.config.settings import ROOT
 
 logger = logging.getLogger("football_api")
 
@@ -85,11 +86,21 @@ class HostGuard:
         await self.app(scope, receive, send)
 
 
+def _our_frames(error: Exception) -> str:
+    """Innermost first. Library frames would hide which of our lines failed."""
+    found = []
+    for frame in reversed(traceback.extract_tb(error.__traceback__)):
+        path = Path(frame.filename)
+        if path.is_relative_to(ROOT) and ".venv" not in path.parts:
+            found.append(f"{path.relative_to(ROOT).as_posix()}:{frame.lineno}")
+    return " < ".join(found)
+
+
 class CatchAll:
     """Turns an unexpected exception into the error format.
 
-    It logs the class and the code location, never the message: database errors
-    quote SQL, parameters and connection URLs.
+    It logs the class and the location in our code, never the message: database
+    errors quote SQL, parameters and connection URLs.
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -110,14 +121,11 @@ class CatchAll:
             await self.app(scope, receive, track)
         except Exception as error:
             request_id = scope["state"]["request_id"]
-            frames = traceback.extract_tb(error.__traceback__)[-5:]
             logger.error(
                 "request_id=%s error=%s at=%s",
                 request_id,
                 type(error).__name__,
-                " < ".join(
-                    f"{Path(f.filename).name}:{f.lineno}" for f in reversed(frames)
-                ),
+                _our_frames(error),
             )
             if started:
                 raise RuntimeError("Response already started") from None

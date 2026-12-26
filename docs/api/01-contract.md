@@ -1,4 +1,4 @@
-# Contrato API v1 (implementados: health, ready, leagues, fixtures, detalle de fixture, teams y métricas de equipo)
+# Contrato API v1 (implementados: health, ready, leagues, fixtures, detalle de fixture, teams, métricas de equipo, predicciones y modelos)
 
 REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI generado y revisado por cambios. Los endpoints previstos se implementan en sprint correspondiente. Errores RFC-style: `{error:{code,message,request_id,details}}` sin trace ni secrets; standard FastAPI 422 se adapta S07. Version v1; breaking changes v2 y ADR. Colecciones envelope `items, next_cursor, as_of, source, freshness`, page_limit 1..100, stable sort. Filtros allowlist.
 
@@ -12,11 +12,11 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /fixtures/{id}/injuries | as_of | observaciones y availability | 07 |
 | GET /fixtures/{id}/events | as_of,cursor | eventos/retract | 07/09 |
 | GET /fixtures/{id}/statistics | as_of | stats, unidades, source | 07 |
-| GET /fixtures/{id}/predictions | phase,as_of,model_version | probabilities, tail, freshness/version | 07 |
+| GET /fixtures/{id}/predictions | model_version | predicción publicada o motivo | 07 |
 | GET /teams | search,league_id,season,cursor,limit | equipos | 07 |
 | GET /teams/{id}/metrics | season,from,to | KPIs, series y coverage | 07 |
 | GET /players/{id}/metrics | season,from,to | per90, sample size, availability | 07 |
-| GET /models | target,phase | versiones/estado/metrics | 07 |
+| GET /models | cursor,limit | versiones, estado y LogLoss | 07 |
 | GET /models/{id}/metrics | split,segment | métricas, intervalos y n | 07 |
 | GET /data/runs | provider,state,cursor | ingestas, conteos, fallos neutrales | 07 |
 | GET /data/coverage | league,season | lista capabilities con null unknown | 07 |
@@ -67,8 +67,34 @@ El detalle exacto de campos está en [openapi.json](openapi.json), que se regene
 
 El rechazo de un preflight CORS lo responde el middleware con texto plano; no usa este formato.
 
-## Predicción (ejemplo sintético)
-Ver examples.json. No retornar score 'seguro'. Distribución joint grid con tail, probabilities sum 1 con tolerancia, phase/cutoff, model_version, feature_version y availability. Si sólo baseline está disponible, razón. Si no hay datos suficientes, prediction=null con unavailable_reason; no silencioso.
+## Predicciones y modelos (Sprint 07, entrega 2)
+**Son una evaluación retrospectiva, no pronósticos en vivo.** Son las probabilidades que la evaluación walk-forward calculó para 2023/24 (`validation`) y 2024/25 (`test`) con lo disponible en `cutoff_at`, publicadas después con `models publish`. No hay predicciones de partidos futuros. Ninguna petición entrena, calcula un modelo ni carga las librerías de ML. Ejemplos sintéticos en [openapi.json](openapi.json).
+
+`GET /fixtures/{id}/predictions` responde `{fixture_id, prediction, unavailable_reason}`. Sin `model_version` sirve la versión campeona. No admite `as_of` ni `phase`.
+
+| Campo de `prediction` | Contenido |
+|---|---|
+| `model_version`, `family`, `is_champion`, `phase`, `feature_version` | Versión registrada a la que pertenece |
+| `cutoff_at`, `kickoff_at`, `evaluation_split` | Corte, inicio conocido al evaluar y tramo |
+| `probabilities` | `home`, `draw`, `away` a 90 minutos, **sin calibrar**; suman 1 |
+| `expected_goals` | M0, M2 y M3; en M1, M4, M5 y M6 es null y `expected_goals_unavailable_reason` dice `model_does_not_estimate_goals` |
+| `joint_distribution` | Sólo M2 y M3: `matrix[local][visitante]`, `tail` (masa fuera de la matriz), `rho` y el modelo al que pertenece. Si es null, `joint_distribution_unavailable_reason`: `model_does_not_estimate_goals` o `model_without_score_matrix` (M0) |
+| `warnings` | Avisos de la evaluación, por ejemplo `imputed_features` o `missing_features` |
+| `provenance` | `block`, `evaluation_sha256`, `params_sha256` y `from_registered_artifact` |
+| `published_at` | Cuándo se publicó |
+
+`from_registered_artifact` es `false` en 2024/25: cada mes se reajustó con los hiperparámetros congelados de la versión, y esos parámetros no están en su artefacto registrado. En 2023/24 es `true`: los parámetros son byte a byte los del artefacto.
+
+| `unavailable_reason` (200, `prediction: null`) | Cuándo |
+|---|---|
+| `competition_not_modelled` | Copas y competiciones fuera de la cohorte |
+| `no_champion` | Sin `model_version` y sin campeón |
+| `outside_published_period` | Liga modelada sin predicción publicada de esa versión para el partido (2022/23, o una versión no publicada) |
+
+404: partido o `model_version` desconocidos.
+
+- `GET /models`: colección ordenada por id (`limit`, `cursor`), con `state`, `chosen_by_rule` y `log_loss` sobre todas las ligas por split. `as_of` es el último registro; `source`, el proveedor de los datos de entrenamiento.
+- `GET /models/{id}/metrics`: `{model, metrics}` sin paginar; filtros `split` y `segment` (`all`, `new_teams` o id de liga del proveedor). Con `n = 0`, `value`, `low` y `high` son null. 404 si la versión no existe.
 
 ## Live
 WS notifica invalidaciones incluso correcciones, con sequence persistida por fixture y observed_at. UI reconecta con backoff; si gap, expire o reset, refetch REST. No almacenar todos los eventos en browser. Polling al backend si WS cae, no al proveedor. Freshness timestamp se refiere a observación, no promesa de evento instantáneo.

@@ -7,8 +7,8 @@
 | RF-03 | 02 | migraciones, idempotencia, mapping review | S02 aceptado; mapping entre fuentes en S10 |
 | RF-04 | 03,07,08 | KPI validation + UI screenshots | S07 entrega 1: KPIs de equipo por API ([pruebas S07](../sprints/07-backend-api/TEST-PLAN.md)); UI pendiente |
 | RF-05 | 03,04,08 | comparaciones con sample counts | S04: cobertura por feature medida con datos reales; resto pendiente |
-| RF-06 | 04,05,06,07,08 | point-in-time, backtest, prediction | Point-in-time: [pruebas S04](../sprints/04-feature-engineering/TEST-PLAN.md). Backtest y predicción con datos reales: [pruebas S05](../sprints/05-statistical-models/TEST-PLAN.md) |
-| RF-07 | 05,06,08 | model cards, registry, comparador | S05: generación de model cards y comparación. S06: registry con promoción y vuelta atrás, con M1 como campeón ([pruebas S06](../sprints/06-machine-learning/TEST-PLAN.md)). Evaluación final con 2024/25: [reporte](../../reports/s06-final/report.md); UI pendiente |
+| RF-06 | 04,05,06,07,08 | point-in-time, backtest, prediction | Point-in-time: [pruebas S04](../sprints/04-feature-engineering/TEST-PLAN.md). Backtest y predicción con datos reales: [pruebas S05](../sprints/05-statistical-models/TEST-PLAN.md). Predicciones por API: [pruebas S07](../sprints/07-backend-api/TEST-PLAN.md), publicación en la base principal pendiente |
+| RF-07 | 05,06,08 | model cards, registry, comparador | S05: generación de model cards y comparación. S06: registry con promoción y vuelta atrás, con M1 como campeón ([pruebas S06](../sprints/06-machine-learning/TEST-PLAN.md)). Evaluación final con 2024/25: [reporte](../../reports/s06-final/report.md). S07 entrega 2: versiones y métricas por API; UI pendiente |
 | RF-08 | 09 | replay de eventos y WS stale | Pendiente |
 | RF-09 | 01,02,07,08 | logs, runs, quota/coverage | Pendiente |
 | RF-10 | 10 | graph demo y métricas toy | Pendiente |

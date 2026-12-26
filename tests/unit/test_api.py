@@ -1,19 +1,33 @@
 """Read API with fake ports. All data is synthetic."""
 
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 from football_api import dependencies
-from football_api.main import app
+from football_api.main import app, get_readiness
 from src.application.errors import DataUnavailable
 from tests.fake_queries import NOW, FakeQueries, fixture
 
 SECRET = "postgresql+psycopg://fip:synthetic-secret@10.0.0.1/football"
-COLLECTIONS = ("/api/v1/leagues", "/api/v1/fixtures", "/api/v1/teams")
-ROUTES = (*COLLECTIONS, "/api/v1/fixtures/5", "/api/v1/teams/10/metrics")
+COLLECTIONS = (
+    "/api/v1/leagues",
+    "/api/v1/fixtures",
+    "/api/v1/teams",
+    "/api/v1/models",
+)
+ROUTES = (
+    *COLLECTIONS,
+    "/api/v1/fixtures/5",
+    "/api/v1/fixtures/5/predictions",
+    "/api/v1/teams/10/metrics",
+    "/api/v1/models/m2-sintetico/metrics",
+)
 ENVELOPE = {"items", "next_cursor", "as_of", "source", "freshness"}
 
 
@@ -24,6 +38,8 @@ def fake():
         dependencies.get_league_queries,
         dependencies.get_fixture_queries,
         dependencies.get_team_queries,
+        dependencies.get_prediction_queries,
+        dependencies.get_model_queries,
     ):
         app.dependency_overrides[provider] = lambda: found
     app.dependency_overrides[dependencies.get_clock] = lambda: lambda: NOW
@@ -364,8 +380,79 @@ def test_cors(client, fake):
         assert response.status_code == status
 
 
-def test_health_and_ready_keep_their_bodies(client):
+@pytest.mark.parametrize(
+    ("ready", "status", "name"), [(True, 200, "ready"), (False, 503, "unavailable")]
+)
+def test_health_and_ready_keep_their_bodies(client, ready, status, name):
+    class Port:
+        def is_ready(self):
+            return ready
+
+    app.dependency_overrides[get_readiness] = Port
+    try:
+        response = client.get("/api/v1/ready")
+    finally:
+        app.dependency_overrides.clear()
+    assert response.status_code == status
+    assert response.json() == {"status": name, "database": ready}
     assert client.get("/api/v1/health").json() == {"status": "ok", "version": "0.1.0"}
+
+
+def test_the_engine_is_created_once_and_recreated_after_closing(monkeypatch):
+    class Engine:
+        disposed = 0
+
+        def dispose(self):
+            self.disposed += 1
+
+    created = []
+
+    def create(url):
+        created.append(Engine())
+        return created[-1]
+
+    monkeypatch.setattr(dependencies, "create_read_engine", create)
+    monkeypatch.setattr(dependencies, "_engine", None)
+    first = dependencies.get_engine()
+    assert dependencies.get_engine() is first and len(created) == 1
+    dependencies.close_engine()
+    dependencies.close_engine()
+    assert first.disposed == 1
+    assert dependencies.get_engine() is not first and len(created) == 2
+    dependencies.close_engine()
+
+
+def test_our_frames_are_logged_however_deep_the_library_failed(client, fake, caplog):
+    def fail(*arguments):
+        # A library failing far below our code, as a database driver does.
+        json.dumps([[[[[[[[object()]]]]]]]], indent=1)
+
+    fake.list_leagues = fail
+    with caplog.at_level(logging.INFO):
+        error_of(client.get("/api/v1/leagues"), 500, "internal_error")
+    assert "tests/unit/test_api.py:" in caplog.text
+    assert "src/application/queries/leagues.py:" in caplog.text
+    assert "encoder.py" not in caplog.text and "serializable" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("driver", "logged"),
+    [
+        (psycopg.errors.QueryCanceled, "driver=QueryCanceled sqlstate=57014"),
+        (psycopg.OperationalError, "driver=OperationalError sqlstate=None"),
+    ],
+)
+def test_the_log_tells_a_slow_statement_from_a_lost_server(
+    client, fake, caplog, driver, logged
+):
+    cause = OperationalError(f"SELECT {SECRET}", {}, driver(SECRET))
+    fake.error = DataUnavailable()
+    fake.error.__cause__ = cause
+    with caplog.at_level(logging.INFO):
+        response = client.get("/api/v1/leagues")
+    error_of(response, 503, "database_unavailable")
+    assert logged in caplog.text
+    assert "synthetic-secret" not in caplog.text
 
 
 def test_shutdown_disposes_the_engine(monkeypatch):

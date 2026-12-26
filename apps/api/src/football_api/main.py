@@ -7,13 +7,14 @@ from fastapi.responses import JSONResponse
 
 from football_api import dependencies
 from football_api.errors import register_error_handlers
+from football_api.examples import restore_nulls
 from football_api.middleware import (
     CatchAll,
     HostGuard,
     RequestContext,
     configure_logging,
 )
-from football_api.routers import fixtures, leagues, teams
+from football_api.routers import fixtures, leagues, models, teams
 from src.application.ports import ReadinessPort
 from src.config.settings import get_settings
 
@@ -53,8 +54,15 @@ app.add_middleware(
 )
 app.add_middleware(HostGuard, allowed=settings.allowed_hosts)
 app.add_middleware(RequestContext)
-for area in (leagues, fixtures, teams):
+for area in (leagues, fixtures, teams, models):
     app.include_router(area.router, prefix="/api/v1")
+
+
+def _openapi() -> dict:
+    return restore_nulls(FastAPI.openapi(app))
+
+
+app.openapi = _openapi  # type: ignore[method-assign]
 
 
 @app.get(

@@ -115,10 +115,15 @@ def _invalid_request(request: Request, error: RequestValidationError) -> JSONRes
 
 
 def _unavailable(request: Request, error: DataUnavailable) -> JSONResponse:
+    # The driver's class and SQLSTATE tell a cancelled statement (57014) from a
+    # server that was never reached. Never the message.
+    driver = getattr(error.__cause__, "orig", None)
     logger.warning(
-        "request_id=%s database_unavailable cause=%s",
+        "request_id=%s database_unavailable cause=%s driver=%s sqlstate=%s",
         request.state.request_id,
         type(error.__cause__).__name__,
+        type(driver).__name__,
+        getattr(driver, "sqlstate", None),
     )
     return _respond(request, "database_unavailable")
 

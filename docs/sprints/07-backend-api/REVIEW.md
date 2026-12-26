@@ -1,10 +1,10 @@
 # Sprint 07 — Review
-Estado: entrega 1 implementada, **sin aceptar**. Las entregas 2 a 4 no han empezado.
+Estado: entregas 1 y 2 implementadas, **sin aceptar**. Las entregas 3 y 4 no han empezado.
 
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
 | A07-01 | Entrega 1: pruebas unitarias y de integración, `docs/api/openapi.json` | PARCIAL |
-| A07-02 | Entrega 2 | PENDING |
+| A07-02 | Entrega 2: pruebas y ensayo en bases de prueba; la base principal no está migrada ni publicada | PARCIAL |
 | A07-03 | Entrega 4 | PENDING |
 | A07-04 | Entrega 1: tiempos, CORS, `Host`, inyección SQL y redacción de errores | PARCIAL |
 
@@ -36,8 +36,41 @@ Comprobación aparte: los indicadores de los 166 equipos de 2023/24 coinciden co
 
 Todos respondieron 200 y cumplen el objetivo de p95 menor a 200 ms. 404, 422, 400 (`Host`) y 405 con el formato común.
 
+## Implementación (entrega 2)
+`/fixtures/{id}/predictions`, `/models`, `/models/{id}/metrics`, `models publish`, la migración 0012 y las correcciones que dejó la revisión de la entrega 1. Sin dependencias ni cambios de frontend. Detalles en «Precisiones de implementación (entrega 2)» del [diseño](DESIGN.md).
+
+## Pruebas de la entrega 2 (2026-12-26, mismo entorno)
+- `uv lock --check`, Ruff, Black, `git diff --check`: sin errores.
+- mypy: 119 archivos en `src` y 12 en `football_api`, sin errores.
+- Unitarias: 871 pasan. Integración en cuatro bases `*_test`: 235 pasan.
+- Fallas inyectadas: bloques de ajuste publicados, hash del registro ignorado, hash del CSV ignorado, probabilidades calibradas, goles ausentes como cero (al publicar y al leer), campeón equivocado, artefacto siempre declarado, copas modeladas, corte anterior servido y NumPy cargado por la API. Las pruebas detectaron todas.
+
+## Ensayo con datos reales
+En `football_s07b_test`, copia de la base principal, borrada al terminar:
+
+- Migración 0012 y publicación: el ensayo anunció 24.528 filas sin escribir; `--write` insertó 24.528 y la repetición, 0. Cada corrida tardó unos 30 s.
+- 3.504 filas por versión (1.752 por temporada). Con goles: M0, M2 y M3; con matriz: M2 y M3; del artefacto registrado: sólo 2023/24. La tabla ocupa 28 MB.
+- Con una copia alterada de `predictions.csv`, el comando no publicó.
+- Segundo ensayo en otra copia, tras exigir también la fecha de inicio del partido: mismas cifras, y una comparación escrita aparte dio 0 diferencias en las 24.528 filas guardadas y en 600 pedidas por HTTP.
+- Las 24.528 filas, pedidas por HTTP en el puerto 8010, coinciden con el CSV en probabilidades, goles, `tail` y bloque: 0 diferencias. En todas las peticiones, p50 9 ms y p95 19 ms.
+
+30 solicitudes por caso tras calentamiento:
+
+| Caso | p50 ms | p95 ms |
+|---|---|---|
+| Predicción del campeón | 7 | 10 |
+| Predicción M3 con matriz | 8 | 12 |
+| Predicción de copa | 4 | 6 |
+| Predicción de 2022/23 | 3 | 4 |
+| `/models` | 8 | 14 |
+| `/models/{id}/metrics` | 7 | 10 |
+
+## Pendiente de la entrega 2
+- Migrar la base principal a 0012 y publicar exige autorización. Hasta entonces, allí `/models` responde y la ruta de predicciones da 500 (comprobado).
+- La publicación lee `artifacts/final` y `artifacts/registry`, que son locales y no están en Git.
+
 ## Riesgos, deuda y acciones
-- `--reload` no cargó las rutas nuevas en un backend ya abierto: hay que reiniciarlo.
+- `--reload` no terminó de recargar en un backend lanzado en segundo plano, ni siquiera vigilando sólo el código; en una terminal no se comprobó. Si un cambio no aparece, reiniciar.
 - `/fixtures` calcula la frescura sobre todos los partidos filtrados y la vista de revisiones vigentes se ordena en cada consulta. Con mucho más historial habrá que medir de nuevo.
 - El contrato pedía el detalle con «lo que se sabe»: no hay marcador al descanso en silver.
 - El registro de acceso de uvicorn incluye la cadena de consulta; el de la aplicación, no.
