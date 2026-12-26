@@ -66,6 +66,9 @@ _HELD = """
 WHERE job_id = CAST(:id AS uuid) AND state = 'running'
     AND lease_token = CAST(:token AS uuid)
 """
+_UNFINISHED = """
+SELECT EXISTS (SELECT 1 FROM metadata.jobs WHERE state IN ('queued', 'running'))
+"""
 _RENEW = f"""
 UPDATE metadata.jobs SET lease_until = clock_timestamp() + :lease,
     updated_at = clock_timestamp()
@@ -145,6 +148,11 @@ class PostgresJobStore:
         if row is None:
             return None
         return Claim(row[0], JobType(row[1]), row[2], row[3])
+
+    def unfinished(self) -> bool:
+        """Queued, or held by some worker."""
+        with self._engine.connect() as connection:
+            return bool(connection.execute(text(_UNFINISHED)).scalar())
 
     def renew(self, claim: Claim, lease: timedelta) -> bool:
         with self._engine.begin() as connection:

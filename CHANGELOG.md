@@ -1,7 +1,7 @@
 # Changelog
 
 ## Sin publicar
-- S07, entrega 4: trabajos locales (`POST /jobs`, `GET /jobs/{id}`) apagados por defecto, worker aparte con bloqueo renovable y tres intentos, migración 0013 (`metadata.jobs`), límite de cuerpo y CORS con POST. Medición de todas las rutas GET con `ops/scripts/measure_api.py`. Sin dependencias nuevas. Migrar la base principal está pendiente de autorización.
+- S07, entrega 4: trabajos locales (`POST /jobs`, `GET /jobs/{id}`) apagados por defecto, worker aparte con bloqueo renovable y tres intentos, migración 0013 (`metadata.jobs`), límite de cuerpo y CORS con POST. Medición de todas las rutas GET con `ops/scripts/measure_api.py`. Sin dependencias nuevas. Migración aplicada a la base principal el 2026-12-26.
 - S07, entrega 3: lesiones, eventos y estadísticas por partido (distinguen nunca recopilado, vacío y con datos), métricas de jugador, ingestas, cobertura y cuota. Motivo nuevo `not_published`; una tabla ausente responde 503. Sin migraciones ni dependencias.
 - S07, entrega 2: predicciones publicadas y modelos por API, comando `models publish` (ensayo por defecto) y migración 0012 (`ml.predictions`, sólo inserción). La matriz de marcadores se calcula al publicar. Correcciones de la entrega 1: ejemplos OpenAPI con `null`, el registro muestra el código propio y el SQLSTATE, y `--reload` vigila sólo el código. Probado en bases de prueba; después, migrada y publicada la base principal.
 - S07, entrega 1: API de sólo lectura para ligas, partidos, detalle con `as_of`, equipos y métricas de equipo, con paginación por cursor, frescura, formato único de errores, validación de `Host`, OpenAPI versionado en `docs/api/openapi.json` y mypy en `ops/scripts/check.sh`. Sin migraciones ni dependencias nuevas.

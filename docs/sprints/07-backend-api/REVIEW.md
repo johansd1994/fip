@@ -5,7 +5,7 @@ Estado: entregas 1 a 4 implementadas, **sin aceptar**. Sólo el usuario acepta e
 |---|---|---|
 | A07-01 Endpoints conforman OpenAPI | 19 rutas en `docs/api/openapi.json`; una prueba falla si cambia sin regenerarlo, otra exige errores declarados y ejemplos válidos contra su esquema; pruebas de válido, 404, 422, 503, 500, paginación, frescura y `null` | Cumplido en pruebas |
 | A07-02 Predicciones versionadas | Entrega 2: versión y corte en cada predicción, motivos sin predicción, cada probabilidad comparada con `predictions.csv` y publicación en la base principal | Cumplido |
-| A07-03 Job idempotente y seguro | Carreras de la misma clave contra PostgreSQL y por HTTP (un solo trabajo), 409 con otro tipo, dos tipos fijos sin parámetros, rutas, URL y comandos rechazados, `Origin`, apagado por defecto y ensayo con un worker detenido a la fuerza | Cumplido en bases de prueba; falta la migración 0013 en la base principal |
+| A07-03 Job idempotente y seguro | Carreras de la misma clave contra PostgreSQL y por HTTP (un solo trabajo), 409 con otro tipo, dos tipos fijos sin parámetros, rutas, URL y comandos rechazados, `Origin`, apagado por defecto y ensayo con un worker detenido a la fuerza | Cumplido en bases de prueba y ensayo; migración 0013 aplicada en la base principal |
 | A07-04 Performance medida y secretos no expuestos | p95 máximo 167 ms en tres corridas de todas las rutas GET; CORS, `Host`, inyección SQL y redacción de errores y registros probados | Cumplido en este equipo |
 
 ## Implementación (entrega 1)
@@ -112,8 +112,8 @@ Comparado con SQL escrito aparte, sin diferencias:
 ## Pruebas de la entrega 4 (2026-12-26, mismo entorno)
 - `uv lock --check`, Ruff, Black, `git diff --check`: sin errores.
 - mypy: 129 archivos en `src` y 15 en `football_api`, sin errores.
-- Unitarias: 977 pasan. Integración en cuatro bases `*_test`: 276 pasan.
-- Correcciones tras la revisión: el worker continuo sobrevive a un corte de la base (probado cortando sus conexiones), `--drain` cuenta como fallido el trabajo abandonado que cierra y la prueba de id inválido exige el código exacto.
+- Unitarias: 977 pasan. Integración en cuatro bases `*_test`: 278 pasan.
+- Correcciones tras la revisión: el worker continuo sobrevive a un corte de la base, también durante su primer trabajo (probado cortando las conexiones); `--drain` cuenta como fallido el trabajo abandonado que cierra y espera el que tenga otro worker, y la prueba de id inválido exige el código exacto.
 - Migración 0013: subir, bajar y subir en las pruebas y en la copia de ensayo. Con trabajos pendientes, el downgrade se niega.
 - Fallas inyectadas, todas detectadas y deshechas: bloqueo ignorado, testigo ignorado, sin `SKIP LOCKED`, carrera de idempotencia (consultar y luego insertar), tipo distinto aceptado, sin comprobar `Origin`, `Origin` por prefijo, `JOBS_ENABLED` ignorado, texto del error guardado, intentos sin límite, abandonados sin cierre, sin renovación, campos extra aceptados, cuerpo sin límite, temporada sellada abierta y lectura fuera de la transacción de sólo lectura.
 - Una prueba nueva tenía una comprobación que dependía del azar (un dígito del id); se detectó al inyectar fallas y se corrigió. La del sello se repitió después.
@@ -157,8 +157,10 @@ Se repite con `uv run python ops/scripts/measure_api.py --base URL` (menos de un
 
 `EXPLAIN (ANALYZE, BUFFERS)` de `/fixtures?limit=100`, `/leagues` y `/data/coverage`: ninguna consulta pasa de 16 ms; las más costosas recorren y ordenan las 6.667 revisiones. **No se añade ningún índice.**
 
+## Migración en la base principal (2026-12-26, autorizada)
+Respaldo local previo y migración 0013. Los conteos de partidos, revisiones, métricas, features, versiones, aperturas, predicciones, cuota y respuestas originales no cambiaron; `metadata.jobs` quedó vacía. Los trabajos siguen apagados: `POST /jobs` responde 403 y las demás rutas funcionan.
+
 ## Pendiente de la entrega 4
-- Aplicar la migración 0013 a la base principal (`uv run alembic upgrade head`), con autorización. Hasta entonces las rutas de trabajos responden 503 allí.
 - Añadir `JOBS_ENABLED=false` a `.env.example` (no se pudo editar desde la sesión de desarrollo).
 - Sin comprobar en navegador: el envío desde Swagger (`/docs`) se probó reproduciendo su `Origin`.
 - Las filas de `metadata.jobs` no se borran; no hay límite de trabajos encolados. Con un solo usuario local no se consideró necesario.

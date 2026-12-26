@@ -32,6 +32,10 @@ pytestmark = pytest.mark.integration
 KEY = "synthetic-key-1"
 LEASE = timedelta(seconds=60)
 REFRESH, FEATURES = JobType.REFRESH_METRICS, JobType.BUILD_FEATURES
+CUT = (
+    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+    "WHERE datname = current_database() AND pid <> pg_backend_pid()"
+)
 EXPIRE = "UPDATE metadata.jobs SET lease_until = clock_timestamp() - interval '1 s'"
 
 
@@ -302,11 +306,7 @@ def test_the_worker_outlives_a_lost_connection(store, jobs_engine, monkeypatch, 
         waits.append(1)
         if len(waits) == 1:
             store.add("synthetic-key-2", REFRESH)
-            run(
-                jobs_engine,
-                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                "WHERE datname = current_database() AND pid <> pg_backend_pid()",
-            )
+            run(jobs_engine, CUT)
             jobs_engine.dispose()  # the connections of the test died too
         elif len(waits) > 5 or all(r.state == "succeeded" for r in rows(jobs_engine)):
             raise KeyboardInterrupt
@@ -319,6 +319,50 @@ def test_the_worker_outlives_a_lost_connection(store, jobs_engine, monkeypatch, 
     assert printed.out.count("terminado.") == 2
     assert printed.err.count("Base de datos no disponible") == 1
     assert "Interrumpido." in printed.err and "postgresql" not in printed.err
+
+
+def test_the_worker_outlives_a_connection_lost_during_its_first_job(
+    store, jobs_engine, monkeypatch, capsys
+):
+    job, runs = store.add(KEY, REFRESH), []
+
+    def refresh(engine):  # noqa: F811
+        runs.append(1)
+        if len(runs) == 1:
+            run(jobs_engine, CUT)
+            jobs_engine.dispose()
+
+    def wait(_):
+        if store.job(job.id).state is JobState.SUCCEEDED or len(runs) > 2:
+            raise KeyboardInterrupt
+        run(jobs_engine, EXPIRE)
+
+    target = "src.pipelines.jobs.handlers.refresh_team_match_metrics"
+    monkeypatch.setattr(target, refresh)
+    monkeypatch.setattr(cli.time, "sleep", wait)
+    settings = Settings(database_url=url_of(jobs_engine))
+    assert cli.main(["work"], settings=settings) == 1
+    done = store.job(job.id)
+    assert (done.state, done.attempts) == (JobState.SUCCEEDED, 2)
+    assert "se reintentará" in capsys.readouterr().err
+
+
+def test_drain_waits_for_a_job_another_worker_holds(
+    store, jobs_engine, monkeypatch, capsys
+):
+    job, waits = store.add(KEY, REFRESH), []
+    store.claim(LEASE)
+
+    def wait(_):
+        waits.append(1)
+        if len(waits) == 2:  # the other worker died
+            run(jobs_engine, EXPIRE)
+
+    monkeypatch.setattr(cli.time, "sleep", wait)
+    assert work(jobs_engine) == 0
+    done = store.job(job.id)
+    assert (done.state, done.attempts, len(waits)) == (JobState.SUCCEEDED, 2, 2)
+    assert capsys.readouterr().out.count("otro worker") == 1
 
 
 def test_a_worker_that_never_reached_the_database_stops(capsys):

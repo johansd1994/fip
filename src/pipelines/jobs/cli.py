@@ -32,7 +32,9 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     work = commands.add_parser("work", help="Ejecuta trabajos hasta Ctrl+C.")
     work.add_argument(
-        "--drain", action="store_true", help="Sale cuando no queda ninguno."
+        "--drain",
+        action="store_true",
+        help="Sale cuando no queda ninguno pendiente ni en curso.",
     )
     return parser
 
@@ -49,23 +51,28 @@ def _line(outcome: Outcome) -> str:
 
 
 def _work(engine: Engine, drain: bool) -> int:
-    runner = RunNextJob(PostgresJobStore(engine), job_handlers(engine))
+    store = PostgresJobStore(engine)
+    runner = RunNextJob(store, job_handlers(engine))
     finished = failed = 0
-    connected = False
+    waiting = False
+    # A wrong address or password fails here; a cut further on is retried.
+    engine.connect().close()
     while True:
         try:
             outcome = runner.execute()
         except (OperationalError, InterfaceError):
-            # A restart passes; a wrong address or password, at the start, does not.
-            if drain or not connected:
+            if drain:
                 raise
             print_error("Base de datos no disponible; se reintentará.")
             time.sleep(POLL_SECONDS)
             continue
-        connected = True
         if outcome is None:
             if drain:
-                break
+                if not store.unfinished():
+                    break
+                if not waiting:
+                    print("Esperando un trabajo que tiene otro worker.", flush=True)
+                    waiting = True
             time.sleep(POLL_SECONDS)
             continue
         print(_line(outcome), flush=True)

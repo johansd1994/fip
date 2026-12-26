@@ -38,7 +38,7 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Migración 0012 y publicación en la base principal, autorizadas y hechas el 2026-12-26.
 - [x] S07, entrega 3: detalle de partido, jugadores y estado de los datos (implementada, pendiente de revisión).
 - [x] S07, entrega 4: trabajos, worker, medición y cierre (implementada, pendiente de revisión).
-- [ ] Migración 0013 en la base principal (requiere autorización).
+- [x] Migración 0013 en la base principal (2026-12-26, autorizada, con respaldo previo).
 - [ ] Revisar y aceptar S07.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
