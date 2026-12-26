@@ -138,3 +138,19 @@ El detalle observable está en el [contrato](../../api/01-contract.md).
 - **Estados de predicción:** se añade `not_published`; `outside_published_period` sólo cuando la fecha queda fuera de lo publicado.
 - **Base sin migrar:** una tabla o columna ausente responde 503, no 500.
 - **Sin migraciones ni índices:** los tiempos medidos cumplen el objetivo.
+
+## Precisiones de implementación (entrega 4)
+El detalle observable está en el [contrato](../../api/01-contract.md).
+
+- **Sin `params`:** el contrato inicial lo preveía, pero ningún tipo tiene parámetros. No hay columna y el campo se rechaza.
+- **Escritura separada:** `POST` usa su propio motor (`create_job_engine`, 2 a 5 conexiones) sólo para insertar; `GET` lee con el motor de consultas, en transacción de sólo lectura.
+- **Idempotencia:** `INSERT ... ON CONFLICT DO NOTHING` sobre la clave única y lectura posterior en READ COMMITTED.
+- **Toma:** `FOR UPDATE SKIP LOCKED`, el más antiguo primero. El bloqueo dura 60 s y el worker lo renueva cada 15 s; los instantes salen del reloj de la base.
+- **Testigo:** cada toma genera uno nuevo. Renovar o registrar el resultado exige el vigente, así que un worker que perdió su bloqueo no escribe.
+- **Intentos:** tres, contando los abandonados. Un fallo vuelve a `queued`; en modo continuo el worker espera 2 s antes de seguir, con `--drain` reintenta enseguida.
+- **Límite de la garantía:** si un worker vivo no puede renovar durante 60 s, otro puede tomar el trabajo y ambos calcularlo. Los dos trabajos son idempotentes y se serializan con el bloqueo de silver; sólo el vigente registra el resultado.
+- **`Origin`:** se acepta el de la propia API para usar `/docs` sin configurar nada. Una página de otro sitio no puede falsificarlo, y la suplantación por DNS la detiene la lista de `Host`.
+- **Cuerpo:** máximo 1.024 bytes, contados al leer, con o sin `Content-Length`.
+- **Worker:** no depende de `JOBS_ENABLED`; ejecuta lo ya encolado. En modo continuo sobrevive a un corte de la base y reintenta cada 2 s; si no conecta al arrancar, termina. `--drain` sale con código 1 si algún trabajo quedó `failed`.
+- **Migración 0013:** `metadata.jobs`.
+- **Sin índices de consulta:** los tiempos medidos cumplen el objetivo.

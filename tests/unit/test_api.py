@@ -12,6 +12,7 @@ from sqlalchemy.exc import OperationalError
 from football_api import dependencies
 from football_api.main import app, get_readiness
 from src.application.errors import DataUnavailable
+from src.domain.quota import QuotaPolicy
 from tests.fake_queries import NOW, FakeQueries, fixture
 
 SECRET = "postgresql+psycopg://fip:synthetic-secret@10.0.0.1/football"
@@ -34,6 +35,7 @@ ROUTES = (
     "/api/v1/data/runs",
     "/api/v1/data/coverage",
     "/api/v1/data/quota",
+    "/api/v1/jobs/00000000-0000-0000-0000-000000000001",
 )
 ENVELOPE = {"items", "next_cursor", "as_of", "source", "freshness"}
 
@@ -49,9 +51,13 @@ def fake():
         dependencies.get_model_queries,
         dependencies.get_match_queries,
         dependencies.get_data_queries,
+        dependencies.get_job_queue,
+        dependencies.get_job_reader,
     ):
         app.dependency_overrides[provider] = lambda: found
     app.dependency_overrides[dependencies.get_clock] = lambda: lambda: NOW
+    # Fixed, so no test depends on the budget configured on this machine.
+    app.dependency_overrides[dependencies.get_quota_policy] = lambda: QuotaPolicy(90, 8)
     yield found
     app.dependency_overrides.clear()
 
@@ -381,7 +387,8 @@ def test_cors(client, fake):
     other = client.get("/api/v1/leagues", headers={"origin": "http://attacker.example"})
     assert "access-control-allow-origin" not in other.headers
     preflight = {"origin": "http://localhost:5173"}
-    for method, status in (("GET", 200), ("POST", 400)):
+    # POST is for /jobs; the other methods are not offered to any origin.
+    for method, status in (("GET", 200), ("POST", 200), ("DELETE", 400)):
         response = client.options(
             "/api/v1/leagues",
             headers=preflight | {"access-control-request-method": method},

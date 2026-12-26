@@ -33,10 +33,10 @@ def restore_nulls(schema: dict) -> dict:
     return _swap(schema, _NULL, None)
 
 
-def example(value: dict) -> dict:
+def example(value: dict, status: int = 200) -> dict:
     value = _swap(value, None, _NULL)
     content = {"examples": {"synthetic": {"summary": "Sintético", "value": value}}}
-    return {200: {"content": {"application/json": content}}}
+    return {status: {"content": {"application/json": content}}}
 
 
 _COVERAGE = {
@@ -327,4 +327,19 @@ QUOTA = {
     "remaining_last_24h": 87,
     "blocked_until": None,
     "observed": {"at": _OBSERVED, "daily_remaining": 97, "minute_remaining": 9},
+}
+
+_JOB_ID = "00000000-0000-0000-0000-000000000001"
+JOB_ACCEPTED = {"job_id": _JOB_ID, "state": "queued"}
+JOB = {
+    "job_id": _JOB_ID,
+    "type": "refresh_metrics",
+    "state": "succeeded",
+    "attempts": 1,
+    "max_attempts": 3,
+    "created_at": _OBSERVED,
+    "updated_at": _OBSERVED,
+    "started_at": _OBSERVED,
+    "finished_at": _OBSERVED,
+    "error_code": None,
 }

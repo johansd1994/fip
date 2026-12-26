@@ -37,7 +37,9 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] S07, entrega 2: predicciones y modelos (implementada, pendiente de revisión).
 - [x] Migración 0012 y publicación en la base principal, autorizadas y hechas el 2026-12-26.
 - [x] S07, entrega 3: detalle de partido, jugadores y estado de los datos (implementada, pendiente de revisión).
-- [ ] S07, entrega 4: trabajos y cierre.
+- [x] S07, entrega 4: trabajos, worker, medición y cierre (implementada, pendiente de revisión).
+- [ ] Migración 0013 en la base principal (requiere autorización).
+- [ ] Revisar y aceptar S07.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |

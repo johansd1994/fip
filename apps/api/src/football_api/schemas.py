@@ -14,6 +14,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from src.application.jobs import MAX_ATTEMPTS, JobState, JobType
 from src.application.ports import RunState
 from src.application.queries.common import MAX_CURSOR, MAX_ID, FreshnessStatus
 from src.application.queries.match_detail import Availability
@@ -551,4 +552,37 @@ class Quota(Meta):
     blocked_until: datetime | None
     observed: ObservedQuota | None = Field(
         description="Último saldo que informó el proveedor."
+    )
+
+
+class JobRequest(BaseModel):
+    """A type from a fixed list and a key: there is nothing else to send."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: JobType
+    idempotency_key: str = Field(
+        pattern=r"^[A-Za-z0-9._:-]{8,100}$",
+        description="8 a 100 letras, números o `. _ : -`; por ejemplo un UUID. "
+        "Repetirla devuelve el mismo trabajo.",
+    )
+
+
+class JobAccepted(BaseModel):
+    job_id: str
+    state: JobState
+
+
+class JobStatus(BaseModel):
+    job_id: str
+    type: JobType
+    state: JobState
+    attempts: int
+    max_attempts: int = MAX_ATTEMPTS
+    created_at: datetime
+    updated_at: datetime
+    started_at: datetime | None = Field(description="Inicio del último intento.")
+    finished_at: datetime | None
+    error_code: str | None = Field(
+        description="Clase del último fallo, sin mensaje ni detalle."
     )

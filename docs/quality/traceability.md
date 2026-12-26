@@ -15,8 +15,8 @@
 | RF-11 | 11,12 | ablation report | Pendiente |
 | RF-12 | 03,06,08,12 | reportes permitidos y provenance | Pendiente |
 | RNF-01/02 | 00–12 | locks, tests y lineage | Pendiente |
-| RNF-03/04 | 00,07,08,09,12 | benchmarks hardware real | Pendiente |
-| RNF-05 | 00,01,07,09 | security checklist | S07 entrega 1: Host, CORS, sólo lectura, inyección SQL y errores sin detalle probados; entrega 3: ingestas sin texto de error ni parámetros; resto pendiente |
+| RNF-03/04 | 00,07,08,09,12 | benchmarks hardware real | S07: p95 de todas las rutas GET medido con datos reales ([review](../sprints/07-backend-api/REVIEW.md)); resto pendiente |
+| RNF-05 | 00,01,07,09 | security checklist | S07 entrega 1: Host, CORS, sólo lectura, inyección SQL y errores sin detalle probados; entrega 3: ingestas sin texto de error ni parámetros; entrega 4: trabajos opt-in de lista cerrada, `Origin` en la escritura, límite de cuerpo y errores sólo como nombre de clase ([pruebas S07](../sprints/07-backend-api/TEST-PLAN.md)); resto pendiente |
 | RNF-06 | 08–10 | responsive, keyboard, contrast | Pendiente |
 | RNF-07/08 | 01,09 | stale/quotas/replay | Pendiente |
 | RNF-09 | 00,09 | backup restore y runbook | Pendiente |

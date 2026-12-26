@@ -46,6 +46,15 @@ npm run dev
 - http://127.0.0.1:8000/api/v1/fixtures?season=2024&limit=10
 - http://127.0.0.1:8000/api/v1/teams?search=madrid
 
+**Trabajos locales** (apagados por defecto). Recalculan datos ya guardados, sin consultar al proveedor:
+
+1. Una vez: `uv run alembic upgrade head` (migración 0013).
+2. Añade `JOBS_ENABLED=true` a `.env` y reinicia el backend.
+3. En una tercera terminal, el worker: `uv run python -m src.pipelines.jobs.cli work` (`Ctrl+C` para salir; con `--drain` sale al vaciar la cola).
+4. En `/docs`, prueba `POST /api/v1/jobs` con `{"type": "refresh_metrics", "idempotency_key": "prueba-0001"}` y consulta el `job_id` en `GET /api/v1/jobs/{job_id}`. Desde otro cliente hay que enviar la cabecera `Origin`, por ejemplo `-H "Origin: http://127.0.0.1:8000"`.
+
+Los tipos son `refresh_metrics` y `build_features` ([detalle](docs/api/01-contract.md#trabajos-sprint-07-entrega-4)).
+
 Si esas rutas responden 404 con el backend abierto desde antes de actualizar el código, reinícialo.
 
 **Para detener:** `Ctrl+C` en cada terminal. `docker compose stop` detiene la base y conserva los datos. No uses `docker compose down -v`: borra la base.

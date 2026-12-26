@@ -9,12 +9,21 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
-from src.application.errors import DataUnavailable, InvalidCursor, ResourceNotFound
+from src.application.errors import (
+    DataUnavailable,
+    IdempotencyConflict,
+    InvalidCursor,
+    ResourceNotFound,
+)
 
 logger = logging.getLogger("football_api")
 
 MESSAGES = {
     "invalid_host": (400, "El encabezado Host no está permitido."),
+    "jobs_disabled": (403, "Los trabajos están desactivados (JOBS_ENABLED=false)."),
+    "origin_not_allowed": (403, "El encabezado Origin falta o no está permitido."),
+    "idempotency_conflict": (409, "La clave ya se usó para otro tipo de trabajo."),
+    "payload_too_large": (413, "El cuerpo de la solicitud es demasiado grande."),
     "not_found": (404, "El recurso solicitado no existe."),
     "method_not_allowed": (405, "Método no permitido para esta ruta."),
     "validation_error": (422, "La solicitud tiene parámetros no válidos."),
@@ -23,6 +32,13 @@ MESSAGES = {
     "database_unavailable": (503, "La base de datos no está disponible."),
     "http_error": (400, "No se pudo atender la solicitud."),
 }
+
+
+class Refused(Exception):
+    """This layer turns the request down, with one of the codes above."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
 
 
 class ErrorBody(BaseModel):
@@ -65,6 +81,12 @@ COMMON_RESPONSES = _documented(
 )
 CURSOR_RESPONSES = _documented("validation_error", "invalid_cursor")
 NOT_FOUND_RESPONSES = _documented("not_found")
+JOB_RESPONSES = _documented(
+    "jobs_disabled",
+    "origin_not_allowed",
+    "idempotency_conflict",
+    "payload_too_large",
+)
 
 
 def error_response(
@@ -136,6 +158,14 @@ def _invalid_cursor(request: Request, _: InvalidCursor) -> JSONResponse:
     return _respond(request, "invalid_cursor")
 
 
+def _refused(request: Request, error: Refused) -> JSONResponse:
+    return _respond(request, error.code)
+
+
+def _conflict(request: Request, _: IdempotencyConflict) -> JSONResponse:
+    return _respond(request, "idempotency_conflict")
+
+
 def register_error_handlers(app: FastAPI) -> None:
     for raised, handler in (
         (HTTPException, _http_error),
@@ -143,5 +173,7 @@ def register_error_handlers(app: FastAPI) -> None:
         (DataUnavailable, _unavailable),
         (ResourceNotFound, _not_found),
         (InvalidCursor, _invalid_cursor),
+        (Refused, _refused),
+        (IdempotencyConflict, _conflict),
     ):
         app.exception_handler(raised)(handler)

@@ -1,4 +1,4 @@
-"""Composition of the read side: one engine per process and the query adapters."""
+"""Composition: one read engine per process, the query adapters and the job queue."""
 
 import threading
 
@@ -7,12 +7,14 @@ from sqlalchemy import Engine
 
 from src.adapters.db.data_queries import PostgresDataQueries
 from src.adapters.db.fixture_queries import PostgresFixtureQueries
+from src.adapters.db.job_store import PostgresJobStore, create_job_engine
 from src.adapters.db.league_queries import PostgresLeagueQueries
 from src.adapters.db.match_queries import PostgresMatchQueries
 from src.adapters.db.model_queries import PostgresModelQueries
 from src.adapters.db.prediction_queries import PostgresPredictionQueries
 from src.adapters.db.read_engine import create_read_engine
 from src.adapters.db.team_queries import PostgresTeamQueries
+from src.application.jobs import JobQueue, JobReader
 from src.application.queries.common import Clock, utc_now
 from src.application.queries.data import DataQueries
 from src.application.queries.fixtures import FixtureQueries
@@ -25,6 +27,7 @@ from src.domain.quota import QuotaPolicy
 
 _lock = threading.Lock()
 _engine: Engine | None = None
+_job_engine: Engine | None = None
 
 
 def get_engine() -> Engine:
@@ -36,12 +39,39 @@ def get_engine() -> Engine:
         return _engine
 
 
-def close_engine() -> None:
-    global _engine
+def get_job_engine() -> Engine:
+    """The only engine that writes, and only to enqueue."""
+    global _job_engine
     with _lock:
-        if _engine is not None:
-            _engine.dispose()
-            _engine = None
+        if _job_engine is None:
+            _job_engine = create_job_engine(get_settings().database_url)
+        return _job_engine
+
+
+def close_engine() -> None:
+    global _engine, _job_engine
+    with _lock:
+        for engine in (_engine, _job_engine):
+            if engine is not None:
+                engine.dispose()
+        _engine = _job_engine = None
+
+
+def get_job_queue(engine: Engine = Depends(get_job_engine)) -> JobQueue:
+    return PostgresJobStore(engine)
+
+
+def get_job_reader(engine: Engine = Depends(get_engine)) -> JobReader:
+    """Reads in a read-only transaction, like every other query."""
+    return PostgresJobStore(engine)
+
+
+def get_jobs_enabled() -> bool:
+    return get_settings().jobs_enabled
+
+
+def get_allowed_origins() -> frozenset[str]:
+    return frozenset(get_settings().cors_origins)
 
 
 def get_clock() -> Clock:

@@ -36,14 +36,13 @@ def create_read_engine(
 
 
 @contextmanager
-def snapshot(engine: Engine) -> Iterator[Connection]:
-    """One REPEATABLE READ, read-only transaction for all the queries of an answer.
+def unavailable_as_error() -> Iterator[None]:
+    """The failures that mean the database cannot answer, as DataUnavailable.
 
     OperationalError also covers a statement cancelled by its timeout.
     """
     try:
-        with read_only(engine) as connection:
-            yield connection
+        yield
     except (OperationalError, InterfaceError, TimeoutError) as error:
         raise DataUnavailable from error
     except ProgrammingError as error:
@@ -51,3 +50,10 @@ def snapshot(engine: Engine) -> Iterator[Connection]:
         if getattr(error.orig, "sqlstate", None) not in ("42P01", "42703"):
             raise
         raise DataUnavailable from error
+
+
+@contextmanager
+def snapshot(engine: Engine) -> Iterator[Connection]:
+    """One REPEATABLE READ, read-only transaction for all the queries of an answer."""
+    with unavailable_as_error(), read_only(engine) as connection:
+        yield connection

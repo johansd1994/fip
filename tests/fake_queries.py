@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
+from src.application.jobs import Job, JobState
 from src.application.queries.common import Scope
 from src.application.queries.data import QuotaUsage, RunRow
 from src.application.queries.fixtures import (
@@ -191,6 +192,8 @@ def run_row(run_id, **changes):
 class FakeQueries:
     """One object implements every port; calls records what was asked."""
 
+    job_id = "00000000-0000-0000-0000-000000000001"
+
     def __init__(self):
         self.leagues = [league(n) for n in (1, 2, 3)]
         # Same kickoff on purpose: the id breaks the tie.
@@ -243,6 +246,7 @@ class FakeQueries:
         ]
         self.runs = [run_row(RUN_B), run_row(RUN_A)]
         self.usage = QuotaUsage(3, 2, 1, None, OBSERVED, OBSERVED, 97, 9)
+        self.jobs = {}  # by idempotency key
         self.calls = []
         self.error = None
 
@@ -250,6 +254,17 @@ class FakeQueries:
         if self.error:
             raise self.error
         self.calls.append((name, *args))
+
+    def add(self, key, job_type):
+        self._called("add", key, job_type)
+        new = Job(self.job_id, job_type, JobState.QUEUED, 0, NOW, NOW, None, None, None)
+        return self.jobs.setdefault(key, new)
+
+    def job(self, job_id):
+        self._called("job", job_id)
+        if job_id != self.job_id:
+            return None
+        return self.add("synthetic-read", "refresh_metrics")
 
     def list_leagues(self, filters, after, limit):
         self._called("list_leagues", filters, after, limit)

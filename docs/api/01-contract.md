@@ -1,4 +1,4 @@
-# Contrato API v1 (implementados: health, ready, leagues, fixtures, detalle de fixture, teams, métricas de equipo, predicciones, modelos, detalle de partido, métricas de jugador y datos)
+# Contrato API v1 (implementados: health, ready, leagues, fixtures, detalle de fixture, teams, métricas de equipo, predicciones, modelos, detalle de partido, métricas de jugador, datos y trabajos)
 
 REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI generado y revisado por cambios. Los endpoints previstos se implementan en sprint correspondiente. Errores RFC-style: `{error:{code,message,request_id,details}}` sin trace ni secrets; standard FastAPI 422 se adapta S07. Version v1; breaking changes v2 y ADR. Colecciones envelope `items, next_cursor, as_of, source, freshness`, page_limit 1..100, stable sort. Filtros allowlist.
 
@@ -21,8 +21,8 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /data/runs | provider,state,cursor,limit | ingestas, conteos, fallos neutrales | 07 |
 | GET /data/coverage | league_id,season,cursor,limit | capacidades por temporada; null desconocido | 07 |
 | GET /data/quota | provider | límites, intentos, restante y saldo informado | 07 |
-| POST /jobs | type,params,idempotency_key | 202 job_id, state | 07/09 |
-| GET /jobs/{id} | — | status/progress/redacted error | 07/09 |
+| POST /jobs | type,idempotency_key | 202 job_id, state | 07/09 |
+| GET /jobs/{id} | — | estado, intentos, instantes y código de error | 07/09 |
 | WS /ws/fixtures/{id} | last_sequence (reconectar) | fixture_updated/prediction_updated/reset | 09 |
 | GET /graphs | team_id,fixture_id,from,to | graph snapshots | 10 |
 | GET /graphs/{id} | min_weight visualization | nodes, edges, metrics, coverage | 10 |
@@ -52,14 +52,18 @@ El detalle exacto de campos está en [openapi.json](openapi.json), que se regene
 - **Sin revisión a la fecha:** 200 con `revision: null` y `unavailable_reason: no_revision_as_of`; las identidades (liga, temporada, equipos y sus nombres vigentes) se entregan igual.
 - **Cobertura:** por temporada y capacidad (`injuries`, `events`, `statistics`, `lineups`, `players`); `null` significa que nunca se registró.
 - **Métricas de equipo:** sólo partidos terminados, a 90 minutos. Cada promedio es `{value, n}` sobre los partidos con el dato; con `n = 0`, `value` es null. Sin partidos, los totales son null y `matches` es 0. `coverage.fixtures` cuenta todos los partidos filtrados.
-- **Seguridad:** `Host` admitido `127.0.0.1` y `localhost` (ajuste `ALLOWED_HOSTS`); CORS para los orígenes configurados y sólo GET. `X-Request-ID` se devuelve siempre; el recibido se usa sólo si tiene 8 a 64 letras, números o guiones.
+- **Seguridad:** `Host` admitido `127.0.0.1` y `localhost` (ajuste `ALLOWED_HOSTS`); CORS para los orígenes configurados, con GET y POST (la única ruta POST es `/jobs`). `X-Request-ID` se devuelve siempre; el recibido se usa sólo si tiene 8 a 64 letras, números o guiones.
 
 ## Errores
 | HTTP | code | Cuándo |
 |---|---|---|
 | 400 | `invalid_host` | `Host` fuera de la lista |
+| 403 | `jobs_disabled` | `POST /jobs` con `JOBS_ENABLED=false` |
+| 403 | `origin_not_allowed` | `POST /jobs` sin `Origin` o con uno no permitido |
 | 404 | `not_found` | Ruta o recurso inexistente |
 | 405 | `method_not_allowed` | Método no permitido |
+| 409 | `idempotency_conflict` | La clave ya se usó para otro tipo de trabajo |
+| 413 | `payload_too_large` | Cuerpo de más de 1.024 bytes |
 | 422 | `validation_error` | Parámetro inválido; `details.fields` indica campo y regla, sin el valor |
 | 422 | `invalid_cursor` | Cursor inválido o de otros filtros |
 | 500 | `internal_error` | Fallo inesperado; el registro guarda clase y ubicación, sin mensaje |
@@ -117,6 +121,31 @@ El rechazo de un preflight CORS lo responde el middleware con texto plano; no us
 - `/data/runs`: de la más reciente a la más antigua; `state` es `running`, `succeeded`, `stopped` o `failed`. Conteos y `error_code` como nombre de clase; cualquier otro texto se sustituye por `unrecognized_error`.
 - `/data/coverage`: una fila por temporada, ordenada por id interno de temporada.
 - `/data/quota`: sólo del registro persistente, nunca consulta al proveedor. `utc_day` y `attempted_utc_day` describen el día UTC en curso; el presupuesto (`daily_limit`, `remaining_last_24h`) se aplica sobre 24 horas móviles ([ADR 010](../adr/010-rolling-quota-window.md)). `observed` es el último saldo que informó el proveedor y puede ser antiguo. Sólo `api_football`.
+
+## Trabajos (Sprint 07, entrega 4)
+La API sólo encola y consulta; los ejecuta el worker `uv run python -m src.pipelines.jobs.cli work`.
+
+`POST /api/v1/jobs` con cuerpo JSON `{"type": ..., "idempotency_key": ...}` responde 202 `{job_id, state}`.
+
+| `type` | Qué ejecuta |
+|---|---|
+| `refresh_metrics` | `gold.team_match_metrics` desde silver, todas las temporadas (igual que `transformation.cli metrics`) |
+| `build_features` | `gold.match_features` de las temporadas abiertas, con el mismo esquema y reglas que `features.cli build`; 2024/25 sigue sellada |
+
+- Ninguno consulta al proveedor ni gasta cuota.
+- **Sin parámetros:** cualquier campo adicional, `params` incluido, responde 422.
+- **`idempotency_key`:** 8 a 100 caracteres entre letras sin tilde, números y `. _ : -`. La misma clave devuelve el mismo trabajo, con su estado actual, también si las peticiones llegan a la vez; con otro `type`, 409. Las claves no caducan.
+- **Apagado por defecto:** con `JOBS_ENABLED=false`, `POST` responde 403. `GET` sigue disponible: sólo lee.
+- **`Origin`:** `POST` exige uno de los orígenes de `CORS_ORIGINS` o el de la propia API (mismo esquema y `Host`), que es el que envía Swagger en `/docs`. Se comprueba además de CORS y de la lista de `Host`. Un cliente que no sea un navegador debe enviarlo.
+
+`GET /api/v1/jobs/{job_id}` devuelve `job_id`, `type`, `state`, `attempts`, `max_attempts` (3), `created_at`, `updated_at`, `started_at` (del último intento), `finished_at` y `error_code` (sólo el nombre de la clase del último fallo). No hay porcentaje de avance. 404 si no existe; un id que no sea UUID, 422.
+
+| `state` | Significado |
+|---|---|
+| `queued` | Pendiente, también entre un intento fallido y el siguiente (con `error_code`) |
+| `running` | Un worker lo tiene |
+| `succeeded` | Terminado |
+| `failed` | Tres intentos fallidos o abandonados (`LeaseExpired`) |
 
 ## Live
 WS notifica invalidaciones incluso correcciones, con sequence persistida por fixture y observed_at. UI reconecta con backoff; si gap, expire o reset, refetch REST. No almacenar todos los eventos en browser. Polling al backend si WS cae, no al proveedor. Freshness timestamp se refiere a observación, no promesa de evento instantáneo.

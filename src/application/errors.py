@@ -80,5 +80,9 @@ class ResourceNotFound(Exception):
     pass
 
 
+class IdempotencyConflict(Exception):
+    """The key was already used for another kind of job."""
+
+
 class InvalidCursor(Exception):
     """A cursor that is malformed or was issued for another query."""

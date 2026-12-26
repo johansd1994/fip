@@ -31,7 +31,7 @@ erDiagram
 | metadata.coverage | provider + season_id + capability + observed_at | fixtures_covered, fixtures_total. Implementada en 0005 |
 | metadata.data_quality_results | run_id + rule_id | severity, checked, failed, passed. Implementada en 0004 |
 | metadata.payload_transforms | payload_id + parser_version | run_id, processed_at; checkpoint. Implementada en 0004 |
-| metadata.jobs | job_id | type, idempotency_key unique, status, lease, attempts, params JSONB, updated_at |
+| metadata.jobs | job_id UUID; unique idempotency_key | job_type refresh_metrics/build_features, state queued/running/succeeded/failed, attempts 0 a 3, lease_token y lease_until (sólo en running), error_code (nombre de clase), created_at, updated_at, started_at, finished_at; sin parámetros. Índice parcial de pendientes. El downgrade se niega si quedan pendientes. Implementada en 0013 |
 | metadata.mapping_reviews | review_id; unique entity_type + first_id + second_id | normalized_name, payload_id, created_at, decision, reviewed_at. Implementada en 0004 |
 | bronze.raw_payloads | payload_id | run_id, provider, endpoint, canonical_params, observed_at, source (api/local_import), sha256 del JSON canónico, results, payload JSONB; guarda cada cambio de contenido, aunque vuelva a uno anterior; sin cabeceras. Implementada en 0003, historia completa en 0006 |
 | bronze.raw_observations | provider + endpoint + canonical_params + observed_at + sha256 | run_id. Sólo se agrega; incluye las repeticiones que no guardan payload. Implementada en 0007 |

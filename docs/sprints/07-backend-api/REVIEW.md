@@ -1,12 +1,12 @@
 # Sprint 07 — Review
-Estado: entregas 1 a 3 implementadas, **sin aceptar**. La entrega 4 no ha empezado.
+Estado: entregas 1 a 4 implementadas, **sin aceptar**. Sólo el usuario acepta el sprint.
 
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
-| A07-01 | Entregas 1 a 3: pruebas unitarias y de integración, `docs/api/openapi.json` | PARCIAL |
-| A07-02 | Entrega 2: pruebas, ensayo y publicación en la base principal | PARCIAL |
-| A07-03 | Entrega 4 | PENDING |
-| A07-04 | Entregas 1 a 3: tiempos, CORS, `Host`, inyección SQL y redacción de errores | PARCIAL |
+| A07-01 Endpoints conforman OpenAPI | 19 rutas en `docs/api/openapi.json`; una prueba falla si cambia sin regenerarlo, otra exige errores declarados y ejemplos válidos contra su esquema; pruebas de válido, 404, 422, 503, 500, paginación, frescura y `null` | Cumplido en pruebas |
+| A07-02 Predicciones versionadas | Entrega 2: versión y corte en cada predicción, motivos sin predicción, cada probabilidad comparada con `predictions.csv` y publicación en la base principal | Cumplido |
+| A07-03 Job idempotente y seguro | Carreras de la misma clave contra PostgreSQL y por HTTP (un solo trabajo), 409 con otro tipo, dos tipos fijos sin parámetros, rutas, URL y comandos rechazados, `Origin`, apagado por defecto y ensayo con un worker detenido a la fuerza | Cumplido en bases de prueba; falta la migración 0013 en la base principal |
+| A07-04 Performance medida y secretos no expuestos | p95 máximo 167 ms en tres corridas de todas las rutas GET; CORS, `Host`, inyección SQL y redacción de errores y registros probados | Cumplido en este equipo |
 
 ## Implementación (entrega 1)
 `/leagues`, `/fixtures`, `/fixtures/{id}`, `/teams` y `/teams/{id}/metrics`, con la base común. Sin migraciones, dependencias ni cambios de frontend. Detalles en «Precisiones de implementación (entrega 1)» del [diseño](DESIGN.md).
@@ -105,6 +105,64 @@ Comparado con SQL escrito aparte, sin diferencias:
 ## Pendiente de la entrega 3
 - El cambio supera las 3.000 líneas; la mayor parte es `openapi.json`.
 - Con datos reales no hay ejemplo de foto `empty` de eventos ni de código de fallo en ingestas: sólo en pruebas.
+
+## Implementación (entrega 4)
+`POST /jobs`, `GET /jobs/{id}`, el worker `src.pipelines.jobs.cli`, la migración 0013, `ops/scripts/measure_api.py` y la corrección de la prueba de cuota, que dependía del presupuesto configurado en el equipo (fallaba con 50). Sin dependencias, índices de consulta ni cambios de frontend. Detalles en «Precisiones de implementación (entrega 4)» del [diseño](DESIGN.md).
+
+## Pruebas de la entrega 4 (2026-12-26, mismo entorno)
+- `uv lock --check`, Ruff, Black, `git diff --check`: sin errores.
+- mypy: 129 archivos en `src` y 15 en `football_api`, sin errores.
+- Unitarias: 977 pasan. Integración en cuatro bases `*_test`: 276 pasan.
+- Correcciones tras la revisión: el worker continuo sobrevive a un corte de la base (probado cortando sus conexiones), `--drain` cuenta como fallido el trabajo abandonado que cierra y la prueba de id inválido exige el código exacto.
+- Migración 0013: subir, bajar y subir en las pruebas y en la copia de ensayo. Con trabajos pendientes, el downgrade se niega.
+- Fallas inyectadas, todas detectadas y deshechas: bloqueo ignorado, testigo ignorado, sin `SKIP LOCKED`, carrera de idempotencia (consultar y luego insertar), tipo distinto aceptado, sin comprobar `Origin`, `Origin` por prefijo, `JOBS_ENABLED` ignorado, texto del error guardado, intentos sin límite, abandonados sin cierre, sin renovación, campos extra aceptados, cuerpo sin límite, temporada sellada abierta y lectura fuera de la transacción de sólo lectura.
+- Una prueba nueva tenía una comprobación que dependía del azar (un dígito del id); se detectó al inyectar fallas y se corrigió. La del sello se repitió después.
+
+## Ensayo con datos reales (entrega 4)
+En `football_s07d_test`, copia de la base principal, borrada al terminar; la principal sigue en 0012 y sólo se leyó para copiarla.
+
+- Sin `Origin` o con uno ajeno, 403; frontend y origen de la API, 202; clave repetida, mismo id; otro tipo, 409; campo `path`, 422.
+- `work --drain` terminó los dos trabajos en el primer intento (0,14 s y 0,70 s). No cambió ninguna métrica ni se agregó ninguna foto de features, y el registro de cuota siguió con las mismas filas.
+- Worker detenido a la fuerza con el trabajo en curso: antes, el bloqueo se había renovado y un segundo worker no lo tomó; vencido el bloqueo, otro lo terminó en el intento 2.
+
+## Rendimiento (A07-04)
+Equipo: Intel Core Ultra 7 265H (16 núcleos), 63,4 GB de RAM, SSD, Windows 11, Python 3.12, PostgreSQL 17 en Docker (16 CPU, 3,9 GB). Un proceso de uvicorn sin `--reload`, puerto 8010, copia de la base principal tras `ANALYZE` (6.667 partidos, 24.528 predicciones). Cliente en el mismo equipo; 30 solicitudes por ruta tras 3 de calentamiento, solas y luego concurrentes. Tiempos en ms; dos corridas (5 y 10 concurrentes), las columnas sin concurrencia son de la primera.
+
+| Ruta (bajo `/api/v1`) | p50 | p95 | p95 con 5 | p95 con 10 |
+|---|---|---|---|---|
+| `/health` | 2 | 2 | 24 | 42 |
+| `/ready` | 45 | 66 | 59 | 84 |
+| `/leagues` | 30 | 38 | 81 | 150 |
+| `/fixtures` | 100 | 163 | 117 | 106 |
+| `/fixtures?limit=100` | 88 | 116 | 154 | 146 |
+| `/fixtures?league_id=1&season=2023&status=FT` | 55 | 71 | 91 | 109 |
+| `/fixtures/2685` | 5 | 7 | 13 | 57 |
+| `/fixtures/2685?as_of=2027-01-01T00:00:00Z` | 8 | 27 | 35 | 76 |
+| `/fixtures/2685/predictions` | 5 | 9 | 14 | 64 |
+| `/fixtures/1604/injuries` | 15 | 23 | 48 | 55 |
+| `/fixtures/1604/events` | 9 | 14 | 20 | 67 |
+| `/fixtures/1604/statistics` | 6 | 9 | 42 | 82 |
+| `/teams` | 21 | 24 | 46 | 70 |
+| `/teams?search=united` | 13 | 16 | 46 | 56 |
+| `/teams/56/metrics` | 28 | 35 | 48 | 95 |
+| `/models` | 11 | 14 | 22 | 57 |
+| `/models/{version}/metrics` | 7 | 10 | 32 | 71 |
+| `/data/runs` | 12 | 32 | 18 | 56 |
+| `/data/coverage?limit=100` | 14 | 29 | 63 | 73 |
+| `/data/quota` | 9 | 10 | 18 | 54 |
+| `/players/2701/metrics` | 18 | 27 | 34 | 80 |
+| `/jobs/cf47b147-3b58-4a2d-b8d8-8e72c773f4c8` | 5 | 8 | 17 | 42 |
+
+Se repite con `uv run python ops/scripts/measure_api.py --base URL` (menos de un minuto; opciones para elegir partido, equipo, jugador y trabajo). Los tiempos varían entre corridas: `/fixtures` dio p95 entre 51 y 163 ms sin concurrencia, y `/fixtures?limit=100` llegó a 167 en una corrida anterior. En esa corrida, `/health` concurrente dio 701 ms porque el script creaba los clientes dentro del tiempo medido; se corrigió. El primer `POST /jobs` tras arrancar tardó 220 ms (incluye abrir la conexión).
+
+`EXPLAIN (ANALYZE, BUFFERS)` de `/fixtures?limit=100`, `/leagues` y `/data/coverage`: ninguna consulta pasa de 16 ms; las más costosas recorren y ordenan las 6.667 revisiones. **No se añade ningún índice.**
+
+## Pendiente de la entrega 4
+- Aplicar la migración 0013 a la base principal (`uv run alembic upgrade head`), con autorización. Hasta entonces las rutas de trabajos responden 503 allí.
+- Añadir `JOBS_ENABLED=false` a `.env.example` (no se pudo editar desde la sesión de desarrollo).
+- Sin comprobar en navegador: el envío desde Swagger (`/docs`) se probó reproduciendo su `Origin`.
+- Las filas de `metadata.jobs` no se borran; no hay límite de trabajos encolados. Con un solo usuario local no se consideró necesario.
+- Detener el worker con `Ctrl+C` durante un trabajo lo deja tomado hasta que venza el bloqueo (60 s) y cuenta como intento.
 
 ## Riesgos, deuda y acciones
 - `--reload` no terminó de recargar en un backend lanzado en segundo plano, ni siquiera vigilando sólo el código; en una terminal no se comprobó. Si un cambio no aparece, reiniciar.

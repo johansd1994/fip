@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     )
     # Host names the API answers to. Guards a local API against DNS rebinding.
     allowed_hosts: list[str] = Field(default_factory=lambda: ["127.0.0.1", "localhost"])
+    # POST /jobs is refused until this is set; reading a job always works.
+    jobs_enabled: bool = False
     api_football_key: SecretStr = SecretStr("")
     api_football_enabled: bool = False
     api_football_daily_budget: int = Field(default=90, ge=0, le=100)
