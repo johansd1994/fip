@@ -104,3 +104,14 @@ Pantallas (S08), datos en vivo y programación automática (S09), grafos (S10), 
 - Contrato que S08 necesite cambiar: se prueba con ejemplos sintéticos y se versiona.
 - Poca cobertura de jugadores y eventos: se muestra como falta de datos, no como función terminada.
 - `artifacts/final` es local y no está en Git. Tras publicar, las predicciones quedan en PostgreSQL y en su respaldo.
+
+## Precisiones de implementación (entrega 1)
+El detalle observable está en el [contrato](../../api/01-contract.md).
+
+- **Capas:** casos de uso y puertos en `src/application/queries`; SQL en `src/adapters/db/*_queries.py`; DTO, rutas, errores y composición en `apps/api/src/football_api`. Dominio y aplicación no importan FastAPI ni SQLAlchemy.
+- **Una foto por respuesta:** cada método de puerto usa una transacción REPEATABLE READ de sólo lectura, con 3 s para conectar y 5 s por consulta. Un pool por proceso, creado al primer uso y cerrado al apagar.
+- **`/ready`** conserva su conexión propia y su cuerpo.
+- **Middleware**, de fuera hacia dentro: id y registro, `Host`, CORS y captura de errores no previstos (así un 500 conserva las cabeceras CORS).
+- **Frescura:** se calcula en la aplicación; margen fijo de 24 horas.
+- **Sin índices ni migraciones:** los tiempos medidos cumplen el objetivo.
+- **Sello de temporadas:** las consultas nuevas leen 2024/25; `COHORT` no cambió y los módulos de features, entrenamiento y reportes no usan estas consultas.

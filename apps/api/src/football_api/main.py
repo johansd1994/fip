@@ -1,11 +1,24 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from football_api import dependencies
+from football_api.errors import register_error_handlers
+from football_api.middleware import (
+    CatchAll,
+    HostGuard,
+    RequestContext,
+    configure_logging,
+)
+from football_api.routers import fixtures, leagues, teams
 from src.application.ports import ReadinessPort
 from src.config.settings import get_settings
 
 settings = get_settings()
+configure_logging()
 
 
 def get_readiness() -> ReadinessPort:
@@ -14,21 +27,53 @@ def get_readiness() -> ReadinessPort:
     return PostgresReadiness(settings.database_url)
 
 
-app = FastAPI(title="Football Intelligence Platform", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    dependencies.close_engine()
+
+
+app = FastAPI(
+    title="Football Intelligence Platform",
+    version="0.1.0",
+    description="API local de sólo lectura. Los ejemplos son sintéticos. Los errores "
+    "usan `{error: {code, message, request_id, details}}`.",
+    lifespan=lifespan,
+)
+register_error_handlers(app)
+# The last one added runs first: id and log, host, CORS, then the catch-all, so
+# that a 500 still carries the CORS headers.
+app.add_middleware(CatchAll)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_methods=["GET"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
+app.add_middleware(HostGuard, allowed=settings.allowed_hosts)
+app.add_middleware(RequestContext)
+for area in (leagues, fixtures, teams):
+    app.include_router(area.router, prefix="/api/v1")
 
 
-@app.get("/api/v1/health")
+@app.get(
+    "/api/v1/health",
+    operation_id="getHealth",
+    summary="El proceso responde",
+    tags=["Sistema"],
+)
 def health() -> dict[str, str]:
     return {"status": "ok", "version": app.version}
 
 
-@app.get("/api/v1/ready")
+@app.get(
+    "/api/v1/ready",
+    operation_id="getReadiness",
+    summary="La base de datos responde",
+    tags=["Sistema"],
+    responses={503: {"description": "Base de datos no disponible."}},
+)
 def ready(port: ReadinessPort = Depends(get_readiness)) -> JSONResponse:
     ok = port.is_ready()
     return JSONResponse(

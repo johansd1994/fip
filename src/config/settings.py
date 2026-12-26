@@ -20,6 +20,8 @@ class Settings(BaseSettings):
             "http://127.0.0.1:5173",
         ]
     )
+    # Host names the API answers to. Guards a local API against DNS rebinding.
+    allowed_hosts: list[str] = Field(default_factory=lambda: ["127.0.0.1", "localhost"])
     api_football_key: SecretStr = SecretStr("")
     api_football_enabled: bool = False
     api_football_daily_budget: int = Field(default=90, ge=0, le=100)

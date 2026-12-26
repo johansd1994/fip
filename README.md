@@ -40,6 +40,14 @@ npm run dev
 | http://127.0.0.1:8000/docs | La documentación interactiva de la API |
 | http://127.0.0.1:8000/api/v1/ready | `{"status":"ready","database":true}` |
 
+**Explorar la API** (con el backend en marcha): en http://127.0.0.1:8000/docs puedes probar cada ruta. Ejemplos:
+
+- http://127.0.0.1:8000/api/v1/leagues
+- http://127.0.0.1:8000/api/v1/fixtures?season=2024&limit=10
+- http://127.0.0.1:8000/api/v1/teams?search=madrid
+
+Si esas rutas responden 404 con el backend abierto desde antes de actualizar el código, reinícialo.
+
 **Para detener:** `Ctrl+C` en cada terminal. `docker compose stop` detiene la base y conserva los datos. No uses `docker compose down -v`: borra la base.
 
 | Problema | Solución |

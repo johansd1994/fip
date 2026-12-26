@@ -25,16 +25,25 @@ _IN_COMPETITION = """
     AND (CAST(:season AS text) IS NULL OR s.label = :season)
 """
 
+_FOUND = """
+    SELECT o.team_id FROM silver.team_names o
+    WHERE position(:search IN o.normalized_name) > 0
+"""
+
+# The matches of the teams found, not of the whole competition.
+_SCOPE = f"""
+    {_IN_COMPETITION}
+    AND (CAST(:search AS text) IS NULL
+        OR f.home_team_id IN ({_FOUND}) OR f.away_team_id IN ({_FOUND}))
+"""
+
 # The sort key is the stored normalised form of the current name. position()
 # rather than LIKE, so that % and _ are ordinary characters.
 _TEAMS = f"""
 SELECT t.team_id, t.name, n.normalized_name AS sort_key
 FROM silver.teams t
 JOIN silver.team_names n ON n.team_id = t.team_id AND n.name = t.name
-WHERE (CAST(:search AS text) IS NULL OR EXISTS (
-        SELECT 1 FROM silver.team_names o
-        WHERE o.team_id = t.team_id
-            AND position(:search IN o.normalized_name) > 0))
+WHERE (CAST(:search AS text) IS NULL OR t.team_id IN ({_FOUND}))
     AND ((CAST(:league_id AS bigint) IS NULL AND CAST(:season AS text) IS NULL)
         OR EXISTS (
             SELECT 1 FROM silver.fixtures f
@@ -110,7 +119,7 @@ class PostgresTeamQueries:
         keyset = {"after_name": name, "after_id": team_id, "limit": limit}
         with snapshot(self._engine) as connection:
             found = connection.execute(text(_TEAMS), params | keyset).all()
-            scope = read_scope(connection, _IN_COMPETITION, params)
+            scope = read_scope(connection, _SCOPE, params)
         return [TeamRow(*row) for row in found], scope
 
     def team_matches(self, team_id: int, filters: MetricFilters) -> TeamMatches | None:

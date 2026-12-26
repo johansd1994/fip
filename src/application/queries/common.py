@@ -12,8 +12,7 @@ from src.application.errors import InvalidCursor
 from src.domain.fixtures import FINISHED_STATUSES
 
 MAX_ID = 2**63 - 1
-MAX_CURSOR = 512
-_MAX_KEY = 200
+MAX_CURSOR = 2048  # room for any real name, whatever its alphabet
 # Statuses after which a match is not expected to change.
 CLOSED_STATUSES = FINISHED_STATUSES | {"AWD", "WO", "CANC", "ABD"}
 # How long after kickoff an open match means the stored data is behind.
@@ -81,7 +80,8 @@ def _fingerprint(kind: str, filters: Mapping[str, object]) -> str:
 
 def encode_cursor(kind: str, filters: Mapping[str, object], key: Key) -> str:
     content = {"f": _fingerprint(kind, filters), "k": list(key)}
-    return base64.urlsafe_b64encode(json.dumps(content).encode()).decode()
+    raw = json.dumps(content, ensure_ascii=False)
+    return base64.urlsafe_b64encode(raw.encode()).decode()
 
 
 def decode_cursor(cursor: str, kind: str, filters: Mapping[str, object]) -> Key:
@@ -92,13 +92,13 @@ def decode_cursor(cursor: str, kind: str, filters: Mapping[str, object]) -> Key:
         content = json.loads(base64.b64decode(cursor, altchars=b"-_", validate=True))
         issued, key = content["f"], content["k"]
         value, row_id = key
-    except (ValueError, TypeError, KeyError, RecursionError):
+        value.encode()  # half of a surrogate pair is not valid text
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
         raise InvalidCursor from None
     valid = (
         issued == _fingerprint(kind, filters)
         and isinstance(key, list)
         and isinstance(value, str)
-        and len(value) <= _MAX_KEY
         and "\x00" not in value
         and type(row_id) is int
         and 0 < row_id <= MAX_ID

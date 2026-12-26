@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- S07, entrega 1: API de sólo lectura para ligas, partidos, detalle con `as_of`, equipos y métricas de equipo, con paginación por cursor, frescura, formato único de errores, validación de `Host`, OpenAPI versionado en `docs/api/openapi.json` y mypy en `ops/scripts/check.sh`. Sin migraciones ni dependencias nuevas.
 - S06, entrega 4: evaluación final con 2024/25, abierta una sola vez. M1 Elo mejora a M0 (LogLoss 0,9879 frente a 1,0785) y se mantiene como campeón; entre M1 y M6 no hay diferencias concluyentes. Reporte y fichas en `reports/s06-final`. Migración 0011 aplicada a la base principal.
 - S06, entrega 3: `models final` mide los modelos registrados y congelados en la temporada sellada, con ensayo por defecto y aperturas registradas (migración 0011). `models list` muestra también el LogLoss de test; `register` sigue sin enlaces de MLflow si `runs.json` está dañado y no borra carpetas de versiones ya guardadas. Probado antes de la apertura sólo con datos sintéticos.
 - S06, entrega 2: registro de modelos en PostgreSQL (migración 0010), `models register`, `promote`, `rollback` y `list`; `predict` usa el campeón y, si su artefacto falta o está alterado, M0 con aviso; `models track` guarda el historial en MLflow local sin telemetría. Las evaluaciones guardan sus métricas como datos. M1 Elo es el primer campeón.

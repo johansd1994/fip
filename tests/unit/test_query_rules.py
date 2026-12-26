@@ -8,6 +8,7 @@ import pytest
 
 from src.application.errors import InvalidCursor
 from src.application.queries.common import (
+    MAX_CURSOR,
     MAX_ID,
     Scope,
     decode_cursor,
@@ -35,6 +36,13 @@ def forged(value):
     return base64.urlsafe_b64encode(raw).decode()
 
 
+def test_every_issued_cursor_is_accepted():
+    # Long names and names whose characters take four bytes.
+    for name in ("a" * 300, "\U00020000" * 300, '"\\' * 150):
+        cursor = encode_cursor("teams", FILTERS, (name, MAX_ID))
+        assert decode_cursor(cursor, "teams", FILTERS) == (name, MAX_ID)
+
+
 def test_cursor_round_trip():
     cursor = encode_cursor("fixtures", FILTERS, ("é|'; --", 7))
     assert decode_cursor(cursor, "fixtures", dict(FILTERS)) == ("é|'; --", 7)
@@ -51,8 +59,8 @@ def test_cursor_round_trip():
         forged(b"not json"),
         forged([1, 2]),
         forged({"k": ["a", 1]}),
-        "A" * 600,
-        forged(b"[" * 100_000),
+        "A" * (MAX_CURSOR + 4),
+        forged(b"[" * 1_500),
     ],
 )
 def test_malformed_cursor(cursor):
@@ -70,7 +78,7 @@ def test_malformed_cursor(cursor):
         ["a", MAX_ID + 1],
         [1, 1],
         ["a\x00", 1],
-        ["a" * 300, 1],
+        ["\ud800", 1],
         "ab",
     ],
 )

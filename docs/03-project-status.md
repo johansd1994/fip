@@ -33,6 +33,8 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Autorizar la apertura de 2024/25 y ejecutar la evaluación final: M1 Elo mejora a M0 y se mantiene ([reporte](../reports/s06-final/report.md)).
 - [x] Revisar y aceptar S06; autorizar el diseño de S07.
 - [x] Aprobar el diseño de S07.
+- [x] S07, entrega 1: base común, ligas, partidos y equipos (implementada, pendiente de revisión).
+- [ ] S07, entregas 2 a 4: predicciones y modelos, detalle y datos, trabajos y cierre.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |
