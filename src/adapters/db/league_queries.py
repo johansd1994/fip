@@ -8,8 +8,11 @@ from sqlalchemy import Connection, Engine, text
 from src.adapters.db.query_scope import read_scope
 from src.adapters.db.read_engine import snapshot
 from src.application.queries.common import Key, Scope
+from src.application.queries.fixtures import Ref
 from src.application.queries.leagues import (
     CoverageCount,
+    CoverageFilters,
+    CoverageRow,
     LeagueFilters,
     LeagueRow,
     SeasonCoverage,
@@ -57,6 +60,22 @@ ORDER BY season_id, capability, observed_at DESC, provider
 """
 
 
+_OF_LEAGUE = f"""
+    (CAST(:league_id AS bigint) IS NULL OR s.league_id = :league_id)
+    AND {_SEASON}
+"""
+
+_LEAGUE_SEASONS = f"""
+SELECT s.season_id, l.league_id, l.name, s.label,
+    (SELECT count(*) FROM silver.fixtures f WHERE f.season_id = s.season_id)
+FROM silver.seasons s
+JOIN silver.leagues l ON l.league_id = s.league_id
+WHERE {_OF_LEAGUE} AND (CAST(:after AS bigint) IS NULL OR s.season_id > :after)
+ORDER BY s.season_id
+LIMIT :limit
+"""
+
+
 def _coverage(
     connection: Connection, season_ids: list[int], provider: str | None
 ) -> dict[tuple[int, str], CoverageCount]:
@@ -67,6 +86,13 @@ def _coverage(
         (season_id, capability): CoverageCount(covered, total, observed_at, source)
         for season_id, capability, covered, total, observed_at, source in found
     }
+
+
+def _capabilities(
+    coverage: dict[tuple[int, str], CoverageCount], season_id: int
+) -> dict[str, CoverageCount | None]:
+    # A capability never collected has no row: unknown, not zero.
+    return {kind.value: coverage.get((season_id, kind.value)) for kind in SnapshotKind}
 
 
 def _seasons(
@@ -83,11 +109,7 @@ def _seasons(
                 season.fixtures,
                 season.first_kickoff_at,
                 season.last_kickoff_at,
-                # A capability never collected has no row: unknown, not zero.
-                {
-                    kind.value: coverage.get((season.season_id, kind.value))
-                    for kind in SnapshotKind
-                },
+                _capabilities(coverage, season.season_id),
             )
         )
     return by_league
@@ -119,3 +141,23 @@ class PostgresLeagueQueries:
             for league in leagues
         ]
         return rows, scope
+
+    def list_coverage(
+        self, filters: CoverageFilters, after: int | None, limit: int
+    ) -> tuple[Sequence[CoverageRow], Scope]:
+        params = asdict(filters)
+        keyset = {"after": after, "limit": limit}
+        with snapshot(self._engine) as connection:
+            found = connection.execute(text(_LEAGUE_SEASONS), params | keyset).all()
+            coverage = _coverage(connection, [row.season_id for row in found], None)
+            scope = read_scope(connection, _OF_LEAGUE, params)
+        return [
+            CoverageRow(
+                season_id,
+                Ref(league_id, name),
+                label,
+                fixtures,
+                _capabilities(coverage, season_id),
+            )
+            for season_id, league_id, name, label, fixtures in found
+        ], scope

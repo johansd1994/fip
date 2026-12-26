@@ -42,6 +42,10 @@ class PredictionLookup:
     champion: str | None  # version id
     known_version: bool  # the asked one, or the champion
     prediction: StoredPrediction | None
+    kickoff_at: datetime | None = None  # of the current revision
+    # First and last kickoff the version has predictions for, when it has none
+    # for this fixture.
+    published: tuple[datetime, datetime] | None = None
 
 
 class PredictionQueries(Protocol):
@@ -126,28 +130,35 @@ def _prediction(found: StoredPrediction, champion: str | None) -> Prediction:
             found.version_id, found.family, found.rho, found.matrix, found.tail
         )
     return Prediction(
-        found.version_id,
-        found.family,
-        found.version_id == champion,
-        found.phase,
-        found.cutoff_at,
-        found.kickoff_at,
-        _SPLITS[found.block.split("-", 1)[0]],
-        Outcomes(*found.probabilities),
-        goals,
-        goals_reason,
-        distribution,
-        distribution_reason,
-        found.feature_version,
-        found.warnings,
-        Provenance(
+        model_version=found.version_id,
+        family=found.family,
+        is_champion=found.version_id == champion,
+        phase=found.phase,
+        cutoff_at=found.cutoff_at,
+        kickoff_at=found.kickoff_at,
+        evaluation_split=_SPLITS[found.block.split("-", 1)[0]],
+        probabilities=Outcomes(*found.probabilities),
+        expected_goals=goals,
+        expected_goals_unavailable_reason=goals_reason,
+        joint_distribution=distribution,
+        joint_distribution_unavailable_reason=distribution_reason,
+        feature_version=found.feature_version,
+        warnings=found.warnings,
+        provenance=Provenance(
             found.block,
             found.evaluation_sha256,
             found.params_sha256,
             found.from_registered_artifact,
         ),
-        found.published_at,
+        published_at=found.published_at,
     )
+
+
+def _outside(found: PredictionLookup) -> bool:
+    if found.published is None or found.kickoff_at is None:
+        return False
+    first, last = found.published
+    return not first <= found.kickoff_at <= last
 
 
 class GetPrediction:
@@ -165,6 +176,8 @@ class GetPrediction:
             reason = "competition_not_modelled"
         elif version_id is None and found.champion is None:
             reason = "no_champion"
-        else:
+        elif _outside(found):
             reason = "outside_published_period"
+        else:
+            reason = "not_published"
         return FixturePredictions(fixture_id, None, reason)

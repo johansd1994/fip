@@ -14,9 +14,11 @@ SELECT
     c.version_id AS champion,
     EXISTS (SELECT 1 FROM ml.model_versions v
         WHERE v.version_id = COALESCE(CAST(:version AS text), c.version_id)
-    ) AS known_version
+    ) AS known_version,
+    r.kickoff_at
 FROM silver.fixtures f
 JOIN silver.seasons s ON s.season_id = f.season_id
+LEFT JOIN silver.current_fixture_revisions r ON r.fixture_id = f.fixture_id
 LEFT JOIN ml.model_versions c
     ON c.state = 'champion' AND c.target = :target AND c.phase = :phase
 WHERE f.fixture_id = :fixture
@@ -30,6 +32,12 @@ JOIN ml.model_versions v ON v.version_id = p.version_id
 WHERE p.fixture_id = :fixture AND p.version_id = :version
 ORDER BY p.cutoff_at DESC
 LIMIT 1
+"""
+
+
+_PUBLISHED = """
+SELECT min(kickoff_at), max(kickoff_at) FROM ml.predictions
+WHERE version_id = :version
 """
 
 
@@ -74,17 +82,17 @@ class PostgresPredictionQueries:
             found = connection.execute(text(_LOOKUP), params).mappings().first()
             if found is None:
                 return None
-            row = (
-                connection.execute(
-                    text(_PREDICTION),
-                    params | {"version": version_id or found["champion"]},
-                )
-                .mappings()
-                .first()
-            )
+            asked = params | {"version": version_id or found["champion"]}
+            row = connection.execute(text(_PREDICTION), asked).mappings().first()
+            published = None
+            if row is None:
+                first, last = connection.execute(text(_PUBLISHED), asked).one()
+                published = None if first is None else (first, last)
         return PredictionLookup(
             found["competition"],
             found["champion"],
             found["known_version"],
             None if row is None else _stored(row),
+            found["kickoff_at"],
+            published,
         )

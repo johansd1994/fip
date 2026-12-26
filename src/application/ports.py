@@ -211,6 +211,7 @@ class SilverStorePort(Protocol):
 
 TARGET = "result_90"
 PHASE = "pre_match"
+LEDGER_ACCOUNT = "default"  # the one quota account in use
 
 
 class ModelState(StrEnum):

@@ -29,7 +29,7 @@ from src.application.ingest_seasons import (
     import_seasons,
     plan_pending,
 )
-from src.application.ports import RunState
+from src.application.ports import LEDGER_ACCOUNT, RunState
 from src.config.policies import POLICIES_PATH, PolicyError, load_policies
 from src.config.settings import Settings, get_settings
 from src.domain.quota import QuotaPolicy
@@ -42,8 +42,6 @@ from src.pipelines.cli_support import (
     print_error,
     run_with_engine,
 )
-
-LEDGER_ACCOUNT = "default"
 
 
 def _utc_now() -> datetime:

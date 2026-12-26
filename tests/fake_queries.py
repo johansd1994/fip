@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from src.application.queries.common import Scope
+from src.application.queries.data import QuotaUsage, RunRow
 from src.application.queries.fixtures import (
     FixtureRecord,
     FixtureRow,
@@ -12,10 +13,24 @@ from src.application.queries.fixtures import (
     ScorePair,
     Venue,
 )
-from src.application.queries.leagues import CoverageCount, LeagueRow, SeasonCoverage
+from src.application.queries.leagues import (
+    CoverageCount,
+    CoverageRow,
+    LeagueRow,
+    SeasonCoverage,
+)
+from src.application.queries.match_detail import (
+    Event,
+    FixtureCollected,
+    Injury,
+    Snapshot,
+    Statistic,
+)
 from src.application.queries.models import MetricRow, ModelRow
+from src.application.queries.players import PlayerStat, PlayerStats
 from src.application.queries.predictions import PredictionLookup, StoredPrediction
 from src.application.queries.teams import MatchMetrics, TeamMatches, TeamRow
+from src.domain.match_detail import SnapshotKind
 
 NOW = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
 KICKOFF = datetime(2023, 8, 12, 14, 0, tzinfo=UTC)
@@ -148,6 +163,31 @@ def model(version_id, family="m2", **changes):
     return replace(row, **changes)
 
 
+PLAYER = Ref(100, "Jugador Sintético")
+
+
+def event(sequence):
+    return Event(sequence, HOME, PLAYER, None, None, "Card", "Yellow Card", 10, None)
+
+
+RUN_A, RUN_B, RUN_C = (f"00000000-0000-0000-0000-00000000000{n}" for n in "abc")
+
+
+def run_row(run_id, **changes):
+    row = RunRow(
+        run_id,
+        "api_football",
+        "transform details",
+        "succeeded",
+        OBSERVED,
+        OBSERVED,
+        0,
+        4,
+        None,
+    )
+    return replace(row, **changes)
+
+
 class FakeQueries:
     """One object implements every port; calls records what was asked."""
 
@@ -174,6 +214,35 @@ class FakeQueries:
         self.champion = "m2-sintetico"
         self.competition = "39"
         self.predictions = {"m2-sintetico": stored_prediction()}
+        self.published = (KICKOFF, KICKOFF)
+        self.details = {
+            SnapshotKind.INJURIES: (Injury(HOME, PLAYER, "Questionable", "Knee"),),
+            SnapshotKind.EVENTS: tuple(event(n) for n in (0, 1, 2)),
+            SnapshotKind.STATISTICS: (Statistic(HOME, "red_cards", None, "count"),),
+        }
+        self.snapshot = Snapshot(7, OBSERVED, "api_football")
+        # One match with 45 minutes, one unused (0) and one of unknown length.
+        self.player_stats = tuple(
+            PlayerStat(fixture_id, code, value, unit)
+            for fixture_id, minutes, shots, rating in (
+                (1, 45.0, 2.0, 7.0),
+                (2, 0.0, 5.0, None),
+                (3, None, None, 6.0),
+            )
+            for code, value, unit in (
+                ("games.minutes", minutes, "minutes"),
+                ("shots.total", shots, "count"),
+                ("games.rating", rating, "rating"),
+            )
+        )
+        self.collected = 4
+        cover = {"events": CoverageCount(0, 380, OBSERVED, "api_football")}
+        self.coverage = [
+            CoverageRow(n, LEAGUE, "2023", 380, cover | {"injuries": None})
+            for n in (1, 2)
+        ]
+        self.runs = [run_row(RUN_B), run_row(RUN_A)]
+        self.usage = QuotaUsage(3, 2, 1, None, OBSERVED, OBSERVED, 97, 9)
         self.calls = []
         self.error = None
 
@@ -220,7 +289,43 @@ class FakeQueries:
         asked = version_id or self.champion
         known = asked is not None and asked in [m.id for m in self.models]
         found = self.predictions.get(asked)
-        return PredictionLookup(self.competition, self.champion, known, found)
+        return PredictionLookup(
+            self.competition, self.champion, known, found, KICKOFF, self.published
+        )
+
+    def fixture_rows(self, fixture_id, kind, as_of, after, limit):
+        self._called("fixture_rows", fixture_id, kind, as_of, after, limit)
+        if fixture_id not in self.records:
+            return None
+        stored = kind in self.details and not (as_of and as_of < OBSERVED)
+        rows = self.details[kind] if stored else ()
+        if after is not None:
+            rows = tuple(row for row in rows if row.sequence > after)
+        return FixtureCollected(
+            "FT", KICKOFF, self.snapshot if stored else None, rows[:limit]
+        )
+
+    def player_matches(self, player_id, filters):
+        self._called("player_matches", player_id, filters)
+        if player_id != PLAYER.id:
+            return None
+        matches = len({row.fixture_id for row in self.player_stats})
+        scope = replace(self.scope, matches=matches)
+        return PlayerStats(PLAYER, self.player_stats, self.collected, scope)
+
+    def list_coverage(self, filters, after, limit):
+        self._called("list_coverage", filters, after, limit)
+        rows = after_key(self.coverage, lambda row: row.season_id, after, limit)
+        return rows, self.scope
+
+    def list_runs(self, filters, after, limit):
+        self._called("list_runs", filters, after, limit)
+        rows = [r for r in self.runs if after is None or r.run_id < after[1]]
+        return rows[:limit], replace(self.scope, matches=len(self.runs))
+
+    def quota_usage(self, provider, account, now):
+        self._called("quota_usage", provider, account, now)
+        return self.usage
 
     def list_models(self, after, limit):
         self._called("list_models", after, limit)

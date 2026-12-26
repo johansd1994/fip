@@ -221,6 +221,7 @@ def test_publish_serves_exactly_what_the_evaluation_wrote(
         assert (goals is None) == (row["expected_home"] == "")
         if goals:
             assert goals.home == float(row["expected_home"])
+            assert goals.away == float(row["expected_away"])
         assert (found.joint_distribution is None) == (row["omitted"] == "")
         if found.joint_distribution:
             assert found.joint_distribution.tail == float(row["omitted"])

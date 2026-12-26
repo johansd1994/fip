@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from src.config.settings import ROOT
-from tests.fake_queries import model, stored_prediction
+from tests.fake_queries import NOW, model, stored_prediction
 from tests.unit.test_api import client, error_of, fake  # noqa: F401  (fixtures)
 
 PATH = "/api/v1/fixtures/5/predictions"
@@ -83,15 +83,15 @@ def test_goals_without_a_score_matrix(client, fake):  # noqa: F811
         ({"competition": None}, "competition_not_modelled"),
         ({"competition": "2", "champion": None}, "competition_not_modelled"),
         ({"champion": None}, "no_champion"),
-        ({"champion": "m1-sintetico"}, "outside_published_period"),
+        ({"champion": "m1-sintetico", "published": None}, "not_published"),
+        ({"predictions": {}}, "not_published"),
+        ({"predictions": {}, "published": (NOW, NOW)}, "outside_published_period"),
     ],
 )
 def test_no_prediction_is_a_200_with_the_reason(
     client, fake, changes, reason  # noqa: F811
 ):
     fake.__dict__.update(changes)
-    if changes.get("competition", "39") != "39":
-        fake.predictions = {}
     response = client.get(PATH)
     assert response.status_code == 200
     assert response.json() == {

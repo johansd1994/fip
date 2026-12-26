@@ -4,7 +4,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from sqlalchemy import Connection, Engine, create_engine
-from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError
+from sqlalchemy.exc import (
+    InterfaceError,
+    OperationalError,
+    ProgrammingError,
+    TimeoutError,
+)
 
 from src.adapters.db.eda_queries import read_only
 from src.application.errors import DataUnavailable
@@ -40,4 +45,9 @@ def snapshot(engine: Engine) -> Iterator[Connection]:
         with read_only(engine) as connection:
             yield connection
     except (OperationalError, InterfaceError, TimeoutError) as error:
+        raise DataUnavailable from error
+    except ProgrammingError as error:
+        # An undefined table: the database is behind the code's migrations.
+        if getattr(error.orig, "sqlstate", None) != "42P01":
+            raise
         raise DataUnavailable from error

@@ -210,6 +210,8 @@ def client(seeded):
 
 
 def test_predictions_over_http(seeded, client):
+    old = fixture_row(1002, home=5, away=6, kickoff="2022-08-13T14:00:00+00:00")
+    calendar(seeded, old)
     ids = {external: found[0] for external, found in matches(seeded).items()}
 
     def get(external, **params):
@@ -246,7 +248,8 @@ def test_predictions_over_http(seeded, client):
     assert poisson["joint_distribution"]["matrix"] == [[0.4, 0.2], [0.2, 0.1]]
     assert poisson["joint_distribution"]["tail"] == 0.1
     assert poisson["warnings"] == ["rho_clipped"]
-    assert get(1001)["unavailable_reason"] == "outside_published_period"
+    assert get(1001)["unavailable_reason"] == "not_published"
+    assert get(1002)["unavailable_reason"] == "outside_published_period"
     assert get(2000)["unavailable_reason"] == "competition_not_modelled"
     for path in (
         "/api/v1/fixtures/999999999/predictions",
