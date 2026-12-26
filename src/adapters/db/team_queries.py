@@ -1,0 +1,135 @@
+"""Team search from silver and team metrics from gold."""
+
+from collections.abc import Sequence
+from dataclasses import asdict
+from decimal import Decimal
+
+from sqlalchemy import Engine, RowMapping, text
+
+from src.adapters.db.query_scope import read_scope
+from src.adapters.db.read_engine import snapshot
+from src.analytics.cohort import METRIC_VERSION
+from src.application.queries.common import Key, Scope
+from src.application.queries.fixtures import Ref
+from src.application.queries.teams import (
+    MatchMetrics,
+    MetricFilters,
+    TeamFilters,
+    TeamMatches,
+    TeamRow,
+)
+from src.domain.fixtures import FINISHED_STATUSES
+
+_IN_COMPETITION = """
+    (CAST(:league_id AS bigint) IS NULL OR s.league_id = :league_id)
+    AND (CAST(:season AS text) IS NULL OR s.label = :season)
+"""
+
+# The sort key is the stored normalised form of the current name. position()
+# rather than LIKE, so that % and _ are ordinary characters.
+_TEAMS = f"""
+SELECT t.team_id, t.name, n.normalized_name AS sort_key
+FROM silver.teams t
+JOIN silver.team_names n ON n.team_id = t.team_id AND n.name = t.name
+WHERE (CAST(:search AS text) IS NULL OR EXISTS (
+        SELECT 1 FROM silver.team_names o
+        WHERE o.team_id = t.team_id
+            AND position(:search IN o.normalized_name) > 0))
+    AND ((CAST(:league_id AS bigint) IS NULL AND CAST(:season AS text) IS NULL)
+        OR EXISTS (
+            SELECT 1 FROM silver.fixtures f
+            JOIN silver.seasons s ON s.season_id = f.season_id
+            WHERE t.team_id IN (f.home_team_id, f.away_team_id)
+                AND {_IN_COMPETITION}))
+    AND (CAST(:after_name AS text) IS NULL
+        OR (n.normalized_name COLLATE "C", t.team_id) > (:after_name, :after_id))
+ORDER BY n.normalized_name COLLATE "C", t.team_id
+LIMIT :limit
+"""
+
+_OF_TEAM = """
+    :team_id IN (f.home_team_id, f.away_team_id)
+    AND (CAST(:season AS text) IS NULL OR s.label = :season)
+    AND (CAST(:start AS timestamptz) IS NULL OR r.kickoff_at >= :start)
+    AND (CAST(:end AS timestamptz) IS NULL OR r.kickoff_at <= :end)
+"""
+
+# Finished matches whose gold row is missing or was built from another revision.
+_OUTDATED = """
+    count(*) FILTER (WHERE r.status = ANY(:finished) AND NOT EXISTS (
+        SELECT 1 FROM gold.team_match_metrics g
+        WHERE g.fixture_id = f.fixture_id AND g.team_id = :team_id
+            AND g.metric_version = :version AND g.revision_no = r.revision_no))
+"""
+
+_METRICS = f"""
+SELECT g.fixture_id, r.kickoff_at, s.league_id, s.label AS season,
+    o.team_id AS opponent_id, o.name AS opponent, g.is_home, g.goals_for,
+    g.goals_against, g.points, g.shots, g.xg, g.xg_provider
+FROM gold.team_match_metrics g
+JOIN silver.fixtures f ON f.fixture_id = g.fixture_id
+JOIN silver.seasons s ON s.season_id = f.season_id
+JOIN silver.current_fixture_revisions r ON r.fixture_id = g.fixture_id
+JOIN silver.teams o ON o.team_id =
+    CASE WHEN g.is_home THEN f.away_team_id ELSE f.home_team_id END
+WHERE g.team_id = :team_id AND g.metric_version = :version AND {_OF_TEAM}
+ORDER BY r.kickoff_at, g.fixture_id
+"""
+
+
+def _number(value: Decimal | None) -> float | None:
+    return None if value is None else float(value)
+
+
+def _match(row: RowMapping) -> MatchMetrics:
+    return MatchMetrics(
+        row["fixture_id"],
+        row["kickoff_at"],
+        row["league_id"],
+        row["season"],
+        Ref(row["opponent_id"], row["opponent"]),
+        row["is_home"],
+        row["goals_for"],
+        row["goals_against"],
+        row["points"],
+        _number(row["shots"]),
+        _number(row["xg"]),
+        row["xg_provider"],
+    )
+
+
+class PostgresTeamQueries:
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def list_teams(
+        self, filters: TeamFilters, after: Key | None, limit: int
+    ) -> tuple[Sequence[TeamRow], Scope]:
+        params = asdict(filters)
+        name, team_id = after or (None, None)
+        keyset = {"after_name": name, "after_id": team_id, "limit": limit}
+        with snapshot(self._engine) as connection:
+            found = connection.execute(text(_TEAMS), params | keyset).all()
+            scope = read_scope(connection, _IN_COMPETITION, params)
+        return [TeamRow(*row) for row in found], scope
+
+    def team_matches(self, team_id: int, filters: MetricFilters) -> TeamMatches | None:
+        params = asdict(filters) | {
+            "team_id": team_id,
+            "version": METRIC_VERSION,
+            "finished": sorted(FINISHED_STATUSES),
+        }
+        with snapshot(self._engine) as connection:
+            name = connection.execute(
+                text("SELECT name FROM silver.teams WHERE team_id = :team_id"), params
+            ).scalar()
+            if name is None:
+                return None
+            found = connection.execute(text(_METRICS), params).mappings().all()
+            scope = read_scope(connection, _OF_TEAM, params, _OUTDATED)
+        return TeamMatches(
+            Ref(team_id, name),
+            tuple(_match(row) for row in found),
+            scope,
+            METRIC_VERSION,
+        )

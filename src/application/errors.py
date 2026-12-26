@@ -70,3 +70,15 @@ class SnapshotFieldError(ProviderContractError):
         super().__init__(f"Invalid field {field} in {path}")
         self.path = path
         self.field = field
+
+
+class DataUnavailable(Exception):
+    """The database cannot answer now. Carries no detail on purpose."""
+
+
+class ResourceNotFound(Exception):
+    pass
+
+
+class InvalidCursor(Exception):
+    """A cursor that is malformed or was issued for another query."""
