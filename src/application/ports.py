@@ -369,3 +369,41 @@ class OpeningLedgerPort(Protocol):
         ...
 
     def history(self, season: str) -> list[SeasonOpening]: ...
+
+
+@dataclass(frozen=True)
+class PublishedPrediction:
+    """One row of a final evaluation, with where it came from."""
+
+    fixture_id: int
+    league: str  # provider's ids, to check the fixture is still the same match
+    season: str
+    version_id: str
+    cutoff_at: datetime
+    kickoff_at: datetime
+    probabilities: tuple[float, float, float]  # home, draw, away; uncalibrated
+    expected_goals: tuple[float, float] | None
+    rho: float | None  # only with a matrix
+    matrix: list[list[float]] | None  # [home goals][away goals]
+    tail: float | None
+    warnings: tuple[str, ...]
+    block: str
+    params_sha256: str
+    from_registered_artifact: bool  # the registered version holds these parameters
+    evaluation_sha256: str
+
+
+@dataclass(frozen=True)
+class Publication:
+    rows: Mapping[str, int]  # per version id
+    new: int
+
+
+class PredictionStorePort(Protocol):
+    def publish(self, rows: Sequence[PublishedPrediction], *, write: bool) -> int:
+        """All or nothing, insert only. Returns how many are not stored yet.
+
+        Raises RegistryError when a fixture is not that match, or a stored
+        prediction of the same key holds something else.
+        """
+        ...

@@ -22,7 +22,12 @@ pytestmark = pytest.mark.integration
 
 TABLES = ("model_metrics", "model_promotions", "model_versions")
 # Append-only tables: only a test may clear them, with the triggers off.
-HISTORY = ("season_opening_results", "season_openings", "model_promotions")
+HISTORY = (
+    "predictions",
+    "season_opening_results",
+    "season_openings",
+    "model_promotions",
+)
 LOSS = ModelMetric("validation", "all", "log_loss", 0.98, 1752, 0.96, 1.0)
 CLEAN = (
     *(f"ALTER TABLE ml.{t} DISABLE TRIGGER USER" for t in HISTORY),

@@ -11,6 +11,7 @@ import numpy as np
 from sqlalchemy import Engine
 
 from src.adapters.db.model_registry import PostgresModelRegistry
+from src.adapters.db.prediction_store import PostgresPredictionStore
 from src.adapters.db.season_openings import PostgresOpeningLedger
 from src.adapters.tracking.mlflow_runs import MlflowRunStore
 from src.analytics.cohort import COHORT
@@ -49,6 +50,7 @@ from src.pipelines.models.predict import (
     predict_fixture,
     version_warnings,
 )
+from src.pipelines.models.publish import publish_evaluation
 from src.pipelines.models.registry import check_version, register_evaluation
 from src.pipelines.models.tracking import (
     TrackingError,
@@ -122,11 +124,24 @@ def _parser() -> argparse.ArgumentParser:
     track = commands.add_parser(
         "track", help="Registra una evaluación en el MLflow local."
     )
+    publish = commands.add_parser(
+        "publish",
+        help="Publica en la base las predicciones de la evaluación final; sin "
+        "--write sólo comprueba.",
+    )
+    publish.add_argument("--write", action="store_true", help="Escribe en la base.")
+    publish.add_argument(
+        "--out",
+        type=Path,
+        default=ROOT / "reports" / "s06-final",
+        help="Carpeta del manifest de la evaluación final.",
+    )
+    publish.add_argument("--artifacts", type=Path, default=ROOT / "artifacts" / "final")
     for command in (track, register):
         command.add_argument(
             "--mlflow", type=Path, default=ROOT / "artifacts" / "mlflow"
         )
-    for command in (predict, register, promote_, back, final):
+    for command in (predict, register, promote_, back, final, publish):
         command.add_argument(
             "--registry", type=Path, default=ROOT / "artifacts" / "registry"
         )
@@ -335,6 +350,27 @@ def _final(engine: Engine, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _publish(engine: Engine, args: argparse.Namespace) -> int:
+    found = publish_evaluation(
+        PostgresModelRegistry(engine),
+        PostgresOpeningLedger(engine),
+        PostgresPredictionStore(engine),
+        args.out,
+        args.artifacts,
+        args.registry,
+        write=args.write,
+    )
+    for version_id, rows in sorted(found.rows.items()):
+        print(f"  {version_id}: {rows} predicciones.")
+    total = sum(found.rows.values())
+    stored = f"{total - found.new} ya estaban"
+    if args.write:
+        print(f"Publicadas: {found.new} nuevas; {stored}.")
+    else:
+        print(f"Ensayo, no se escribió: {found.new} nuevas; {stored}. Añade --write.")
+    return EXIT_OK
+
+
 def _runs_to_link(folder: Path) -> dict[str, str]:
     """A damaged index costs the MLflow links, never the registration."""
     try:
@@ -471,6 +507,8 @@ def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None)
                 return _list(engine)
             if args.command == "final":
                 return _final(engine, args)
+            if args.command == "publish":
+                return _publish(engine, args)
             return _predict(engine, args)
         except MetricsOutOfDate:
             print_error(

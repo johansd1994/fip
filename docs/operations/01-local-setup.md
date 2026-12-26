@@ -31,7 +31,7 @@ Si 5432 ocupado, cambia POSTGRES_PORT y DATABASE_URL. Si cambias POSTGRES_USER/D
 
 ## Backend (terminal A)
 ```bash
-uv run python -m uvicorn football_api.main:app --app-dir apps/api/src --host 127.0.0.1 --port 8000 --reload
+uv run python -m uvicorn football_api.main:app --app-dir apps/api/src --host 127.0.0.1 --port 8000 --reload --reload-dir apps/api/src --reload-dir src
 ```
 ```bash
 curl http://127.0.0.1:8000/api/v1/health
@@ -77,6 +77,16 @@ Los artefactos registrados viven en `artifacts/registry` y el historial de MLflo
 5. Con autorización: `uv run python -m src.pipelines.models.cli final --open-season 2024 --reason "motivo"`.
 
 El reporte queda en `reports/generated/final` y los parámetros en `artifacts/final`. Si la corrida falla después de registrar la apertura, repetir la misma configuración es válido; si cambió el código, los datos abiertos o los resultados ya medidos, exige `--repeat-reason "motivo"`. El comando nunca cambia el campeón: si no mejora a M0, imprime el `promote` que hay que ejecutar.
+
+### Publicar predicciones
+
+Escribe en la base principal las predicciones de la evaluación final para servirlas por API. **Exige autorización.** No entrena, no repite la evaluación ni abre la temporada.
+
+1. Respaldo y `uv run alembic upgrade head` (0012; su downgrade se niega a borrar predicciones).
+2. Ensayo: `uv run python -m src.pipelines.models.cli publish`. Debe anunciar 24.528 nuevas.
+3. `uv run python -m src.pipelines.models.cli publish --write`. Repetirlo inserta 0.
+
+Lee `reports/s06-final`, `artifacts/final` y `artifacts/registry` (opciones `--out`, `--artifacts`, `--registry`). Si algo no coincide con su hash o con la base, no publica nada.
 
 La interfaz de MLflow es opcional y sólo local, con la telemetría apagada (Git Bash):
 
