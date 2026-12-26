@@ -10,7 +10,7 @@ Duración propuesta: 1–2 semanas por sprint como referencia, no compromiso. S0
 | [04](sprints/04-feature-engineering/README.md) | Feature Engineering | S02,S03 | Feature builder, schema catalog, dataset manifests, split plan, leakage report. | Aceptado |
 | [05](sprints/05-statistical-models/README.md) | Statistical Models | S04 | Baselines, reporte backtest, model cards y predicción derivada. | Aceptado |
 | [06](sprints/06-machine-learning/README.md) | Machine Learning + MLOps | S04,S05 | Training/eval, MLflow runs, model registry, model cards y benchmark. | Aceptado |
-| [07](sprints/07-backend-api/README.md) | Backend API | S02,S03,S05,S06 | API routers, OpenAPI snapshot, API test report y ejemplos reales/sintéticos etiquetados. | En curso |
+| [07](sprints/07-backend-api/README.md) | Backend API | S02,S03,S05,S06 | API routers, OpenAPI snapshot, API test report y ejemplos reales/sintéticos etiquetados. | Aceptado |
 | [08](sprints/08-frontend-dashboards/README.md) | Frontend & Dashboards | S07 | Web operativa, screenshots de UI, component docs y e2e. | Pendiente |
 | [09](sprints/09-real-time-analytics/README.md) | Real-Time Analytics | S01,S07,S08 | Worker, live APIs/UI, replay test, runbook y latencia/coverage report. | Pendiente |
 | [10](sprints/10-graph-analytics/README.md) | Graph Analytics | S02,S03,S08 | Graph engine, metrics, Graph Lab, toy tests y reporte táctico. | Pendiente |

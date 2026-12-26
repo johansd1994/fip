@@ -151,6 +151,6 @@ El detalle observable está en el [contrato](../../api/01-contract.md).
 - **Límite de la garantía:** si un worker vivo no puede renovar durante 60 s, otro puede tomar el trabajo y ambos calcularlo. Los dos trabajos son idempotentes y se serializan con el bloqueo de silver; sólo el vigente registra el resultado.
 - **`Origin`:** se acepta el de la propia API para usar `/docs` sin configurar nada. Una página de otro sitio no puede falsificarlo, y la suplantación por DNS la detiene la lista de `Host`.
 - **Cuerpo:** máximo 1.024 bytes, contados al leer, con o sin `Content-Length`.
-- **Worker:** no depende de `JOBS_ENABLED`; ejecuta lo ya encolado. En modo continuo sobrevive a un corte de la base y reintenta cada 2 s; si no conecta al arrancar, termina. `--drain` espera también los trabajos que tenga otro worker y sale con código 1 si algún trabajo quedó `failed`.
+- **Worker:** no depende de `JOBS_ENABLED`; ejecuta lo ya encolado. En modo continuo sobrevive a un corte de la base y reintenta cada 2 s; si no conecta al arrancar, termina. `--drain` espera también los trabajos que tenga otro worker y sale con código 1 si falló alguno de los que él mismo ejecutó o cerró; el resultado de los ajenos se consulta en `GET /jobs/{id}`.
 - **Migración 0013:** `metadata.jobs`.
 - **Sin índices de consulta:** los tiempos medidos cumplen el objetivo.

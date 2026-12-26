@@ -1,5 +1,5 @@
 # Sprint 07 — Review
-Estado: entregas 1 a 4 implementadas, **sin aceptar**. Sólo el usuario acepta el sprint.
+Estado: ACEPTADO por el usuario. Fecha: 2026-12-26. Entregas 1 a 4 implementadas y probadas.
 
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
@@ -173,4 +173,4 @@ Respaldo local previo y migración 0013. Los conteos de partidos, revisiones, m�
 - El registro de acceso de uvicorn incluye la cadena de consulta; el de la aplicación, no.
 
 ## Aceptación
-Pendiente de revisión del usuario; no se autoriza la siguiente entrega automáticamente.
+Aceptado por el usuario el 2026-12-26. El Sprint 08 empieza por el diseño, que requiere aprobación antes de escribir código.
