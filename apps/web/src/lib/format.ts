@@ -67,6 +67,10 @@ const STATUS: Record<string, string> = {
   WO: 'Victoria por incomparecencia',
 };
 
+// Full time, after extra time and on penalties: the only scores that are final.
+const FINISHED = new Set(['FT', 'AET', 'PEN']);
+export const isFinished = (status: string) => FINISHED.has(status);
+
 export const statusLabel = (code: string) => STATUS[code] ?? code;
 
 export const roundLabel = (round: string) => round.replace(/^Regular Season - (\d+)$/, 'Jornada $1');

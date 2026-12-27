@@ -44,6 +44,67 @@ test('extra time and penalties are labelled apart from the 90-minute score', asy
   expect(header.textContent).toContain('Tanda de penales5 – 6');
 });
 
+test.each(['1H', 'HT', '2H', 'SUSP', 'ABD', 'AWD', 'NS'])(
+  'the score of a match with status %s is provisional and is not compared',
+  async (status) => {
+    stub(only('', synthetic.detail({ status, score: { home: 1, away: 0 } })));
+    renderApp('/fixtures/5');
+    const header = await region('Resultado');
+    expect(header.textContent).toContain('Marcador provisional1 – 0');
+    expect(header.textContent).not.toContain('A los 90 minutos');
+    const section = await region('Predicción');
+    await waitFor(() => expect(section.textContent).toContain('Sin resultado a 90 minutos'));
+    expect(section.textContent).not.toContain('Resultado real');
+    expect((await region('Matriz de marcadores')).textContent).not.toContain('★');
+  },
+);
+
+test('extra time still being played is not a result after extra time', async () => {
+  stub(only('', synthetic.detail({ status: 'ET', score: { home: 1, away: 1 }, extra_time: { home: 1, away: 0 } })));
+  renderApp('/fixtures/5');
+  const header = await region('Resultado');
+  expect(header.textContent).toContain('Marcador provisional1 – 1');
+  expect(header.textContent).not.toContain('Tras la prórroga');
+});
+
+test('a three-way tie is not told as two results', async () => {
+  const probabilities = { home: 1 / 3, draw: 1 / 3, away: 1 / 3 };
+  stub((url) =>
+    url.pathname.endsWith('/predictions') && !url.search
+      ? { body: { fixture_id: 5, prediction: { ...synthetic.prediction, probabilities }, unavailable_reason: null } }
+      : undefined);
+  renderApp('/fixtures/5');
+  await waitFor(async () =>
+    expect((await region('Predicción')).textContent).toContain('Los tres resultados comparten la probabilidad más alta'),
+  );
+  expect((await region('Predicción')).textContent).not.toContain('Dos resultados');
+});
+
+test('the goal model can be on a later page of the models', async () => {
+  const api = stub((url) => {
+    if (url.pathname !== '/api/v1/models') return;
+    const second = url.searchParams.get('cursor') === 'more';
+    const items = synthetic.models.items.filter((model) => (model.id === 'm3-synthetic') === second);
+    return { body: { ...synthetic.models, items, next_cursor: second ? null : 'more' } };
+  });
+  renderApp('/fixtures/5');
+  await screen.findByRole('table', { name: 'Probabilidad de cada marcador (%), modelo M3 · Dixon-Coles' });
+  expect(api.to('/models').map((url) => url.searchParams.get('cursor'))).toEqual([null, 'more']);
+});
+
+test('teams and players lead to their own screens', async () => {
+  stub();
+  renderApp('/fixtures/5');
+  const header = await region('Resultado');
+  expect(within(header).getByRole('link', { name: HOME }).getAttribute('href')).toBe('/teams?team=10&season=2024');
+  const injuries = await region('Lesiones y dudas');
+  const link = await within(injuries).findByRole('link', { name: 'Jugador Inventado Dos' });
+  expect(link.getAttribute('href')).toBe('/players?player=2');
+  const events = await region('Eventos');
+  const incoming = await within(events).findByRole('link', { name: 'Jugador Inventado Cuatro' });
+  expect(incoming.getAttribute('href')).toBe('/players?player=4');
+});
+
 test('a match without a stored revision says so and invents no score', async () => {
   stub(only('', { ...synthetic.detail(), revision: null, unavailable_reason: 'no_revision' }));
   renderApp('/fixtures/5');

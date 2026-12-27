@@ -43,6 +43,7 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Aprobar el diseño de S08.
 - [x] S08, entrega 1: base, inicio con partidos e indicadores (implementada el 2026-12-26, pendiente de revisión).
 - [x] S08, entrega 2: página de partido y correcciones de la entrega 1 (implementada el 2026-12-26, pendiente de revisión).
+- [x] S08, entrega 3: equipos, jugadores y búsqueda de jugadores (implementada el 2026-12-26, pendiente de revisión).
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |

@@ -1,11 +1,11 @@
 # Sprint 08 — Review
-Estado: en curso. Entregas 1 y 2 implementadas el 2026-12-26, pendientes de revisión del usuario.
+Estado: en curso. Entregas 1 a 3 implementadas el 2026-12-26, pendientes de revisión del usuario.
 
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
-| A08-01 | El inicio consume `/leagues`, `/leagues/{id}/metrics` y `/fixtures`; el partido, detalle, predicción, lesiones, eventos, estadísticas y `/models` | PENDIENTE (faltan equipos, jugadores, modelos y datos) |
-| A08-02 | Cifras con denominador, fuente y fecha; probabilidades y matriz con ejes y resto, iguales a la respuesta y a SQL propio | PENDIENTE (faltan las gráficas de equipos y modelos) |
-| A08-03 | Tamaños, temas, teclado y estados del inicio y del partido ([plan](TEST-PLAN.md)) | PENDIENTE (resto de pantallas) |
+| A08-01 | El inicio consume `/leagues`, `/leagues/{id}/metrics` y `/fixtures`; el partido, detalle, predicción, lesiones, eventos, estadísticas y `/models`; equipos y jugadores, sus búsquedas y métricas | PENDIENTE (faltan modelos y datos) |
+| A08-02 | Cifras con denominador, fuente y fecha; probabilidades y matriz con ejes y resto, iguales a la respuesta y a SQL propio | PENDIENTE (equipos con gráfico y tabla equivalente; faltan modelos) |
+| A08-03 | Tamaños, temas, teclado y estados de inicio, partido, equipos y jugadores ([plan](TEST-PLAN.md)) | PENDIENTE (resto de pantallas) |
 | A08-04 | Vitest, typecheck y build pasan | PENDIENTE (Playwright en la entrega 5) |
 
 ## Implementación y cambios (entrega 1)
@@ -22,6 +22,15 @@ Estado: en curso. Entregas 1 y 2 implementadas el 2026-12-26, pendientes de revi
 - Sin cambios en API, base, migraciones ni dependencias.
 - Compilación: JavaScript 351,41 kB (111,16 kB gzip), inicio 8,53 kB (3,20 kB), partido 15,55 kB (5,66 kB), consultas compartidas 7,93 kB (2,92 kB) y CSS 6,40 kB (1,97 kB).
 - Límites: eventos, estadísticas y lesiones dependen de lo recopilado; la frase del motivo «fuera del periodo» nombra 2023/24 y 2024/25, que habrá que actualizar si se publican otras temporadas; los motivos de lesión están en inglés.
+
+## Implementación y cambios (entrega 3)
+- API: `GET /players`, sólo lectura y sin migración ([contrato](../../api/01-contract.md#búsqueda-de-jugadores-sprint-08-entrega-3)); tipos regenerados.
+- Web: `/teams` (indicadores, comparación, evolución y tablas) y `/players` (buscador y estadísticas) ([precisiones](DESIGN.md#precisiones-entrega-3)).
+- Correcciones de la entrega 2: marcador provisional, empate de tres y prueba de modelos en dos páginas.
+- Dependencia: `echarts` 6.1.0 exacta (añade `zrender` 6.1.0). `npm audit`: 0 hallazgos.
+- Compilación: JavaScript 352,12 kB (111,45 kB gzip), ECharts aparte 515,49 kB (175,11 kB gzip), equipos 12,23 kB (4,85 kB), jugadores 7,40 kB (3,07 kB), partido 15,87 kB (5,76 kB) y CSS 7,55 kB (2,26 kB). Vite avisa de que el archivo de ECharts supera 500 kB; sólo se pide en la pantalla con gráfico.
+- Límites: estadísticas de jugadores en 4 partidos (cada jugador, en 1 como máximo); tiros y xG de equipo casi nunca recopilados; los equipos de un jugador son sólo los vistos en lo guardado.
+- Un backend abierto desde antes no tiene `GET /players`: hay que reiniciarlo.
 
 ## Pruebas y demo
 Ver [plan de pruebas](TEST-PLAN.md). Abrir: [README](../../../README.md#ver-la-aplicación-uso-diario). Tamaños de la compilación: JavaScript 350,48 kB (110,79 kB gzip), inicio aparte 16,45 kB (5,87 kB gzip) y CSS 4,68 kB (1,56 kB gzip).

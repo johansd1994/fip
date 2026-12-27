@@ -93,7 +93,7 @@ El rechazo de un preflight CORS lo responde el middleware con texto plano; no us
 
 - **Búsqueda:** igual que en `/teams`: se compara con `silver.player_names.normalized_name` (también nombres anteriores), que se escribe con la misma función que normaliza la consulta. No importan mayúsculas, tildes ni espacios repetidos; `%` y `_` son caracteres normales. Las letras que Unicode no descompone (`ø`, `ł`) hay que escribirlas tal cual.
 - **Homónimos:** el nombre no identifica; se distinguen por `id`, `teams` y `statistics_matches`.
-- **Frescura:** sale de los partidos en los que figuran los jugadores de la respuesta.
+- **Frescura:** sale de los partidos en los que figuran todos los jugadores encontrados, no sólo los de la página devuelta.
 - No hay filtros por equipo ni por «con estadísticas»: la pantalla no los necesita.
 
 ## Predicciones y modelos (Sprint 07, entrega 2)

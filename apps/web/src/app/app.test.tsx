@@ -11,8 +11,6 @@ test('the root redirects to the dashboard and sets the page title', async () => 
 });
 
 test.each([
-  ['/teams', 'Equipos', 'Llega en una entrega posterior de este sprint'],
-  ['/players', 'Jugadores', 'Llega en una entrega posterior de este sprint'],
   ['/models', 'Modelos', 'Llega en una entrega posterior de este sprint'],
   ['/data', 'Datos', 'Llega en una entrega posterior de este sprint'],
   ['/live', 'En vivo', 'Disponible en el Sprint 09'],
@@ -55,7 +53,7 @@ test('navigation moves focus to the content and offers a skip link', async () =>
 
 test('the theme button switches and remembers', async () => {
   stubApi();
-  renderApp('/teams');
+  renderApp('/models');
   fireEvent.click(await screen.findByRole('button', { name: 'Usar tema claro' }));
   expect(document.documentElement.dataset.theme).toBe('light');
   expect(localStorage.getItem('fip-theme')).toBe('light');
@@ -64,7 +62,7 @@ test('the theme button switches and remembers', async () => {
 
 test('the menu opens, closes with Escape and after choosing', async () => {
   stubApi();
-  renderApp('/teams');
+  renderApp('/models');
   const menu = await screen.findByRole('button', { name: 'Menú' });
   expect(menu.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(menu);
@@ -79,7 +77,7 @@ test('the menu opens, closes with Escape and after choosing', async () => {
 
 test('the sidebar collapses and stays collapsed', async () => {
   stubApi();
-  renderApp('/teams');
+  renderApp('/models');
   const button = await screen.findByRole('button', { name: 'Contraer menú lateral' });
   fireEvent.click(button);
   expect(button.getAttribute('aria-pressed')).toBe('true');

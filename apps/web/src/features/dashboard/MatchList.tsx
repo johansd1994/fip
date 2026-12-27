@@ -1,7 +1,13 @@
 import { Link, useLocation } from 'react-router';
 import { Empty, ErrorState, Loading, Provenance } from '../../components/states';
 import { ApiError, type Schemas } from '../../lib/api';
-import { formatDateTime, initials, roundLabel, statusLabel } from '../../lib/format';
+import {
+  formatDateTime,
+  initials,
+  isFinished,
+  roundLabel,
+  statusLabel,
+} from '../../lib/format';
 import type { Filters } from './filters';
 import { useFixtures } from './queries';
 
@@ -22,8 +28,9 @@ function Side({ team, goals }: { team: Schemas['Ref']; goals: number | undefined
 
 function Row({ match, list }: { match: Schemas['Fixture']; list: string }) {
   const { home, away, score } = match;
+  const provisional = Boolean(score) && !isFinished(match.status);
   const label = score
-    ? `${home.name} ${score.home}, ${away.name} ${score.away}`
+    ? `${home.name} ${score.home}, ${away.name} ${score.away}${provisional ? ', marcador provisional' : ''}`
     : `${home.name} contra ${away.name}, sin marcador`;
   return (
     <tr>
@@ -36,6 +43,7 @@ function Row({ match, list }: { match: Schemas['Fixture']; list: string }) {
       </td>
       <td>
         {statusLabel(match.status)}
+        {provisional && <span className="meta">Marcador provisional</span>}
         {WENT_ON.has(match.status) && <span className="meta">Marcador a los 90 minutos</span>}
         <span className="meta">
           {match.league.name} · {roundLabel(match.round)}
@@ -67,7 +75,7 @@ export function MatchList(props: { leagueId: number | null; query: Filters['quer
             <thead>
               <tr>
                 <th scope="col">Inicio</th>
-                <th scope="col">Partido y marcador (90 min)</th>
+                <th scope="col">Partido y marcador</th>
                 <th scope="col">Estado</th>
               </tr>
             </thead>

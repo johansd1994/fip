@@ -123,3 +123,21 @@ Cada entrega se puede abrir y probar en el navegador.
 | Partido inexistente o id inválido | Página propia sin reintento; con un id inválido no se consulta nada | Un 404 no cambia al repetir |
 | Volver | El enlace conserva los filtros de la lista de la que se vino; abierto directamente, va al inicio | |
 | Gráficos | ECharts sigue sin instalarse: barras y matriz son HTML y CSS | No hace falta |
+
+
+## Precisiones (entrega 3)
+| Tema | Decisión | Motivo |
+|---|---|---|
+| Búsqueda de jugadores | `position()` sobre `silver.player_names.normalized_name`, que silver ya guarda; sin filtros de equipo ni de estadísticas | Mismo significado que `normalise_name`, sin migración. Con los datos actuales no difiere ninguno de los 2.926 nombres guardados |
+| Equipos de un jugador | Estadísticas, alineaciones y lesiones. Los eventos no se usan | Todo partido con eventos tiene alineación, y el equipo de un gol en propia puede no ser el del jugador |
+| Cifras de equipo | Se calculan en el navegador desde la serie de `/teams/{id}/metrics`, incluidas victorias, empates, derrotas y el reparto local y visitante | La API no los reparte; así indicadores, gráfico y tabla salen de las mismas filas |
+| Filtro de competición | Se aplica en el navegador con `league_id` de la serie | La ruta no admite ese filtro; sin él se mezclan liga y copas, y se avisa y desglosa |
+| Evolución | Promedio de puntos de los últimos 5 partidos, desde el quinto; el eje es el número de partido dentro de los filtros | Es legible y no crece sólo por jugar más, como los puntos acumulados |
+| Comparación | Mismos filtros para ambos; avisos si difieren competiciones, temporadas o número de partidos | Comparar promedios, no totales |
+| Temporada inicial | Equipos abre en la última temporada con partidos; jugadores, en todas | Sólo hay 4 partidos con estadísticas de jugadores |
+| Muestra pequeña | Aviso con menos de 5 partidos, sin juzgar al jugador, y nota de que el proveedor omite valores que probablemente son cero | Los promedios pueden salir altos |
+| Buscador de jugadores | Desde 2 caracteres, espera 300 ms; una respuesta atrasada no reemplaza a una nueva. Jugador, texto y filtros van en la dirección | |
+| Gráficos | ECharts 6.1.0 (línea, rejilla, leyenda, etiqueta emergente, dibujo SVG) en un archivo aparte que sólo se pide al haber gráfico; sin animación con movimiento reducido; línea continua con círculo frente a discontinua con rombo | La entrega 4 lo necesita para calibración |
+| Si el gráfico falla | Aviso; la tabla tiene los mismos datos | |
+| Partido sin terminar | «Marcador provisional» en la cabecera y en la lista; la predicción no lo compara. «Terminado» es FT, AET o PEN en un único sitio | Corrección de la revisión de la entrega 2 |
+| Enlaces desde el partido | Equipos a `/teams` y jugadores a `/players`, con los ids de la API | |

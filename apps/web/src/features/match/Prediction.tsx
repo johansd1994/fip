@@ -1,6 +1,6 @@
 import { Loaded } from '../../components/states';
 import type { Schemas } from '../../lib/api';
-import { formatDateTime, formatPercent, sourceLabel } from '../../lib/format';
+import { formatDateTime, formatPercent, isFinished, sourceLabel } from '../../lib/format';
 import { familyLabel, noPrediction, SPLITS, warningLabel } from './labels';
 import { useModels, usePrediction } from './queries';
 import { ScoreMatrix } from './ScoreMatrix';
@@ -9,12 +9,10 @@ type Fixture = Schemas['FixtureDetail'];
 type Found = Schemas['Prediction'];
 type Outcome = keyof Schemas['Outcomes'];
 
-const FINISHED = new Set(['FT', 'AET', 'PEN']);
-
 /** The 90-minute result of a finished match. */
 function played(fixture: Fixture): Schemas['Score'] | null {
   const revision = fixture.revision;
-  return revision && FINISHED.has(revision.status) ? revision.score : null;
+  return revision && isFinished(revision.status) ? revision.score : null;
 }
 
 function outcomes(fixture: Fixture): [Outcome, string][] {
@@ -42,7 +40,7 @@ function Verdict({ fixture, found }: { fixture: Fixture; found: Found }) {
       </p>
       <p>
         {top.length > 1
-          ? `Dos resultados comparten la probabilidad más alta (${formatPercent(highest)}).`
+          ? `${top.length > 2 ? 'Los tres' : 'Dos'} resultados comparten la probabilidad más alta (${formatPercent(highest)}).`
           : `La probabilidad más alta fue «${top[0][1]}» (${formatPercent(highest)}) y ${
               top[0][0] === real ? 'ocurrió' : 'no ocurrió'
             }.`}{' '}

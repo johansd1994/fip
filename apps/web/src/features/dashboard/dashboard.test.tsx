@@ -92,6 +92,20 @@ test('lists matches in Bogota time with status, score and link', async () => {
   expect(screen.getByText(/Fuente: API-Football/).textContent).toContain('15/01/2025, 07:00');
 });
 
+test('the score of an unfinished match is marked as provisional in the list', async () => {
+  stubApi((url) =>
+    url.pathname === '/api/v1/fixtures'
+      ? { body: fixtures([match(1), match(2, { status: '2H' }), match(3, { status: 'NS', score: null })]) }
+      : undefined);
+  renderApp();
+  const rows = within(await table()).getAllByRole('row');
+  expect(rows[0].textContent).not.toContain('90 min)');
+  expect(rows[1].textContent).not.toContain('provisional');
+  expect(rows[2].textContent).toContain('Marcador provisional');
+  expect(within(rows[2]).getByRole('link').getAttribute('aria-label')).toContain('marcador provisional');
+  expect(rows[3].textContent).not.toContain('provisional');
+});
+
 test('filters live in the URL and back and forward restore them', async () => {
   const api = stubApi();
   const router = renderApp();

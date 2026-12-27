@@ -47,7 +47,7 @@ export function DashboardPage() {
               <h2 id="partidos">Partidos</h2>
               <p className="meta">
                 En orden cronológico. Horas de Bogotá; las fechas del filtro incluyen el día
-                completo.
+                completo. El marcador de un partido terminado es el de los 90 minutos.
               </p>
               <MatchList leagueId={filters.leagueId} query={filters.query} />
             </section>

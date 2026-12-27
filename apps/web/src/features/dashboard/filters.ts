@@ -15,12 +15,12 @@ export function seasonsWithMatches(leagues: League[], leagueId: number | null): 
 }
 
 /** The filters as written in the URL, resolved against what the API holds. */
-export function readFilters(search: URLSearchParams, leagues: League[]) {
+export function readFilters(search: URLSearchParams, leagues: League[], allByDefault = false) {
   const id = Number(search.get('league'));
   // An id nothing answers to would filter while the selector shows every league.
   const leagueId = leagues.some((league) => league.id === id) ? id : null;
   const seasons = seasonsWithMatches(leagues, leagueId);
-  const season = search.get('season') ?? seasons[0] ?? ALL_SEASONS;
+  const season = search.get('season') ?? (allByDefault ? undefined : seasons[0]) ?? ALL_SEASONS;
   const from = search.get('from') ?? '';
   const to = search.get('to') ?? '';
   const start = from ? dayStart(from) : null;

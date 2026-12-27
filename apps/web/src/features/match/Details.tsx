@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Empty, Loaded, NotCollected, Provenance } from '../../components/states';
 import type { Schemas } from '../../lib/api';
 import { formatNumber } from '../../lib/format';
@@ -72,6 +73,14 @@ function Table(props: { label: string; heads: string[]; children: ReactNode }) {
   );
 }
 
+function PlayerName({ player }: { player: Schemas['Ref'] }) {
+  return (
+    <Link className="inline" to={`/players?player=${player.id}`}>
+      {player.name}
+    </Link>
+  );
+}
+
 export function Injuries({ id }: Props) {
   return (
     <Stored
@@ -87,7 +96,9 @@ export function Injuries({ id }: Props) {
           {items.map((item, index) => (
             <tr key={index}>
               <td>{item.team.name}</td>
-              <td>{item.player.name}</td>
+              <td>
+                <PlayerName player={item.player} />
+              </td>
               <td>{injuryLabel(item.report_kind)}</td>
               <td>{item.reason}</td>
             </tr>
@@ -104,15 +115,31 @@ function Players({ event }: { event: Schemas['Event'] }) {
   if (role === 'player_in') {
     return (
       <>
-        {related && <span className="line">Entra: {related.name}</span>}
-        {player && <span className="line">Sale: {player.name}</span>}
+        {related && (
+          <span className="line">
+            Entra: <PlayerName player={related} />
+          </span>
+        )}
+        {player && (
+          <span className="line">
+            Sale: <PlayerName player={player} />
+          </span>
+        )}
       </>
     );
   }
   return (
     <>
-      {player && <span className="line">{player.name}</span>}
-      {related && <span className="line meta">Asistencia: {related.name}</span>}
+      {player && (
+        <span className="line">
+          <PlayerName player={player} />
+        </span>
+      )}
+      {related && (
+        <span className="line meta">
+          Asistencia: <PlayerName player={related} />
+        </span>
+      )}
     </>
   );
 }

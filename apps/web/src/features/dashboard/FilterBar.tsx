@@ -5,9 +5,11 @@ type Props = {
   filters: Filters;
   leagues: League[];
   onChange: (changes: Record<string, string>) => void;
+  /** False where the API cannot filter by competition. */
+  withLeague?: boolean;
 };
 
-export function FilterBar({ filters, leagues, onChange }: Props) {
+export function FilterBar({ filters, leagues, onChange, withLeague = true }: Props) {
   const seasons = [...filters.seasons];
   // A season from a shared link may hold nothing; it still has to be shown.
   if (filters.season !== ALL_SEASONS && !seasons.includes(filters.season)) {
@@ -15,20 +17,22 @@ export function FilterBar({ filters, leagues, onChange }: Props) {
   }
   return (
     <div className="filters">
-      <label>
-        Competición
-        <select
-          value={filters.leagueId ?? ''}
-          onChange={(event) => onChange({ league: event.target.value })}
-        >
-          <option value="">Todas las competiciones</option>
-          {leagues.map((league) => (
-            <option key={league.id} value={league.id}>
-              {league.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {withLeague && (
+        <label>
+          Competición
+          <select
+            value={filters.leagueId ?? ''}
+            onChange={(event) => onChange({ league: event.target.value })}
+          >
+            <option value="">Todas las competiciones</option>
+            {leagues.map((league) => (
+              <option key={league.id} value={league.id}>
+                {league.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Temporada
         <select value={filters.season} onChange={(event) => onChange({ season: event.target.value })}>

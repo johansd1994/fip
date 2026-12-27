@@ -38,8 +38,29 @@ Pendiente: Playwright (entrega 5), lectores de pantalla y contraste de los borde
 | Pantalla frente a SQL propio sobre silver y ml | Cuatro partidos (liga con detalle, liga sólo con predicción, copa con detalle, copa por penales): marcadores, hora, probabilidades, las 144 celdas, lesiones, número de eventos y estadísticas | Coinciden |
 | Capturas con datos reales (fuera del repositorio) | Edge sin interfaz a 360, 768 y 1440 px, claro y oscuro | Sin desplazamiento horizontal ni imágenes; corregidas palabras partidas en las tablas y una insignia suelta en la cabecera a 360 px |
 | Red y consola | Sólo el origen local; en consola, el `favicon.ico` ausente y el 404 esperado del partido inexistente | Pasa |
+| Contraste de las series del gráfico | Sobre el fondo de página: mínimo 7,44:1 (oscuro) y 5,16:1 (claro) | Supera 3:1 |
 | Teclado a 360 px | Enlace de salto, menú, tema, volver, detalles y matriz, con foco visible | Pasa |
 | Contraste | Celda más intensa de la matriz: 5,41:1 (oscuro) y 8,11:1 (claro); barras sobre el fondo: 8,97:1 y 5,61:1 | Cumple AA |
 | `typecheck`, `test`, `build` | Sin errores | Pasa |
 
 No se ejecutaron las pruebas de Python: la entrega no toca Python, la API ni la base. Pendiente: Playwright (entrega 5) y lectores de pantalla.
+
+
+## Entrega 3 (2026-12-26, Windows 11, Node 24.21.0)
+| Comprobación | Evidencia | Resultado |
+|---|---|---|
+| Correcciones de la entrega 2 | Marcador provisional en partido y lista, predicción sin comparar, empate de tres; las pruebas fallaron antes del arreglo. La de dos páginas de `/models` ya pasaba: sólo añade cobertura | Pasa |
+| `GET /players` | `tests/unit/test_api_players.py`, `tests/integration/test_api_player_search.py` (nombres inventados: tildes, espacios, ß, ligaduras, `%`, `_`, inyección, homónimos, paginación, sin estadísticas, nombre anterior) | Pasa |
+| Pantallas | `features/teams/teams.test.tsx`, `features/players/players.test.tsx`, datos sintéticos | Pasa (119 en la web) |
+| Fallos inyectados | Búsqueda sin normalizar; `LIKE`; nombres anteriores ignorados; homónimos perdidos al paginar; partidos contados como filas; equipos sin alineaciones; cursor sin ligar a la búsqueda; ausente como 0; local y visitante cambiados; promedio antes de tiempo; sin aviso de partidos; filtro de competición ignorado; fallo del gráfico sin capturar; movimiento reducido ignorado; tema sin redibujar; búsqueda de equipo sin espera; consulta sin el texto; sin mínimo de caracteres; sin aviso de muestra; última temporada forzada en jugadores; marcador en vivo como final o comparado; empate de tres como dos; sólo la primera página de modelos | Las pruebas detectaron los 24 |
+| Pantalla frente a SQL propio sobre silver | Cuatro equipos: dos en 2024/25, dos en todas las temporadas, uno en liga 2023/24 y uno en Champions 2024/25: indicadores, filas de partidos y enlaces. Cuatro jugadores (con minutos, sin minutos y sin estadísticas) | Coinciden |
+| Tiempo de `GET /players` (datos reales, 40 peticiones por caso) | p95 máximo 102 ms en serie y 179 ms con 5 a la vez | Bajo 200 ms |
+| Capturas con datos reales (fuera del repositorio) | Edge sin interfaz, 360, 768 y 1440 px, claro y oscuro | Sin desplazamiento horizontal de página, imágenes, peticiones externas ni errores de consola; corregidos el margen de los avisos, el decimal del eje y el orden de columnas. En 360 px las tablas de partidos se desplazan dentro de su caja |
+| Contraste de las series del gráfico | Sobre el fondo de página: mínimo 7,44:1 (oscuro) y 5,16:1 (claro) | Supera 3:1 |
+| Teclado a 360 px | Buscar y abrir un jugador; recorrido de filtros y selectores de equipos | Pasa, con foco visible |
+| Web en copia limpia | `npm ci`, `typecheck`, `test`, `build`, `npm audit` (0 hallazgos) | Pasa |
+| Python | 995 unitarias (`pytest tests/unit`); 307 de integración en cinco bases; ruff, black, `uv lock --check`, mypy | Pasa |
+
+Carga: con cuatro ejecuciones simultáneas de Vitest, la primera prueba de cada archivo superaba la espera de 1 s. Las esperas pasan a 4 s y el límite por prueba a 20 s; después, 12 ejecuciones simultáneas sin fallos y, al fijar el límite en la configuración, 1 fallo en 4 (menú), corregido abriendo en esas pruebas una ruta sin carga diferida (12 de 12).
+
+`uv run pytest` sin ruta falla al recopilar porque hay archivos con el mismo nombre en `tests/unit` y `tests/integration`; ya ocurría antes de esta entrega con dos pares. Pendiente: Playwright (entrega 5) y lectores de pantalla.

@@ -5,12 +5,14 @@ from sqlalchemy import text
 
 from src.domain.fixtures import normalise_name
 from tests.detail_rows import injury, lineup, player_stats, team_players
+from tests.fixture_rows import fixture_row
 from tests.integration.test_api_detail import (
     client,  # noqa: F401  (fixture: API on the test database)
     get,
     player_id,
     walk,
 )
+from tests.integration.test_gold_metrics import calendar
 from tests.integration.test_snapshot_store import (
     database,  # noqa: F401  (fixture: guarded, migrated test database)
     detail,
@@ -150,6 +152,36 @@ def test_meta_and_no_results(client, players):  # noqa: F811
     empty = get(client, "/players", search="nadie")
     assert empty["items"] == [] and empty["next_cursor"] is None
     assert empty["as_of"] is None and empty["freshness"]["status"] == "unknown"
+
+
+def test_meta_describes_everyone_found_not_the_page(client, players):  # noqa: F811
+    # The first player is only in match 1001; the later revision is of 1000.
+    calendar(players, fixture_row(fulltime=(4, 0)), days=5, season=2024)
+    whole = get(client, "/players")
+    first = get(client, "/players", limit=1)
+    assert first["next_cursor"]
+    for key in ("as_of", "source", "freshness"):
+        assert first[key] == whole[key]
+
+
+def test_a_rename_that_only_changes_accents_keeps_one_row(
+    client, players  # noqa: F811
+):
+    later = player_stats(20)
+    later["player"]["name"] = "Homonimo Inventado"  # same normalised name
+    detail(
+        players,
+        "players",
+        team_players(3, later),
+        team_players(4, _named(21)),
+        fixture=1001,
+        days=2,
+    )
+    transform(players)
+    renamed, other = found(client, "homónimo")
+    assert [renamed["name"], other["name"]] == ["Homonimo Inventado", NAMES[21]]
+    assert renamed["id"] == player_id(players, 20)
+    assert len(found(client)) == 10
 
 
 def test_an_earlier_name_still_finds_the_player(client, players):  # noqa: F811

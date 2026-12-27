@@ -9,6 +9,7 @@
   --accent: #66d9ad;
   --warning: #f5c76e;
   --error: #f29ca2;
+  --series-2: #75abf5;
   --radius: 12px;
   font-family: Inter, system-ui, sans-serif;
 }
@@ -23,6 +24,7 @@
   --accent: #147653;
   --warning: #92530a;
   --error: #b5273c;
+  --series-2: #265c9a;
 }
 
 * { box-sizing: border-box; }
@@ -166,6 +168,26 @@ summary { cursor: pointer; min-height: 40px; padding: 8px 0; }
 .matrix td.real { outline: 3px solid var(--text); outline-offset: -3px; font-weight: 700; }
 .detail th[scope='row'] { color: var(--text); font-size: inherit; }
 
+td a.inline { display: inline; color: var(--accent); text-decoration: underline; }
+.team a { color: inherit; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 24px; }
+.columns > * { min-width: 0; }
+.figures td, .figures th[scope='row'] { font-variant-numeric: tabular-nums; }
+.figures th[scope='row'] { color: var(--text); font-size: inherit; }
+.chart { width: 100%; height: 320px; }
+.tall { max-height: 420px; overflow: auto; }
+.tall thead th { position: sticky; top: 0; background: var(--surface); }
+.picker { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 12px; }
+.picker label, .search { display: flex; flex-direction: column; gap: 4px; color: var(--secondary); min-width: 0; }
+.picker select { max-width: 100%; }
+.picker ~ .notice, .picker ~ .state { margin-top: 16px; }
+.figures + .notice, .scroll + .notice { margin-top: 12px; }
+.columns + section h3, .chart ~ section h3 { margin: 20px 0 8px; }
+.search { max-width: 420px; }
+.results { list-style: none; margin: 8px 0; padding: 0; }
+.results li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.results a[aria-current='true'] { font-weight: 700; }
+
 @media (max-width: 1100px) {
   .card { grid-column: span 6; }
 }
@@ -194,7 +216,8 @@ summary { cursor: pointer; min-height: 40px; padding: 8px 0; }
   .list td:first-child { width: 80px; }
   .list td:last-child { width: 96px; overflow-wrap: anywhere; }
   td .badge { display: none; }
-  .detail { font-size: 12px; }
+  .detail, .figures { font-size: 12px; }
+  .picker label { flex: 1 1 100%; }
   .facts div { grid-template-columns: minmax(0, 1fr); }
 }
 
