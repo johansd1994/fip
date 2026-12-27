@@ -17,6 +17,8 @@ from src.application.queries.fixtures import (
 from src.application.queries.leagues import (
     CoverageCount,
     CoverageRow,
+    LeagueMatch,
+    LeagueMatches,
     LeagueRow,
     SeasonCoverage,
 )
@@ -124,6 +126,10 @@ def after_key(rows, key_of, after, limit):
     return [row for row in rows if after is None or key_of(row) > after][:limit]
 
 
+def league_match(home_goals, away_goals, *, shots=None, xg=None):
+    return LeagueMatch(home_goals, away_goals, shots, xg)
+
+
 def stored_prediction(version_id="m2-sintetico", family="m2", **changes):
     row = StoredPrediction(
         version_id=version_id,
@@ -199,6 +205,14 @@ class FakeQueries:
         # Same kickoff on purpose: the id breaks the tie.
         self.fixtures = [fixture(n) for n in (1, 2, 3)]
         self.records = {5: record()}
+        self.league_rows = {
+            1: [
+                league_match(2, 1, shots=20.0, xg=2.5),
+                league_match(1, 1),
+                league_match(0, 2, shots=0.0),
+            ],
+            2: [],
+        }
         self.teams = [team(10, "Club Sintético A"), team(11, "Club Sintético B")]
         self.matches = {
             10: [
@@ -270,6 +284,15 @@ class FakeQueries:
         self._called("list_leagues", filters, after, limit)
         key = lambda row: (row.sort_key, row.id)  # noqa: E731
         return after_key(self.leagues, key, after, limit), self.scope
+
+    def league_matches(self, league_id, filters):
+        self._called("league_matches", league_id, filters)
+        rows = self.league_rows.get(league_id)
+        if rows is None:
+            return None
+        ref = Ref(league_id, LEAGUE.name)
+        scope = replace(self.scope, matches=len(rows))
+        return LeagueMatches(ref, tuple(rows), scope, "team_match_metrics-1")
 
     def list_fixtures(self, filters, after, limit):
         self._called("list_fixtures", filters, after, limit)

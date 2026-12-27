@@ -1,4 +1,4 @@
-# Contrato API v1 (implementados: health, ready, leagues, fixtures, detalle de fixture, teams, métricas de equipo, predicciones, modelos, detalle de partido, métricas de jugador, datos y trabajos)
+# Contrato API v1 (implementados: health, ready, leagues, métricas de liga, fixtures, detalle de fixture, teams, métricas de equipo, predicciones, modelos, detalle de partido, métricas de jugador, datos y trabajos)
 
 REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI generado y revisado por cambios. Los endpoints previstos se implementan en sprint correspondiente. Errores RFC-style: `{error:{code,message,request_id,details}}` sin trace ni secrets; standard FastAPI 422 se adapta S07. Version v1; breaking changes v2 y ADR. Colecciones envelope `items, next_cursor, as_of, source, freshness`, page_limit 1..100, stable sort. Filtros allowlist.
 
@@ -7,6 +7,7 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /health | — | status/version | 00 |
 | GET /ready | — | status/database; 503 temporal | 00 |
 | GET /leagues | season, provider | coverage por competición | 07 |
+| GET /leagues/{id}/metrics | season,from,to | KPIs de una competición y coverage | 08 |
 | GET /fixtures | from,to,league_id,season,team_id,status,cursor,limit | calendario/score/observed_at | 07 |
 | GET /fixtures/{id} | as_of opcional | detalle/revision/status | 07 |
 | GET /fixtures/{id}/injuries | as_of | reportes y availability | 07 |
@@ -70,6 +71,15 @@ El detalle exacto de campos está en [openapi.json](openapi.json), que se regene
 | 503 | `database_unavailable` | Sin conexión, sin conexiones libres, consulta de más de 5 s o tabla o columna ausente (base sin migrar) |
 
 El rechazo de un preflight CORS lo responde el middleware con texto plano; no usa este formato.
+
+## Indicadores de competición (Sprint 08, entrega 1)
+`GET /leagues/{id}/metrics` (`season`, `from`, `to`) responde `{league, metric_version, kpis, coverage}` más `as_of`, `source` y `freshness`, con las mismas reglas que las métricas de equipo: 404 si la competición no existe; 422 con un parámetro no declarado o `from` posterior a `to`.
+
+- Sólo partidos terminados, a 90 minutos, con sus dos filas en `gold.team_match_metrics`; cada partido cuenta una vez.
+- `kpis`: `matches`; `home_wins`, `draws`, `away_wins` y `goals` (null sin partidos, nunca 0); `goals_avg`, `home_goals_avg`, `away_goals_avg`, `shots_avg` y `xg_avg` como `{value, n}`.
+- **Tiros y xG** son el total del partido (ambos equipos) y sólo cuentan si los dos tienen el dato.
+- `coverage`: `fixtures` (todos los filtrados), `with_metrics`, `with_shots` y `with_xg`.
+- `stale`: además de la regla común, un partido terminado sin sus dos filas de la revisión vigente.
 
 ## Predicciones y modelos (Sprint 07, entrega 2)
 **Son una evaluación retrospectiva, no pronósticos en vivo.** Son las probabilidades que la evaluación walk-forward calculó para 2023/24 (`validation`) y 2024/25 (`test`) con lo disponible en `cutoff_at`, publicadas después con `models publish`. No hay predicciones de partidos futuros. Ninguna petición entrena, calcula un modelo ni carga las librerías de ML. Ejemplos sintéticos en [openapi.json](openapi.json).

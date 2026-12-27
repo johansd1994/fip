@@ -301,7 +301,7 @@ class MatchMetrics(Response):
 
 
 class MetricCoverage(Response):
-    fixtures: int = Field(description="Partidos del equipo con estos filtros.")
+    fixtures: int = Field(description="Partidos con estos filtros.")
     with_metrics: int = Field(description="Terminados y con métricas calculadas.")
     with_shots: int
     with_xg: int
@@ -312,6 +312,26 @@ class TeamMetrics(Meta):
     metric_version: str
     kpis: Kpis
     series: list[MatchMetrics]
+    coverage: MetricCoverage
+
+
+class LeagueKpis(Response):
+    matches: int = Field(description="Partidos terminados con métricas.")
+    home_wins: int | None
+    draws: int | None
+    away_wins: int | None
+    goals: int | None
+    goals_avg: Average
+    home_goals_avg: Average
+    away_goals_avg: Average
+    shots_avg: Average = Field(description="Tiros de ambos equipos por partido.")
+    xg_avg: Average = Field(description="xG de ambos equipos por partido.")
+
+
+class LeagueMetrics(Meta):
+    league: Ref
+    metric_version: str
+    kpis: LeagueKpis
     coverage: MetricCoverage
 
 

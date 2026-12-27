@@ -148,6 +148,25 @@ TEAM_METRICS = {
     **_META,
 }
 
+LEAGUE_METRICS = {
+    "league": _LEAGUE,
+    "metric_version": "team_match_metrics-1",
+    "kpis": {
+        "matches": 1,
+        "home_wins": 1,
+        "draws": 0,
+        "away_wins": 0,
+        "goals": 3,
+        "goals_avg": {"value": 3.0, "n": 1},
+        "home_goals_avg": {"value": 2.0, "n": 1},
+        "away_goals_avg": {"value": 1.0, "n": 1},
+        "shots_avg": {"value": None, "n": 0},
+        "xg_avg": {"value": None, "n": 0},
+    },
+    "coverage": {"fixtures": 1, "with_metrics": 1, "with_shots": 0, "with_xg": 0},
+    **_META,
+}
+
 PREDICTION = {
     "fixture_id": 100,
     "prediction": {

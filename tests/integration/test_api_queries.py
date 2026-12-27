@@ -297,6 +297,78 @@ def test_metrics_behind_silver_are_stale(client, seeded):
     assert client.get(path).json()["freshness"]["status"] == "stale"
 
 
+def test_league_metrics_count_each_match_once(client, seeded):
+    statistics(
+        seeded,
+        stats(1, **{"Total Shots": 10, "expected_goals": "1.25"}),
+        stats(2, **{"Total Shots": 0, "expected_goals": None}),
+        fixture=1000,
+    )
+    # Shots of one side only: the match total is unknown.
+    statistics(seeded, stats(1, **{"Total Shots": 7}), fixture=1001)
+    calendar(
+        seeded,
+        fixture_row(
+            1007,
+            home=1,
+            away=4,
+            status="AET",
+            fulltime=(1, 1),
+            extratime=(2, 0),
+            goals=(3, 1),
+        ),
+    )
+    refresh_team_match_metrics(seeded)
+    path = f"/api/v1/leagues/{league_id(seeded, 39)}/metrics"
+    body = client.get(path).json()
+    assert body["league"]["name"] == "League 39"
+    assert body["coverage"] == {
+        "fixtures": 8,
+        "with_metrics": 7,  # the match not played has none
+        "with_shots": 1,
+        "with_xg": 0,
+    }
+    kpis = body["kpis"]
+    counts = ("matches", "home_wins", "draws", "away_wins", "goals")
+    # Five 2-1, one 0-0 and one 1-1 at 90 minutes that ended 3-1.
+    assert [kpis[name] for name in counts] == [7, 5, 2, 0, 17]
+    assert kpis["goals_avg"] == {"value": 17 / 7, "n": 7}
+    assert kpis["shots_avg"] == {"value": 10.0, "n": 1}
+    assert kpis["xg_avg"] == {"value": None, "n": 0}
+    assert body["freshness"]["status"] == "stale"  # an old match not played
+    ranged = client.get(path, params={"from": "2024-09-01T14:00:00Z"}).json()
+    assert ranged["kpis"]["matches"] == ranged["coverage"]["fixtures"] == 1
+    until = client.get(path, params={"to": "2024-08-01T14:00:00Z"}).json()
+    assert until["coverage"] == {
+        "fixtures": 1,
+        "with_metrics": 0,
+        "with_shots": 0,
+        "with_xg": 0,
+    }
+    empty = client.get(path, params={"season": "2022"}).json()
+    assert empty["kpis"]["matches"] == 0 and empty["kpis"]["goals"] is None
+    assert empty["freshness"]["status"] == "unknown" and empty["as_of"] is None
+    assert client.get("/api/v1/leagues/987654/metrics").status_code == 404
+
+
+def test_league_metrics_without_gold_rows_are_stale(client, seeded):
+    path = f"/api/v1/leagues/{league_id(seeded, 140)}/metrics"
+    before = client.get(path).json()
+    assert before["coverage"]["fixtures"] == 1
+    assert before["coverage"]["with_metrics"] == 0
+    assert before["kpis"]["goals"] is None
+    assert before["freshness"]["status"] == "stale"
+    refresh_team_match_metrics(seeded)
+    assert client.get(path).json()["freshness"]["status"] == "closed"
+    # One side only is not a match.
+    with seeded.begin() as connection:
+        connection.execute(
+            text("DELETE FROM gold.team_match_metrics WHERE NOT is_home")
+        )
+    half = client.get(path).json()
+    assert half["kpis"]["matches"] == 0 and half["freshness"]["status"] == "stale"
+
+
 INJECTIONS = (
     "'",
     "' OR '1'='1",
@@ -398,7 +470,14 @@ def test_unreachable_database_is_503_without_details(seeded):
     app.dependency_overrides[dependencies.get_engine] = lambda: down
     try:
         client = TestClient(app, base_url="http://127.0.0.1")
-        for path in ("leagues", "fixtures", "fixtures/1", "teams", "teams/1/metrics"):
+        for path in (
+            "leagues",
+            "fixtures",
+            "fixtures/1",
+            "teams",
+            "teams/1/metrics",
+            "leagues/1/metrics",
+        ):
             response = client.get(f"/api/v1/{path}")
             assert response.status_code == 503
             assert response.json()["error"]["code"] == "database_unavailable"

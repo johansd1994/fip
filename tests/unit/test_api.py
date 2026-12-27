@@ -27,6 +27,7 @@ ROUTES = (
     "/api/v1/fixtures/5",
     "/api/v1/fixtures/5/predictions",
     "/api/v1/teams/10/metrics",
+    "/api/v1/leagues/1/metrics",
     "/api/v1/models/m2-sintetico/metrics",
     "/api/v1/fixtures/5/injuries",
     "/api/v1/fixtures/5/events",
@@ -477,3 +478,63 @@ def test_shutdown_disposes_the_engine(monkeypatch):
     with TestClient(app, base_url="http://127.0.0.1"):
         pass
     assert closed == [True]
+
+
+LEAGUE_METRICS = "/api/v1/leagues/1/metrics"
+
+
+def test_league_metrics_count_matches_and_known_values(client, fake):
+    body = client.get(LEAGUE_METRICS).json()
+    assert body["league"] == {"id": 1, "name": "Liga Sintética"}
+    assert body["metric_version"] == "team_match_metrics-1"
+    assert body["kpis"] == {
+        "matches": 3,
+        "home_wins": 1,
+        "draws": 1,
+        "away_wins": 1,
+        "goals": 7,
+        "goals_avg": {"value": 7 / 3, "n": 3},
+        "home_goals_avg": {"value": 1.0, "n": 3},
+        "away_goals_avg": {"value": 4 / 3, "n": 3},
+        # A recorded zero counts; a missing value does not.
+        "shots_avg": {"value": 10.0, "n": 2},
+        "xg_avg": {"value": 2.5, "n": 1},
+    }
+    assert body["coverage"] == {
+        "fixtures": 3,
+        "with_metrics": 3,
+        "with_shots": 2,
+        "with_xg": 1,
+    }
+    assert body["source"] == ["api_football"]
+    assert body["freshness"]["status"] == "closed"
+
+
+def test_league_metrics_without_matches_are_null_never_zero(client, fake):
+    body = client.get("/api/v1/leagues/2/metrics").json()
+    empty = {"value": None, "n": 0}
+    assert body["kpis"] == {
+        "matches": 0,
+        "home_wins": None,
+        "draws": None,
+        "away_wins": None,
+        "goals": None,
+        "goals_avg": empty,
+        "home_goals_avg": empty,
+        "away_goals_avg": empty,
+        "shots_avg": empty,
+        "xg_avg": empty,
+    }
+    assert body["freshness"]["status"] == "unknown"
+
+
+def test_league_metrics_filters_and_errors(client, fake):
+    query = {"season": "2023", "from": "2023-08-01T00:00:00Z"}
+    assert client.get(LEAGUE_METRICS, params=query).status_code == 200
+    name, league_id, filters = fake.calls[-1]
+    assert (name, league_id, filters.season) == ("league_matches", 1, "2023")
+    assert filters.start == datetime(2023, 8, 1, tzinfo=UTC)
+    error_of(client.get("/api/v1/leagues/999/metrics"), 404, "not_found")
+    reversed_range = {"from": "2024-01-02T00:00:00Z", "to": "2024-01-01T00:00:00Z"}
+    for bad in ({"team_id": 1}, reversed_range):
+        error_of(client.get(LEAGUE_METRICS, params=bad), 422, "validation_error")

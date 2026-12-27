@@ -86,7 +86,7 @@ ORDER BY r.kickoff_at, g.fixture_id
 """
 
 
-def _number(value: Decimal | None) -> float | None:
+def number(value: Decimal | None) -> float | None:
     return None if value is None else float(value)
 
 
@@ -101,8 +101,8 @@ def _match(row: RowMapping) -> MatchMetrics:
         row["goals_for"],
         row["goals_against"],
         row["points"],
-        _number(row["shots"]),
-        _number(row["xg"]),
+        number(row["shots"]),
+        number(row["xg"]),
         row["xg_provider"],
     )
 

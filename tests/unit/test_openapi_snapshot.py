@@ -11,6 +11,7 @@ OPERATIONS = {
     "/api/v1/health": "getHealth",
     "/api/v1/ready": "getReadiness",
     "/api/v1/leagues": "listLeagues",
+    "/api/v1/leagues/{league_id}/metrics": "getLeagueMetrics",
     "/api/v1/fixtures": "listFixtures",
     "/api/v1/fixtures/{fixture_id}": "getFixture",
     "/api/v1/teams": "listTeams",
@@ -63,6 +64,7 @@ def test_operations_and_errors_are_declared():
 
 MODELS = {
     "listLeagues": schemas.LeagueCollection,
+    "getLeagueMetrics": schemas.LeagueMetrics,
     "listFixtures": schemas.FixtureCollection,
     "getFixture": schemas.FixtureDetail,
     "listTeams": schemas.TeamCollection,

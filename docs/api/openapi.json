@@ -1160,6 +1160,140 @@
         "title": "LeagueCollection",
         "type": "object"
       },
+      "LeagueKpis": {
+        "properties": {
+          "away_goals_avg": {
+            "$ref": "#/components/schemas/Average"
+          },
+          "away_wins": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Wins"
+          },
+          "draws": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draws"
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goals"
+          },
+          "goals_avg": {
+            "$ref": "#/components/schemas/Average"
+          },
+          "home_goals_avg": {
+            "$ref": "#/components/schemas/Average"
+          },
+          "home_wins": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Wins"
+          },
+          "matches": {
+            "description": "Partidos terminados con métricas.",
+            "title": "Matches",
+            "type": "integer"
+          },
+          "shots_avg": {
+            "$ref": "#/components/schemas/Average",
+            "description": "Tiros de ambos equipos por partido."
+          },
+          "xg_avg": {
+            "$ref": "#/components/schemas/Average",
+            "description": "xG de ambos equipos por partido."
+          }
+        },
+        "required": [
+          "matches",
+          "home_wins",
+          "draws",
+          "away_wins",
+          "goals",
+          "goals_avg",
+          "home_goals_avg",
+          "away_goals_avg",
+          "shots_avg",
+          "xg_avg"
+        ],
+        "title": "LeagueKpis",
+        "type": "object"
+      },
+      "LeagueMetrics": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/MetricCoverage"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/LeagueKpis"
+          },
+          "league": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "metric_version": {
+            "title": "Metric Version",
+            "type": "string"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "league",
+          "metric_version",
+          "kpis",
+          "coverage"
+        ],
+        "title": "LeagueMetrics",
+        "type": "object"
+      },
       "MatchMetrics": {
         "properties": {
           "fixture_id": {
@@ -1317,7 +1451,7 @@
       "MetricCoverage": {
         "properties": {
           "fixtures": {
-            "description": "Partidos del equipo con estos filtros.",
+            "description": "Partidos con estos filtros.",
             "title": "Fixtures",
             "type": "integer"
           },
@@ -5109,6 +5243,261 @@
           }
         },
         "summary": "Competiciones y cobertura por temporada",
+        "tags": [
+          "Competiciones"
+        ]
+      }
+    },
+    "/api/v1/leagues/{league_id}/metrics": {
+      "get": {
+        "description": "Partidos terminados, a 90 minutos, cada uno contado una vez. Tiros y xG suman ambos equipos y sólo cuentan si los dos tienen el dato.",
+        "operationId": "getLeagueMetrics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "league_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "League Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Inicio, incluido. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inicio, incluido. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Fin, incluido. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fin, incluido. Instante ISO 8601 con zona horaria, por ejemplo 2023-08-01T00:00:00Z.",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Año inicial de la temporada, por ejemplo 2023.",
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Año inicial de la temporada, por ejemplo 2023.",
+              "title": "Season"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "coverage": {
+                        "fixtures": 1,
+                        "with_metrics": 1,
+                        "with_shots": 0,
+                        "with_xg": 0
+                      },
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "kpis": {
+                        "away_goals_avg": {
+                          "n": 1,
+                          "value": 1.0
+                        },
+                        "away_wins": 0,
+                        "draws": 0,
+                        "goals": 3,
+                        "goals_avg": {
+                          "n": 1,
+                          "value": 3.0
+                        },
+                        "home_goals_avg": {
+                          "n": 1,
+                          "value": 2.0
+                        },
+                        "home_wins": 1,
+                        "matches": 1,
+                        "shots_avg": {
+                          "n": 0,
+                          "value": null
+                        },
+                        "xg_avg": {
+                          "n": 0,
+                          "value": null
+                        }
+                      },
+                      "league": {
+                        "id": 1,
+                        "name": "Liga Sintética"
+                      },
+                      "metric_version": "team_match_metrics-1",
+                      "source": [
+                        "api_football"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "details": {},
+                        "message": "El recurso solicitado no existe.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso solicitado no existe."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Indicadores de una competición",
         "tags": [
           "Competiciones"
         ]

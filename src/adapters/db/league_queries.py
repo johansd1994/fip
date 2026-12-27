@@ -7,6 +7,8 @@ from sqlalchemy import Connection, Engine, text
 
 from src.adapters.db.query_scope import read_scope
 from src.adapters.db.read_engine import snapshot
+from src.adapters.db.team_queries import number
+from src.analytics.cohort import METRIC_VERSION
 from src.application.queries.common import Key, Scope
 from src.application.queries.fixtures import Ref
 from src.application.queries.leagues import (
@@ -14,9 +16,13 @@ from src.application.queries.leagues import (
     CoverageFilters,
     CoverageRow,
     LeagueFilters,
+    LeagueMatch,
+    LeagueMatches,
     LeagueRow,
     SeasonCoverage,
 )
+from src.application.queries.teams import MetricFilters
+from src.domain.fixtures import FINISHED_STATUSES
 from src.domain.match_detail import SnapshotKind
 
 _HAS_PROVIDER = """
@@ -73,6 +79,35 @@ JOIN silver.leagues l ON l.league_id = s.league_id
 WHERE {_OF_LEAGUE} AND (CAST(:after AS bigint) IS NULL OR s.season_id > :after)
 ORDER BY s.season_id
 LIMIT :limit
+"""
+
+
+_IN_LEAGUE = """
+    s.league_id = :league_id
+    AND (CAST(:season AS text) IS NULL OR s.label = :season)
+    AND (CAST(:start AS timestamptz) IS NULL OR r.kickoff_at >= :start)
+    AND (CAST(:end AS timestamptz) IS NULL OR r.kickoff_at <= :end)
+"""
+
+# A finished match needs both of its gold rows, built from the current revision.
+_OUTDATED = """
+    count(*) FILTER (WHERE r.status = ANY(:finished) AND 2 > (
+        SELECT count(*) FROM gold.team_match_metrics g
+        WHERE g.fixture_id = f.fixture_id AND g.metric_version = :version
+            AND g.revision_no = r.revision_no))
+"""
+
+# One row per match: the home side joined to the away side.
+_LEAGUE_MATCHES = f"""
+SELECT h.goals_for, a.goals_for, h.shots + a.shots, h.xg + a.xg
+FROM gold.team_match_metrics h
+JOIN gold.team_match_metrics a ON a.fixture_id = h.fixture_id
+    AND a.metric_version = h.metric_version AND NOT a.is_home
+JOIN silver.fixtures f ON f.fixture_id = h.fixture_id
+JOIN silver.seasons s ON s.season_id = f.season_id
+JOIN silver.current_fixture_revisions r ON r.fixture_id = h.fixture_id
+WHERE h.is_home AND h.metric_version = :version AND {_IN_LEAGUE}
+ORDER BY r.kickoff_at, h.fixture_id
 """
 
 
@@ -161,3 +196,30 @@ class PostgresLeagueQueries:
             )
             for season_id, league_id, name, label, fixtures in found
         ], scope
+
+    def league_matches(
+        self, league_id: int, filters: MetricFilters
+    ) -> LeagueMatches | None:
+        params = asdict(filters) | {
+            "league_id": league_id,
+            "version": METRIC_VERSION,
+            "finished": sorted(FINISHED_STATUSES),
+        }
+        with snapshot(self._engine) as connection:
+            name = connection.execute(
+                text("SELECT name FROM silver.leagues WHERE league_id = :league_id"),
+                params,
+            ).scalar()
+            if name is None:
+                return None
+            found = connection.execute(text(_LEAGUE_MATCHES), params).all()
+            scope = read_scope(connection, _IN_LEAGUE, params, _OUTDATED)
+        return LeagueMatches(
+            Ref(league_id, name),
+            tuple(
+                LeagueMatch(home, away, number(shots), number(xg))
+                for home, away, shots, xg in found
+            ),
+            scope,
+            METRIC_VERSION,
+        )
