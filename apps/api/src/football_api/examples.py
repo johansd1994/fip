@@ -285,6 +285,12 @@ STATISTICS = _collected(
     {"team": _HOME, "code": "red_cards", "value": None, "unit": "count"}
 )
 
+PLAYERS = {
+    "items": [{**_PLAYER, "teams": [_HOME], "statistics_matches": 1}],
+    "next_cursor": None,
+    **_META,
+}
+
 PLAYER_METRICS = {
     **_META,
     "player": _PLAYER,

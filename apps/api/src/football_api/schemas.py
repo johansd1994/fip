@@ -106,6 +106,12 @@ class TeamQuery(PageQuery):
     season: Season | None = Field(None, description=_SEASON)
 
 
+class PlayerQuery(PageQuery):
+    search: Search | None = Field(
+        None, description="Parte del nombre, sin distinguir mayúsculas ni tildes."
+    )
+
+
 class MetricQuery(RangeQuery):
     season: Season | None = Field(None, description=_SEASON)
 
@@ -262,6 +268,23 @@ class Team(Response):
 
 class TeamCollection(Meta):
     items: list[Team]
+    next_cursor: str | None
+
+
+class Player(Response):
+    id: int
+    name: str
+    teams: list[Ref] = Field(
+        description="Equipos con los que figura en alineaciones, estadísticas o "
+        "reportes de lesiones recopilados."
+    )
+    statistics_matches: int = Field(
+        description="Partidos con estadísticas suyas recopiladas."
+    )
+
+
+class PlayerCollection(Meta):
+    items: list[Player]
     next_cursor: str | None
 
 

@@ -1743,6 +1743,92 @@
         "title": "Per90",
         "type": "object"
       },
+      "Player": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "statistics_matches": {
+            "description": "Partidos con estadísticas suyas recopiladas.",
+            "title": "Statistics Matches",
+            "type": "integer"
+          },
+          "teams": {
+            "description": "Equipos con los que figura en alineaciones, estadísticas o reportes de lesiones recopilados.",
+            "items": {
+              "$ref": "#/components/schemas/Ref"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "teams",
+          "statistics_matches"
+        ],
+        "title": "Player",
+        "type": "object"
+      },
+      "PlayerCollection": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Player"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "items",
+          "next_cursor"
+        ],
+        "title": "PlayerCollection",
+        "type": "object"
+      },
       "PlayerCoverage": {
         "properties": {
           "fixtures_collected": {
@@ -5928,6 +6014,209 @@
         "summary": "Métricas guardadas de una versión",
         "tags": [
           "Modelos"
+        ]
+      }
+    },
+    "/api/v1/players": {
+      "get": {
+        "description": "Ordenados por nombre. La búsqueda incluye nombres anteriores. `statistics_matches` dice en cuántos partidos hay estadísticas suyas.",
+        "operationId": "listPlayers",
+        "parameters": [
+          {
+            "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Elementos por página.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Elementos por página.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Parte del nombre, sin distinguir mayúsculas ni tildes.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Parte del nombre, sin distinguir mayúsculas ni tildes.",
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "items": [
+                        {
+                          "id": 100,
+                          "name": "Jugador Sintético",
+                          "statistics_matches": 1,
+                          "teams": [
+                            {
+                              "id": 10,
+                              "name": "Club Sintético A"
+                            }
+                          ]
+                        }
+                      ],
+                      "next_cursor": null,
+                      "source": [
+                        "api_football"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_cursor": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_cursor",
+                        "details": {},
+                        "message": "El cursor no es válido o no corresponde a los filtros.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Buscar jugadores",
+        "tags": [
+          "Jugadores"
         ]
       }
     },

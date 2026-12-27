@@ -321,6 +321,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar jugadores
+         * @description Ordenados por nombre. La búsqueda incluye nombres anteriores. `statistics_matches` dice en cuántos partidos hay estadísticas suyas.
+         */
+        get: operations["listPlayers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/players/{player_id}/metrics": {
         parameters: {
             query?: never;
@@ -968,6 +988,35 @@ export interface components {
             n: number;
             /** Value */
             value: number | null;
+        };
+        /** Player */
+        Player: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Statistics Matches
+             * @description Partidos con estadísticas suyas recopiladas.
+             */
+            statistics_matches: number;
+            /**
+             * Teams
+             * @description Equipos con los que figura en alineaciones, estadísticas o reportes de lesiones recopilados.
+             */
+            teams: components["schemas"]["Ref"][];
+        };
+        /** PlayerCollection */
+        PlayerCollection: {
+            /** As Of */
+            as_of: string | null;
+            freshness: components["schemas"]["Freshness"];
+            /** Items */
+            items: components["schemas"]["Player"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Source */
+            source: string[];
         };
         /** PlayerCoverage */
         PlayerCoverage: {
@@ -2322,6 +2371,69 @@ export interface operations {
             };
             /** @description El recurso solicitado no existe. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La solicitud tiene parámetros no válidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ocurrió un error interno. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La base de datos no está disponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listPlayers: {
+        parameters: {
+            query?: {
+                /** @description `next_cursor` de la página anterior, con los mismos filtros. */
+                cursor?: string | null;
+                /** @description Elementos por página. */
+                limit?: number;
+                /** @description Parte del nombre, sin distinguir mayúsculas ni tildes. */
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerCollection"];
+                };
+            };
+            /** @description El encabezado Host no está permitido. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,14 +4,44 @@ from fastapi import APIRouter, Depends, Path
 from fastapi import Query as Params
 
 from football_api import schemas
-from football_api.dependencies import get_clock, get_match_queries
-from football_api.errors import COMMON_RESPONSES, NOT_FOUND_RESPONSES
-from football_api.examples import PLAYER_METRICS, example
+from football_api.dependencies import (
+    get_clock,
+    get_match_queries,
+    get_player_search_queries,
+)
+from football_api.errors import (
+    COMMON_RESPONSES,
+    CURSOR_RESPONSES,
+    NOT_FOUND_RESPONSES,
+)
+from football_api.examples import PLAYER_METRICS, PLAYERS, example
 from src.application.queries.common import MAX_ID, Clock
-from src.application.queries.players import GetPlayerMetrics, PlayerQueries
+from src.application.queries.players import (
+    GetPlayerMetrics,
+    ListPlayers,
+    PlayerQueries,
+    PlayerSearchQueries,
+)
 from src.application.queries.teams import MetricFilters
 
 router = APIRouter(tags=["Jugadores"], responses=COMMON_RESPONSES)
+
+
+@router.get(
+    "/players",
+    operation_id="listPlayers",
+    summary="Buscar jugadores",
+    description="Ordenados por nombre. La búsqueda incluye nombres anteriores. "
+    "`statistics_matches` dice en cuántos partidos hay estadísticas suyas.",
+    response_model=schemas.PlayerCollection,
+    responses=CURSOR_RESPONSES | example(PLAYERS),
+)
+def list_players(
+    query: Annotated[schemas.PlayerQuery, Params()],
+    queries: PlayerSearchQueries = Depends(get_player_search_queries),
+    clock: Clock = Depends(get_clock),
+):
+    return ListPlayers(queries, clock).execute(query.search, query.cursor, query.limit)
 
 
 @router.get(

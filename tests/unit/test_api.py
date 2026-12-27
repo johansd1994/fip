@@ -21,6 +21,7 @@ COLLECTIONS = (
     "/api/v1/fixtures",
     "/api/v1/teams",
     "/api/v1/models",
+    "/api/v1/players",
 )
 ROUTES = (
     *COLLECTIONS,
@@ -51,6 +52,7 @@ def fake():
         dependencies.get_prediction_queries,
         dependencies.get_model_queries,
         dependencies.get_match_queries,
+        dependencies.get_player_search_queries,
         dependencies.get_data_queries,
         dependencies.get_job_queue,
         dependencies.get_job_reader,

@@ -30,7 +30,7 @@ from src.application.queries.match_detail import (
     Statistic,
 )
 from src.application.queries.models import MetricRow, ModelRow
-from src.application.queries.players import PlayerStat, PlayerStats
+from src.application.queries.players import PlayerRow, PlayerStat, PlayerStats
 from src.application.queries.predictions import PredictionLookup, StoredPrediction
 from src.application.queries.teams import MatchMetrics, TeamMatches, TeamRow
 from src.domain.match_detail import SnapshotKind
@@ -173,6 +173,10 @@ def model(version_id, family="m2", **changes):
 PLAYER = Ref(100, "Jugador Sintético")
 
 
+def player_row(player_id, name, teams=(), matches=0):
+    return PlayerRow(player_id, name, name.lower(), teams, matches)
+
+
 def event(sequence):
     return Event(sequence, HOME, PLAYER, None, None, "Card", "Yellow Card", 10, None)
 
@@ -253,6 +257,11 @@ class FakeQueries:
             )
         )
         self.collected = 4
+        # The same name twice: only the team, the matches and the id differ.
+        self.players = [
+            player_row(100, "Jugador Sintético", (HOME,), 3),
+            player_row(101, "Jugador Sintético", (AWAY,)),
+        ]
         cover = {"events": CoverageCount(0, 380, OBSERVED, "api_football")}
         self.coverage = [
             CoverageRow(n, LEAGUE, "2023", 380, cover | {"injuries": None})
@@ -342,6 +351,11 @@ class FakeQueries:
         return FixtureCollected(
             "FT", KICKOFF, self.snapshot if stored else None, rows[:limit]
         )
+
+    def list_players(self, search, after, limit):
+        self._called("list_players", search, after, limit)
+        key = lambda row: (row.sort_key, row.id)  # noqa: E731
+        return after_key(self.players, key, after, limit), self.scope
 
     def player_matches(self, player_id, filters):
         self._called("player_matches", player_id, filters)

@@ -1,4 +1,4 @@
-# Contrato API v1 (implementados: health, ready, leagues, métricas de liga, fixtures, detalle de fixture, teams, métricas de equipo, predicciones, modelos, detalle de partido, métricas de jugador, datos y trabajos)
+# Contrato API v1 (implementados: health, ready, leagues, métricas de liga, fixtures, detalle de fixture, teams, métricas de equipo, players, predicciones, modelos, detalle de partido, métricas de jugador, datos y trabajos)
 
 REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI generado y revisado por cambios. Los endpoints previstos se implementan en sprint correspondiente. Errores RFC-style: `{error:{code,message,request_id,details}}` sin trace ni secrets; standard FastAPI 422 se adapta S07. Version v1; breaking changes v2 y ADR. Colecciones envelope `items, next_cursor, as_of, source, freshness`, page_limit 1..100, stable sort. Filtros allowlist.
 
@@ -16,6 +16,7 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /fixtures/{id}/predictions | model_version | predicción publicada o motivo | 07 |
 | GET /teams | search,league_id,season,cursor,limit | equipos | 07 |
 | GET /teams/{id}/metrics | season,from,to | KPIs, series y coverage | 07 |
+| GET /players | search,cursor,limit | jugadores, equipos vistos y partidos con estadísticas | 08 |
 | GET /players/{id}/metrics | season,from,to | per90, sample size, availability | 07 |
 | GET /models | cursor,limit | versiones, estado y LogLoss | 07 |
 | GET /models/{id}/metrics | split,segment | métricas, intervalos y n | 07 |
@@ -35,7 +36,7 @@ POSTs locales require opt-in, allowlisted params, idempotency, no arbitrary path
 ## Reglas de las lecturas (Sprint 07, entrega 1)
 El detalle exacto de campos está en [openapi.json](openapi.json), que se regenera con `uv run python ops/scripts/export_openapi.py`.
 
-- **Colecciones** (`/leagues`, `/fixtures`, `/teams`): `limit` 1 a 100, 50 por defecto. Orden: ligas y equipos por nombre normalizado e id; partidos por inicio e id. Paginación por clave, sin OFFSET.
+- **Colecciones** (`/leagues`, `/fixtures`, `/teams`, `/players`): `limit` 1 a 100, 50 por defecto. Orden: ligas, equipos y jugadores por nombre normalizado e id; partidos por inicio e id. Paginación por clave, sin OFFSET.
 - **Cursor:** opaco y ligado a la ruta y a los filtros con que se emitió (no a `limit`). Uno mal formado o usado con otros filtros responde 422 `invalid_cursor`. No está firmado: sólo indica una posición y todo su contenido se valida.
 - **Parámetros:** un parámetro no declarado responde 422. Los instantes (`from`, `to`, `as_of`) llevan zona horaria (`Z`); `from` y `to` incluyen sus extremos. En una URL, `+05:00` se escribe `%2B05:00`.
 - **Filtros:** `league_id` y `team_id` son ids internos; `season` es el año inicial (`2023`); `status` es el código del proveedor (`FT`, `NS`). `search` ignora mayúsculas y tildes y busca también en nombres anteriores; en blanco no filtra. La frescura de `/teams` sale de los partidos de los equipos encontrados.
@@ -80,6 +81,20 @@ El rechazo de un preflight CORS lo responde el middleware con texto plano; no us
 - **Tiros y xG** son el total del partido (ambos equipos) y sólo cuentan si los dos tienen el dato.
 - `coverage`: `fixtures` (todos los filtrados), `with_metrics`, `with_shots` y `with_xg`.
 - `stale`: además de la regla común, un partido terminado sin sus dos filas de la revisión vigente.
+
+## Búsqueda de jugadores (Sprint 08, entrega 3)
+`GET /players` (`search`, `cursor`, `limit`) responde `{items, next_cursor}` más `as_of`, `source` y `freshness`, con las reglas comunes de las colecciones. Sólo lectura, sin migración.
+
+| Campo de cada elemento | Contenido |
+|---|---|
+| `id`, `name` | Id interno y nombre vigente |
+| `teams` | `{id, name}` de los equipos con los que figura en estadísticas de jugadores, alineaciones o reportes de lesiones guardados, ordenados por nombre. No es su equipo actual ni su trayectoria |
+| `statistics_matches` | Partidos con estadísticas suyas guardadas, con cualquier filtro. Con 0, `/players/{id}/metrics` no tiene cifras |
+
+- **Búsqueda:** igual que en `/teams`: se compara con `silver.player_names.normalized_name` (también nombres anteriores), que se escribe con la misma función que normaliza la consulta. No importan mayúsculas, tildes ni espacios repetidos; `%` y `_` son caracteres normales. Las letras que Unicode no descompone (`ø`, `ł`) hay que escribirlas tal cual.
+- **Homónimos:** el nombre no identifica; se distinguen por `id`, `teams` y `statistics_matches`.
+- **Frescura:** sale de los partidos en los que figuran los jugadores de la respuesta.
+- No hay filtros por equipo ni por «con estadísticas»: la pantalla no los necesita.
 
 ## Predicciones y modelos (Sprint 07, entrega 2)
 **Son una evaluación retrospectiva, no pronósticos en vivo.** Son las probabilidades que la evaluación walk-forward calculó para 2023/24 (`validation`) y 2024/25 (`test`) con lo disponible en `cutoff_at`, publicadas después con `models publish`. No hay predicciones de partidos futuros. Ninguna petición entrena, calcula un modelo ni carga las librerías de ML. Ejemplos sintéticos en [openapi.json](openapi.json).

@@ -40,7 +40,8 @@ package = false
 pythonpath = [".", "apps/api/src"]
 testpaths = ["tests"]
 markers = ["integration: requires local test database", "live: requires explicit provider authorization"]
-addopts = "-m 'not integration and not live'"
+# importlib: unit and integration tests may share a file name.
+addopts = "--import-mode=importlib -m 'not integration and not live'"
 
 [tool.ruff]
 target-version = "py312"
