@@ -74,7 +74,7 @@ export const metrics: Schemas['LeagueMetrics'] = {
 };
 
 export type Reply = { status?: number; body: unknown; headers?: Record<string, string> };
-export type Handler = (url: URL) => Reply | Promise<Reply> | undefined;
+export type Handler = (url: URL, init?: RequestInit) => Reply | Promise<Reply> | undefined;
 
 export const failure = (status: number, code: string, requestId = 'req-synthetic-1'): Reply => ({
   status,
@@ -86,7 +86,7 @@ export function stubApi(handler: Handler = () => undefined) {
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const url = new URL(input, 'http://localhost');
     calls.push(url);
-    const reply = (await handler(url)) ?? defaults(url);
+    const reply = (await handler(url, init)) ?? defaults(url);
     init?.signal?.throwIfAborted();
     return new Response(JSON.stringify(reply.body), {
       status: reply.status ?? 200,

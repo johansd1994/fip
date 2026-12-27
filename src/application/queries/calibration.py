@@ -7,6 +7,7 @@ from typing import Protocol
 
 from src.application.errors import ResourceNotFound
 from src.application.queries.common import Clock, Freshness, Scope, freshness_of
+from src.application.queries.predictions import SPLIT_OF_BLOCK
 from src.domain.fixtures import FINISHED_STATUSES
 
 # The same bins as the evaluation report: pure Python, no ML library behind it.
@@ -15,7 +16,7 @@ from src.ml.evaluation.metrics import reliability
 _BINS = 10
 _OUTCOMES = ("home", "draw", "away")
 _AWARDED = frozenset({"AWD", "WO"})
-_BLOCKS = {"validation": "comparison-", "test": "test-"}
+_BLOCKS = {split: f"{kind}-" for kind, split in SPLIT_OF_BLOCK.items()}
 
 
 @dataclass(frozen=True)
@@ -91,6 +92,8 @@ def _outcomes(
     scored: Sequence[tuple[tuple[float, float, float], int]],
 ) -> tuple[OutcomeCalibration, ...]:
     found = []
+    # reliability() leaves out the empty bins and its low is position / _BINS:
+    # here every bin is listed, so each filled one goes back to its position.
     for index, name in enumerate(_OUTCOMES):
         filled = {
             round(one.low * _BINS): one
@@ -141,12 +144,12 @@ class GetCalibration:
         else:
             availability = "available" if scored else "no_results"
         counts = CalibrationCounts(
-            found.published,
-            len(scored),
-            awarded,
-            not_finished,
-            without_result,
-            found.published - len(found.matches),
+            published=found.published,
+            scored=len(scored),
+            awarded=awarded,
+            not_finished=not_finished,
+            without_result=without_result,
+            superseded=found.published - len(found.matches),
         )
         return Calibration(
             version_id,

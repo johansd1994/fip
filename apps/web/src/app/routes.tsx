@@ -39,6 +39,18 @@ export const routes: RouteObject[] = [
               Component: (await import('../features/players/PlayersPage')).PlayersPage,
             }),
           },
+          {
+            path: 'models',
+            lazy: async () => ({
+              Component: (await import('../features/models/ModelsPage')).ModelsPage,
+            }),
+          },
+          {
+            path: 'data',
+            lazy: async () => ({
+              Component: (await import('../features/data/DataPage')).DataPage,
+            }),
+          },
           ...pendingRoutes,
           { path: '*', Component: NotFound },
         ],

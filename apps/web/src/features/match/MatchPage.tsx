@@ -5,6 +5,7 @@ import { ApiError, type Schemas } from '../../lib/api';
 import {
   formatDateTime,
   initials,
+  isAwarded,
   isFinished,
   roundLabel,
   seasonLabel,
@@ -43,7 +44,11 @@ const pair = (score: Schemas['Score']) => `${score.home} – ${score.away}`;
 function Scores({ revision }: { revision: Schemas['Revision'] }) {
   const { score, extra_time: extra, penalties } = revision;
   const finished = isFinished(revision.status);
-  const main = finished ? 'A los 90 minutos' : 'Marcador provisional';
+  const main = finished
+    ? 'A los 90 minutos'
+    : isAwarded(revision.status)
+      ? 'Resultado adjudicado, no jugado a 90 minutos'
+      : 'Marcador provisional';
   const rows: [string, string][] = [[main, score ? pair(score) : 'Sin marcador']];
   if (extra) {
     rows.push(['Goles en la prórroga', pair(extra)]);

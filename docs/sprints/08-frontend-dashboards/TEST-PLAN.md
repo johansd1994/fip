@@ -63,4 +63,28 @@ No se ejecutaron las pruebas de Python: la entrega no toca Python, la API ni la 
 
 Carga: con cuatro ejecuciones simultáneas de Vitest, la primera prueba de cada archivo superaba la espera de 1 s. Las esperas pasan a 4 s y el límite por prueba a 20 s; después, 12 ejecuciones simultáneas sin fallos y, al fijar el límite en la configuración, 1 fallo en 4 (menú), corregido abriendo en esas pruebas una ruta sin carga diferida (12 de 12).
 
-`uv run pytest` sin ruta falla al recopilar porque hay archivos con el mismo nombre en `tests/unit` y `tests/integration`; ya ocurría antes de esta entrega con dos pares. Pendiente: Playwright (entrega 5) y lectores de pantalla.
+`uv run pytest` sin ruta fallaba al recopilar porque hay archivos con el mismo nombre en `tests/unit` y `tests/integration`; se corrigió con `--import-mode=importlib`. Pendiente: Playwright (entrega 5) y lectores de pantalla.
+
+## Entrega 4 (2026-12-26 y 27, Windows 11, Node 24.21.0)
+| Comprobación | Evidencia | Resultado |
+|---|---|---|
+| Correcciones de la entrega 3 | Equipo sin partidos, mismo equipo dos veces, gráfico al cambiar su caja, AWD y WO; las pruebas fallaron antes del arreglo (7) | Pasa |
+| `GET /models/{id}/calibration` | `tests/unit/test_api_calibration.py` y `tests/integration/test_api_calibration.py`: bordes 0, 1 y exactos, tramos vacíos y con pocos partidos, sin terminar, adjudicado, resultado corregido, cortes repetidos, 404, 422, sin publicar, frescura | Pasa |
+| Pantallas | `features/models/models.test.tsx` y `features/data/data.test.tsx`, datos sintéticos; escritas antes del código (28 fallaban) | Pasa (151 en la web) |
+| Fallos inyectados | Validación lee test; adjudicados contados; tramo vacío como 0; cortes anteriores sin contar; sin publicar como sin resultados; empate y visitante cambiados; primer corte; splits mezclados en SQL; solapamiento al revés; comparación mezcla splits; pocos partidos sin marcar; calibración ignora el split; no recopilado como 0; clave nueva al reintentar; doble clic; consulta que no se detiene; cursor de ingestas ignorado | Las pruebas detectaron los 17 |
+| Calibración frente a SQL propio | Las 7 versiones publicadas en los dos splits, datos reales | Coinciden; entran 1.752 de 1.752 |
+| Calibración frente a `reports/s06-final` | Las 7 versiones en test | Coinciden |
+| `/metrics` frente a `ml.model_metrics` | 9 versiones | Sin diferencias |
+| Datos frente a SQL propio | 21 temporadas, 23 celdas de cobertura conocidas y 82 nunca recopiladas, 23 ingestas, cuota | Coinciden |
+| Tiempo de la calibración (datos reales) | p95 en serie: 119 a 151 ms; con 2 a la vez: 185 a 193 ms; con 5 a la vez: 239 a 336 ms | Bajo 200 ms en serie; **no** con 5 a la vez |
+| Trabajos con API y worker reales (base de pruebas) | Desactivados: 403 explicado. Activados: en cola, terminado; doble clic, un `POST`; sin consultas después de terminar | Pasa |
+| Capturas con datos reales (fuera del repositorio) | Edge sin interfaz, 360, 768 y 1440 px, claro y oscuro | Sin desplazamiento horizontal de página ni imágenes; corregidos el símbolo de la leyenda, el lugar de la fuente, el recuadro del aviso, las columnas de `n`, la cobertura con desplazamiento interno y los tramos partidos en dos líneas |
+| Red y consola | Sólo el origen local; en consola, el `favicon.ico` ausente | Pasa |
+| Teclado a 360 px | Modelos (14 paradas) y datos (9) | Todas con foco visible |
+| Colores de las series | `validate_palette.js`: separación y contraste pasan en ambos temas; en oscuro, los colores quedan fuera de la banda de luminosidad | Con observación |
+| `typecheck`, `test`, `build`, `npm audit` | Sin errores ni hallazgos | Pasa |
+| Python | 1.005 unitarias (`pytest tests/unit` y `uv run pytest` sin ruta); 312 de integración en seis bases; ruff, black, `uv lock --check`, mypy | Pasa |
+
+Con la máquina muy cargada, una prueba de «Modelos» agotaba la espera de 4 s (9 de 14 ejecuciones simultáneas): cada búsqueda sin resultado de la herramienta de pruebas tarda hasta medio segundo. La espera máxima pasó a 12 s y las 14 pasan; no cambió ninguna comprobación.
+
+Las pruebas de integración de la calibración no se vieron fallar antes de implementarla; se comprobaron con dos fallos inyectados. Pendiente: Playwright (entrega 5) y lectores de pantalla.

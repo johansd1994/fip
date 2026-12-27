@@ -27,15 +27,16 @@ export function useModels() {
     queryKey: ['models'],
     queryFn: async ({ signal }) => {
       const items: Schemas['Model'][] = [];
-      let source: string[] = [];
+      let meta: Pick<Schemas['ModelCollection'], 'source' | 'as_of' | 'freshness'> | undefined;
       let cursor: string | undefined;
       do {
         const page = await apiGet('/api/v1/models', { query: { limit: 100, cursor }, signal });
         items.push(...page.items);
-        source = page.source;
+        meta = page;
         cursor = page.next_cursor ?? undefined;
       } while (cursor);
-      return { items, source };
+      const { source, as_of, freshness } = meta!;
+      return { items, source, as_of, freshness };
     },
   });
 }

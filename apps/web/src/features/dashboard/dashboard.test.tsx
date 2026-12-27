@@ -106,6 +106,21 @@ test('the score of an unfinished match is marked as provisional in the list', as
   expect(rows[3].textContent).not.toContain('provisional');
 });
 
+test('an awarded score has its own label in the list', async () => {
+  stubApi((url) =>
+    url.pathname === '/api/v1/fixtures'
+      ? { body: fixtures([match(1, { status: 'AWD' }), match(2, { status: 'WO' })]) }
+      : undefined);
+  renderApp();
+  const rows = within(await table()).getAllByRole('row').slice(1);
+  for (const row of rows) {
+    expect(row.textContent).toContain('Adjudicado, no jugado a 90 minutos');
+    expect(row.textContent).not.toContain('provisional');
+    const label = within(row).getByRole('link').getAttribute('aria-label');
+    expect(label).toContain('resultado adjudicado, no jugado a 90 minutos');
+  }
+});
+
 test('filters live in the URL and back and forward restore them', async () => {
   const api = stubApi();
   const router = renderApp();

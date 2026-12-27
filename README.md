@@ -2,7 +2,7 @@
 
 Plataforma local de ingeniería de datos, analítica futbolística, estadística, Machine Learning y Graph Intelligence. Proyecto de Johan Suarez.
 
-> Estado al 23/12/2026: Sprints 00 a 05 completados (ingesta de API-Football, base de datos, análisis exploratorio, features previas al partido y modelos estadísticos). En los 1.752 partidos de 2023/24, el modelo más simple basado en Elo fue el mejor o empató con los demás. La interfaz muestra los partidos y los indicadores por competición; el resto se consulta por la API, comandos y reportes. Ver [estado](docs/03-project-status.md).
+> Estado al 27/12/2026: Sprints 00 a 07 completados (ingesta de API-Football, base de datos, análisis exploratorio, features previas al partido, modelos y API); Sprint 08 (interfaz) en curso. En los 1.752 partidos de 2023/24, el modelo más simple basado en Elo fue el mejor o empató con los demás. La interfaz muestra partidos, equipos, jugadores, modelos y datos. Ver [estado](docs/03-project-status.md).
 
 ## Empieza aquí
 
@@ -40,7 +40,7 @@ npm run dev
 | http://127.0.0.1:8000/docs | La documentación interactiva de la API |
 | http://127.0.0.1:8000/api/v1/ready | `{"status":"ready","database":true}` |
 
-**En la interfaz** (Sprint 08, entregas 1 a 3): filtros de competición, temporada y fechas guardados en la dirección, indicadores al elegir una competición, partidos en hora de Bogotá y tema claro u oscuro. Al abrir un partido: resultado, probabilidades calculadas para evaluar el modelo (no publicadas antes del partido), matriz de marcadores, lesiones, eventos y estadísticas cuando se recopilaron. «Equipos» muestra indicadores, comparación y evolución; «Jugadores», la búsqueda y las estadísticas recopiladas. Modelos y datos llegan en entregas posteriores; «En vivo» y «Grafos», en los Sprints 09 y 10.
+**En la interfaz** (Sprint 08, entregas 1 a 4): filtros de competición, temporada y fechas guardados en la dirección, indicadores al elegir una competición, partidos en hora de Bogotá y tema claro u oscuro. Al abrir un partido: resultado, probabilidades calculadas para evaluar el modelo (no publicadas antes del partido), matriz de marcadores, lesiones, eventos y estadísticas cuando se recopilaron. «Equipos» muestra indicadores, comparación y evolución; «Jugadores», la búsqueda y las estadísticas recopiladas. «Modelos» compara las versiones evaluadas, con intervalos y calibración; la promoción sigue siendo un comando. «Datos» muestra cuota, cobertura, ingestas y los trabajos locales. «En vivo» y «Grafos», en los Sprints 09 y 10.
 
 Al cambiar el contrato de la API, `npm run types` (en `apps/web`) regenera los tipos.
 
@@ -55,7 +55,7 @@ Al cambiar el contrato de la API, `npm run types` (en `apps/web`) regenera los t
 1. Una vez: `uv run alembic upgrade head` (migración 0013).
 2. Añade `JOBS_ENABLED=true` a `.env` y reinicia el backend.
 3. En una tercera terminal, el worker: `uv run python -m src.pipelines.jobs.cli work` (`Ctrl+C` para salir; con `--drain` sale al vaciar la cola).
-4. En `/docs`, prueba `POST /api/v1/jobs` con `{"type": "refresh_metrics", "idempotency_key": "prueba-0001"}` y consulta el `job_id` en `GET /api/v1/jobs/{job_id}`. Desde otro cliente hay que enviar la cabecera `Origin`, por ejemplo `-H "Origin: http://127.0.0.1:8000"`.
+4. En la pantalla «Datos», pide el trabajo y sigue su estado. También se puede desde `/docs`: prueba `POST /api/v1/jobs` con `{"type": "refresh_metrics", "idempotency_key": "prueba-0001"}` y consulta el `job_id` en `GET /api/v1/jobs/{job_id}`. Desde otro cliente hay que enviar la cabecera `Origin`, por ejemplo `-H "Origin: http://127.0.0.1:8000"`.
 
 Los tipos son `refresh_metrics` y `build_features` ([detalle](docs/api/01-contract.md#trabajos-sprint-07-entrega-4)).
 

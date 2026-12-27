@@ -44,13 +44,29 @@ test('extra time and penalties are labelled apart from the 90-minute score', asy
   expect(header.textContent).toContain('Tanda de penales5 – 6');
 });
 
-test.each(['1H', 'HT', '2H', 'SUSP', 'ABD', 'AWD', 'NS'])(
+test.each(['1H', 'HT', '2H', 'SUSP', 'ABD', 'NS'])(
   'the score of a match with status %s is provisional and is not compared',
   async (status) => {
     stub(only('', synthetic.detail({ status, score: { home: 1, away: 0 } })));
     renderApp('/fixtures/5');
     const header = await region('Resultado');
     expect(header.textContent).toContain('Marcador provisional1 – 0');
+    expect(header.textContent).not.toContain('A los 90 minutos');
+    const section = await region('Predicción');
+    await waitFor(() => expect(section.textContent).toContain('Sin resultado a 90 minutos'));
+    expect(section.textContent).not.toContain('Resultado real');
+    expect((await region('Matriz de marcadores')).textContent).not.toContain('★');
+  },
+);
+
+test.each(['AWD', 'WO'])(
+  'a score with status %s is an awarded result, not a 90-minute one',
+  async (status) => {
+    stub(only('', synthetic.detail({ status, score: { home: 3, away: 0 } })));
+    renderApp('/fixtures/5');
+    const header = await region('Resultado');
+    expect(header.textContent).toContain('Resultado adjudicado, no jugado a 90 minutos3 – 0');
+    expect(header.textContent).not.toContain('provisional');
     expect(header.textContent).not.toContain('A los 90 minutos');
     const section = await region('Predicción');
     await waitFor(() => expect(section.textContent).toContain('Sin resultado a 90 minutos'));

@@ -22,8 +22,12 @@ function teamId(value: string | null): number | null {
 
 /** What makes two sets of figures hard to compare. */
 function differences(a: Side, b: Side, league: Names): string[] {
-  const found: string[] = [];
   const sides = [a, b];
+  const empty = sides.filter((side) => side.matches.length === 0);
+  if (empty.length) {
+    return empty.map((side) => `${side.data.team.name} no tiene partidos con estos filtros.`);
+  }
+  const found: string[] = [];
   const listed = (of: (side: Side) => string[]) => {
     const [left, right] = sides.map((side) => of(side).sort());
     if (left.join() === right.join()) return null;
@@ -99,7 +103,9 @@ export function TeamsPage() {
   const [search, setSearch] = useSearchParams();
   const leagues = useLeagues();
   const filters = readFilters(search, leagues.data ?? []);
-  const ids = [teamId(search.get('team')), teamId(search.get('vs'))];
+  const asked = [teamId(search.get('team')), teamId(search.get('vs'))];
+  const twice = asked[0] !== null && asked[0] === asked[1];
+  const ids = twice ? [asked[0], null] : asked;
   // The default season is only known once the competitions are.
   const ready = leagues.data !== undefined && !filters.problem;
   const first = useTeamMetrics(ids[0], filters.query, ready);
@@ -136,6 +142,7 @@ export function TeamsPage() {
           none="Elige un equipo"
           value={ids[0]}
           chosen={first.data?.team}
+          other={ids[1]}
           filters={filters}
           onChange={(value) => change({ team: value })}
         />
@@ -145,9 +152,16 @@ export function TeamsPage() {
           none="Sin comparación"
           value={ids[1]}
           chosen={second.data?.team}
+          other={ids[0]}
           filters={filters}
           onChange={(value) => change({ vs: value })}
         />
+        {twice && (
+          <p className="notice" role="note">
+            La dirección pide el mismo equipo dos veces: se muestra una sola vez. Para comparar,
+            elige otro equipo.
+          </p>
+        )}
         {filters.problem ? (
           <p className="state error" role="alert">
             {filters.problem}

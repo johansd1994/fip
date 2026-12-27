@@ -10,7 +10,9 @@ from src.application.errors import ResourceNotFound
 
 # Cups have no model.
 _MODELLED = frozenset(c.external_id for c in COHORT.competitions if not c.cup)
-_SPLITS = {"comparison": "validation", "test": "test"}  # by kind of block
+# By kind of evaluation block, the first part of its stored name ("test-2024-08").
+# The publisher accepts only these kinds, so what it stores can always be read.
+SPLIT_OF_BLOCK = {"comparison": "validation", "test": "test"}
 
 
 @dataclass(frozen=True)
@@ -136,7 +138,7 @@ def _prediction(found: StoredPrediction, champion: str | None) -> Prediction:
         phase=found.phase,
         cutoff_at=found.cutoff_at,
         kickoff_at=found.kickoff_at,
-        evaluation_split=_SPLITS[found.block.split("-", 1)[0]],
+        evaluation_split=SPLIT_OF_BLOCK[found.block.split("-", 1)[0]],
         probabilities=Outcomes(*found.probabilities),
         expected_goals=goals,
         expected_goals_unavailable_reason=goals_reason,

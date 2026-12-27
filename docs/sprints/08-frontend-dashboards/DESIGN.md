@@ -141,3 +141,19 @@ Cada entrega se puede abrir y probar en el navegador.
 | Si el gráfico falla | Aviso; la tabla tiene los mismos datos | |
 | Partido sin terminar | «Marcador provisional» en la cabecera y en la lista; la predicción no lo compara. «Terminado» es FT, AET o PEN en un único sitio | Corrección de la revisión de la entrega 2 |
 | Enlaces desde el partido | Equipos a `/teams` y jugadores a `/players`, con los ids de la API | |
+
+## Precisiones (entrega 4)
+| Tema | Decisión | Motivo |
+|---|---|---|
+| Calibración | Una ruta por versión y split, con los tres resultados; tramos de `reliability()` del informe | Coincide con el informe publicado donde se solapan |
+| Segmento, periodo y ECE | La calibración no se divide por liga ni por periodo, y no hay ECE ni exactitud | El proyecto no los define ni los guarda |
+| Versiones comparadas | Las que tienen LogLoss de test; las demás registradas se listan aparte | Son las siete de la evaluación final, sin fijar ids |
+| Diferencias | Sólo se dice si los intervalos se solapan con el del campeón; no se afirma significancia | La API no publica diferencias pareadas |
+| Pocos partidos | Punto hueco y aviso con menos de 10 | Umbral del informe |
+| Identidad de las series | Color, trazo y símbolo, más tabla | No depender del color. Se usan los colores aprobados; en tema oscuro quedan fuera de la banda de luminosidad recomendada para series |
+| Elección | La pantalla muestra las cifras y `chosen_by_rule`; promover sigue siendo un comando | Decisión aprobada 4 |
+| Cobertura | «Nunca recopilado» (null) y «0 de N» son distintos; se leen todas las páginas | Son pocas decenas de temporadas |
+| Cuota | Sólo cifras del registro local; el saldo del proveedor lleva su fecha | Puede ser antiguo |
+| Trabajos | La clave se genera al abrir la confirmación y se reutiliza al reintentar; se consulta cada 2 s hasta terminar, fallar la consulta o salir | Repetir no duplica trabajos |
+| Seguimiento | Sólo los trabajos pedidos con la página abierta | No hay ruta que los liste |
+| Adjudicados (AWD, WO) | «Resultado adjudicado, no jugado a 90 minutos», sin comparar | No es un marcador provisional |

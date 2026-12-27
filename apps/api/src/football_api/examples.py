@@ -246,14 +246,14 @@ MODEL_METRICS = {
 }
 
 
-def _bin(position: int) -> dict:
-    filled = position == 4
+def _bin(position: int, predicted: float, observed: float) -> dict:
+    filled = position == int(predicted * 10)
     return {
         "lower": position / 10,
         "upper": (position + 1) / 10,
         "n": 1 if filled else 0,
-        "mean_predicted": 0.45 if filled else None,
-        "observed_frequency": 1.0 if filled else None,
+        "mean_predicted": predicted if filled else None,
+        "observed_frequency": observed if filled else None,
     }
 
 
@@ -272,7 +272,14 @@ CALIBRATION = {
         "without_result": 0,
         "superseded": 0,
     },
-    "outcomes": [{"outcome": "home", "bins": [_bin(n) for n in range(10)]}],
+    "outcomes": [
+        {"outcome": name, "bins": [_bin(n, *one) for n in range(10)]}
+        for name, one in {
+            "home": (0.45, 1.0),
+            "draw": (0.25, 0.0),
+            "away": (0.3, 0.0),
+        }.items()
+    ],
 }
 
 _PLAYER = {"id": 100, "name": "Jugador Sintético"}

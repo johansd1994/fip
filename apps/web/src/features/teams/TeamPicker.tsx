@@ -12,6 +12,8 @@ type Props = {
   value: number | null;
   /** Of the chosen team, which the list may not hold. */
   chosen: Schemas['Ref'] | undefined;
+  /** Chosen in the other selector, so not offered here. */
+  other: number | null;
   filters: Filters;
   onChange: (id: string) => void;
 };
@@ -20,7 +22,7 @@ export function TeamPicker(props: Props) {
   const [text, setText] = useState('');
   const teams = useTeams(useDebounced(text.trim()), props.filters);
   const found = teams.data?.items ?? [];
-  const items = [...found];
+  const items = found.filter((team) => team.id !== props.other);
   if (props.value !== null && !items.some((team) => team.id === props.value)) {
     items.unshift(props.chosen ?? { id: props.value, name: `Equipo n.º ${props.value}` });
   }

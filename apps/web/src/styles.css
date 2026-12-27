@@ -184,9 +184,17 @@ td a.inline { display: inline; color: var(--accent); text-decoration: underline;
 .figures + .notice, .scroll + .notice { margin-top: 12px; }
 .columns + section h3, .chart ~ section h3 { margin: 20px 0 8px; }
 .search { max-width: 420px; }
+label.search { margin-bottom: 12px; }
+.dense th, .dense td { padding: 8px 6px; font-size: 12px; }
 .results { list-style: none; margin: 8px 0; padding: 0; }
 .results li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .results a[aria-current='true'] { font-weight: 700; }
+
+.nowrap { display: block; white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+caption { text-align: left; padding: 8px 0; color: var(--secondary); }
+code { overflow-wrap: anywhere; }
+.facts + .facts { margin-top: 12px; }
 
 @media (max-width: 1100px) {
   .card { grid-column: span 6; }

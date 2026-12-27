@@ -2,16 +2,12 @@ import { useRouteError } from 'react-router';
 import { PendingPage } from '../features/pending/PendingPage';
 import { useTitle } from './useTitle';
 
-const LATER = 'Llega en una entrega posterior de este sprint';
-
-const pending = (path: string, title: string, message = LATER) => ({
+const pending = (path: string, title: string, message: string) => ({
   path,
   element: <PendingPage key={path} title={title} message={message} />,
 });
 
 export const pendingRoutes = [
-  pending('models', 'Modelos'),
-  pending('data', 'Datos'),
   pending('live', 'En vivo', 'Disponible en el Sprint 09'),
   pending('graphs', 'Grafos', 'Disponible en el Sprint 10'),
 ];

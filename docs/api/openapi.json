@@ -6119,6 +6119,156 @@
                             }
                           ],
                           "outcome": "home"
+                        },
+                        {
+                          "bins": [
+                            {
+                              "lower": 0.0,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.1
+                            },
+                            {
+                              "lower": 0.1,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.2
+                            },
+                            {
+                              "lower": 0.2,
+                              "mean_predicted": 0.25,
+                              "n": 1,
+                              "observed_frequency": 0.0,
+                              "upper": 0.3
+                            },
+                            {
+                              "lower": 0.3,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.4
+                            },
+                            {
+                              "lower": 0.4,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.5
+                            },
+                            {
+                              "lower": 0.5,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.6
+                            },
+                            {
+                              "lower": 0.6,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.7
+                            },
+                            {
+                              "lower": 0.7,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.8
+                            },
+                            {
+                              "lower": 0.8,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.9
+                            },
+                            {
+                              "lower": 0.9,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 1.0
+                            }
+                          ],
+                          "outcome": "draw"
+                        },
+                        {
+                          "bins": [
+                            {
+                              "lower": 0.0,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.1
+                            },
+                            {
+                              "lower": 0.1,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.2
+                            },
+                            {
+                              "lower": 0.2,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.3
+                            },
+                            {
+                              "lower": 0.3,
+                              "mean_predicted": 0.3,
+                              "n": 1,
+                              "observed_frequency": 0.0,
+                              "upper": 0.4
+                            },
+                            {
+                              "lower": 0.4,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.5
+                            },
+                            {
+                              "lower": 0.5,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.6
+                            },
+                            {
+                              "lower": 0.6,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.7
+                            },
+                            {
+                              "lower": 0.7,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.8
+                            },
+                            {
+                              "lower": 0.8,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 0.9
+                            },
+                            {
+                              "lower": 0.9,
+                              "mean_predicted": null,
+                              "n": 0,
+                              "observed_frequency": null,
+                              "upper": 1.0
+                            }
+                          ],
+                          "outcome": "away"
                         }
                       ],
                       "predictions": {

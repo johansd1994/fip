@@ -4,6 +4,7 @@ import { ApiError, type Schemas } from '../../lib/api';
 import {
   formatDateTime,
   initials,
+  isAwarded,
   isFinished,
   roundLabel,
   statusLabel,
@@ -28,9 +29,15 @@ function Side({ team, goals }: { team: Schemas['Ref']; goals: number | undefined
 
 function Row({ match, list }: { match: Schemas['Fixture']; list: string }) {
   const { home, away, score } = match;
-  const provisional = Boolean(score) && !isFinished(match.status);
+  const awarded = Boolean(score) && isAwarded(match.status);
+  const provisional = Boolean(score) && !awarded && !isFinished(match.status);
+  const note = awarded
+    ? ', resultado adjudicado, no jugado a 90 minutos'
+    : provisional
+      ? ', marcador provisional'
+      : '';
   const label = score
-    ? `${home.name} ${score.home}, ${away.name} ${score.away}${provisional ? ', marcador provisional' : ''}`
+    ? `${home.name} ${score.home}, ${away.name} ${score.away}${note}`
     : `${home.name} contra ${away.name}, sin marcador`;
   return (
     <tr>
@@ -44,6 +51,7 @@ function Row({ match, list }: { match: Schemas['Fixture']; list: string }) {
       <td>
         {statusLabel(match.status)}
         {provisional && <span className="meta">Marcador provisional</span>}
+        {awarded && <span className="meta">Adjudicado, no jugado a 90 minutos</span>}
         {WENT_ON.has(match.status) && <span className="meta">Marcador a los 90 minutos</span>}
         <span className="meta">
           {match.league.name} · {roundLabel(match.round)}

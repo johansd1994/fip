@@ -1,11 +1,11 @@
 # Sprint 08 — Review
-Estado: en curso. Entregas 1 a 3 implementadas el 2026-12-26, pendientes de revisión del usuario.
+Estado: en curso. Entregas 1 a 4 implementadas el 2026-12-26 y 27, pendientes de revisión del usuario.
 
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
-| A08-01 | El inicio consume `/leagues`, `/leagues/{id}/metrics` y `/fixtures`; el partido, detalle, predicción, lesiones, eventos, estadísticas y `/models`; equipos y jugadores, sus búsquedas y métricas | PENDIENTE (faltan modelos y datos) |
-| A08-02 | Cifras con denominador, fuente y fecha; probabilidades y matriz con ejes y resto, iguales a la respuesta y a SQL propio | PENDIENTE (equipos con gráfico y tabla equivalente; faltan modelos) |
-| A08-03 | Tamaños, temas, teclado y estados de inicio, partido, equipos y jugadores ([plan](TEST-PLAN.md)) | PENDIENTE (resto de pantallas) |
+| A08-01 | El inicio consume `/leagues`, `/leagues/{id}/metrics` y `/fixtures`; el partido, detalle, predicción, lesiones, eventos, estadísticas y `/models`; equipos y jugadores, sus búsquedas y métricas | PENDIENTE (todas las pantallas del sprint consumen la API; falta el recorrido e2e) |
+| A08-02 | Cifras con denominador, fuente y fecha; probabilidades y matriz con ejes y resto, iguales a la respuesta y a SQL propio | PENDIENTE (equipos, comparación y calibración con gráfico y tabla equivalente) |
+| A08-03 | Tamaños, temas, teclado y estados de inicio, partido, equipos y jugadores ([plan](TEST-PLAN.md)) | PENDIENTE (faltan lectores de pantalla y las capturas publicables) |
 | A08-04 | Vitest, typecheck y build pasan | PENDIENTE (Playwright en la entrega 5) |
 
 ## Implementación y cambios (entrega 1)
@@ -31,6 +31,15 @@ Estado: en curso. Entregas 1 a 3 implementadas el 2026-12-26, pendientes de revi
 - Compilación: JavaScript 352,12 kB (111,45 kB gzip), ECharts aparte 515,49 kB (175,11 kB gzip), equipos 12,23 kB (4,85 kB), jugadores 7,40 kB (3,07 kB), partido 15,87 kB (5,76 kB) y CSS 7,55 kB (2,26 kB). Vite avisa de que el archivo de ECharts supera 500 kB; sólo se pide en la pantalla con gráfico.
 - Límites: estadísticas de jugadores en 4 partidos (cada jugador, en 1 como máximo); tiros y xG de equipo casi nunca recopilados; los equipos de un jugador son sólo los vistos en lo guardado.
 - Un backend abierto desde antes no tiene `GET /players`: hay que reiniciarlo.
+
+## Implementación y cambios (entrega 4)
+- API: `GET /models/{id}/calibration`, sólo lectura y sin migración ([contrato](../../api/01-contract.md#calibración-sprint-08-entrega-4)); tipos regenerados. La prueba de que la API no carga librerías de ML admite ahora `src.ml.evaluation.metrics`, que es Python puro.
+- Web: `/models` (versiones, comparación con intervalos y calibración) y `/data` (cuota, cobertura, ingestas y trabajos) ([precisiones](DESIGN.md#precisiones-entrega-4)).
+- Correcciones de la entrega 3: comparación sin partidos o con el mismo equipo, gráficos al plegar el menú, resultados adjudicados y la frase desactualizada sobre `pytest`.
+- Sin dependencias ni migraciones.
+- Compilación: JavaScript 352,82 kB (111,64 kB gzip), ECharts aparte 521,74 kB (176,98 kB gzip), modelos 19,21 kB (7,03 kB), datos 11,51 kB (4,41 kB), equipos 11,19 kB (4,35 kB), partido 12,99 kB (4,61 kB) y CSS 7,84 kB (2,32 kB).
+- Límites: con 5 peticiones a la vez la calibración supera 200 ms (no hay índice por versión y split, y no se hizo migración); no hay diferencias pareadas, ECE ni métricas por periodo; los trabajos sólo se siguen mientras la pantalla está abierta.
+- Un backend abierto desde antes no tiene la ruta de calibración: hay que reiniciarlo.
 
 ## Pruebas y demo
 Ver [plan de pruebas](TEST-PLAN.md). Abrir: [README](../../../README.md#ver-la-aplicación-uso-diario). Tamaños de la compilación: JavaScript 350,48 kB (110,79 kB gzip), inicio aparte 16,45 kB (5,87 kB gzip) y CSS 4,68 kB (1,56 kB gzip).

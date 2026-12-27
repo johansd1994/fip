@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- S08, entrega 4: pantallas de modelos (comparación con intervalos y calibración) y datos (cuota, cobertura, ingestas y trabajos locales), y `GET /models/{id}/calibration`. Correcciones: comparación de un equipo sin partidos o consigo mismo, gráficos al plegar el menú y resultados adjudicados. Sin migraciones ni dependencias.
 - S08, entrega 3: pantallas de equipos (indicadores, comparación y evolución) y jugadores, `GET /players`, marcador provisional en partidos sin terminar. Dependencia nueva: ECharts 6.1.0. Sin migraciones.
 - Corrección: `uv run pytest` sin rutas fallaba al recolectar desde S07, porque pruebas unitarias y de integración comparten nombres de archivo; ahora usa `--import-mode=importlib`.
 - S08, entrega 2: página de partido con resultado (prórroga y penales aparte), evaluación retrospectiva, matriz de marcadores, lesiones, eventos y estadísticas; «Reintentar» y los refrescos fallidos del inicio ya no pierden lo mostrado. Sin cambios de API, base ni dependencias.

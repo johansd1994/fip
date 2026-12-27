@@ -42,22 +42,35 @@ export async function apiGet<P extends GetPath>(path: P, options: Options<P>): P
   const url = path.replace(/\{(\w+)\}/g, (_, name: string) =>
     encodeURIComponent(String(params[name])),
   );
+  return request(query.size ? `${url}?${query}` : url, {
+    headers: { Accept: 'application/json' },
+    signal: options.signal,
+  });
+}
+
+/** The only write of the API: enqueue a local job. The browser adds Origin itself. */
+export function createJob(job: Schemas['JobRequest']): Promise<Schemas['JobAccepted']> {
+  return request('/api/v1/jobs', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(job),
+  });
+}
+
+async function request<Answer>(url: string, init: RequestInit): Promise<Answer> {
   let response: Response;
   let body: unknown;
   try {
-    response = await fetch(query.size ? `${url}?${query}` : url, {
-      headers: { Accept: 'application/json' },
-      signal: options.signal,
-    });
+    response = await fetch(url, init);
     body = await response.json().catch((error: unknown) => {
       if (error instanceof SyntaxError) return null;
       throw error;
     });
   } catch (error) {
-    if (options.signal?.aborted) throw error;
+    if (init.signal?.aborted) throw error;
     throw new ApiError(0, 'network_error', 'No se pudo conectar con la API local.', null);
   }
-  if (response.ok && body !== null) return body as Answer<P>;
+  if (response.ok && body !== null) return body as Answer;
   const found = (body as Partial<Schemas['ErrorEnvelope']> | null)?.error;
   throw new ApiError(
     response.status,

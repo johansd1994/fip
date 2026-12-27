@@ -71,6 +71,10 @@ const STATUS: Record<string, string> = {
 const FINISHED = new Set(['FT', 'AET', 'PEN']);
 export const isFinished = (status: string) => FINISHED.has(status);
 
+// Settled off the pitch: a score that will not change, and was not played out.
+const AWARDED = new Set(['AWD', 'WO']);
+export const isAwarded = (status: string) => AWARDED.has(status);
+
 export const statusLabel = (code: string) => STATUS[code] ?? code;
 
 export const roundLabel = (round: string) => round.replace(/^Regular Season - (\d+)$/, 'Jornada $1');

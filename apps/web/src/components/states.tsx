@@ -73,8 +73,8 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="state">{children}</p>;
 }
 
-export function NotCollected() {
-  return <span className="missing">No recopilado</span>;
+export function NotCollected({ label = 'No recopilado' }: { label?: string }) {
+  return <span className="missing">{label}</span>;
 }
 
 /** Source, observation date and, when the stored data is behind, a warning. */

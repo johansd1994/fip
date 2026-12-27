@@ -8,6 +8,7 @@ const drawn = vi.hoisted(() => ({
   themes: [] as (string | undefined)[],
   broken: false,
   disposed: 0,
+  resized: 0,
 }));
 vi.mock('../../components/chart/echarts', () => ({
   init: () => {
@@ -17,7 +18,9 @@ vi.mock('../../components/chart/echarts', () => ({
         drawn.options.push(option);
         drawn.themes.push(document.documentElement.dataset.theme);
       },
-      resize: () => {},
+      resize: () => {
+        drawn.resized += 1;
+      },
       dispose: () => {
         drawn.disposed += 1;
       },
@@ -30,6 +33,7 @@ beforeEach(() => {
   drawn.themes.length = 0;
   drawn.broken = false;
   drawn.disposed = 0;
+  drawn.resized = 0;
 });
 
 const stub = (handler: Handler = () => undefined) =>
@@ -241,6 +245,68 @@ test('a team that does not exist is said without retry, and bad ids ask nothing'
   expect(await screen.findByText('No hay ningún equipo con esta dirección.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
   expect(api.calls.filter((url) => url.pathname.endsWith('/metrics'))).toHaveLength(1);
+});
+
+test('a team without matches under the filters is said plainly, without comparing', async () => {
+  stub((url) =>
+    url.pathname === '/api/v1/teams/11/metrics' ? { body: synthetic.teamMetrics(11, B, []) } : undefined);
+  renderApp('/teams?team=10&vs=11');
+  await table(`Indicadores de ${A}`);
+  await waitFor(() => expect(warnings()?.textContent).toBe(`${B} no tiene partidos con estos filtros.`));
+});
+
+test('the chart follows its box, not only the window, and lets go of it', async () => {
+  const observers: { changed: () => void; watched: Element[]; live: boolean }[] = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      found = { changed: () => {}, watched: [] as Element[], live: true };
+      constructor(changed: () => void) {
+        this.found.changed = changed;
+        observers.push(this.found);
+      }
+      observe(element: Element) {
+        this.found.watched.push(element);
+      }
+      disconnect() {
+        this.found.live = false;
+      }
+    },
+  );
+  stub();
+  const router = renderApp('/teams?team=10');
+  await waitFor(() => expect(observers.filter((found) => found.live)).toHaveLength(1));
+  const [observer] = observers.filter((found) => found.live);
+  expect(observer.watched[0].className).toBe('chart');
+  observer.changed();
+  expect(drawn.resized).toBe(1);
+  await router.navigate('/dashboard');
+  await waitFor(() => expect(observers.every((found) => !found.live)).toBe(true));
+});
+
+test('a team is not offered to be compared with itself', async () => {
+  stub();
+  renderApp('/teams?team=10');
+  await table(`Indicadores de ${A}`);
+  await waitFor(() => expect(select('Equipo').options.length).toBe(3));
+  const offered = [...select('Comparar con (opcional)').options].map((option) => option.value);
+  expect(offered).toEqual(['', '11']);
+  expect([...select('Equipo').options].map((option) => option.value)).toEqual(['', '10', '11']);
+});
+
+test('an address with the same team twice shows it once and says why', async () => {
+  const api = stub();
+  const router = renderApp('/teams?team=10&vs=10');
+  await table(`Indicadores de ${A}`);
+  expect(screen.getByText(/La dirección pide el mismo equipo dos veces/)).toBeTruthy();
+  expect(screen.getAllByRole('table', { name: `Indicadores de ${A}` })).toHaveLength(1);
+  expect(screen.getAllByRole('table', { name: `Partidos de ${A}` })).toHaveLength(1);
+  expect(select('Comparar con (opcional)').value).toBe('');
+  await waitFor(() => expect(drawn.options.at(-1)?.series).toHaveLength(1));
+  expect(api.to('/teams/10/metrics')).toHaveLength(1);
+  fireEvent.change(select('Comparar con (opcional)'), { target: { value: '11' } });
+  await table(`Indicadores de ${B}`);
+  expect(router.state.location.search).toBe('?team=10&vs=11');
 });
 
 test('no image and no external address reaches the page', async () => {

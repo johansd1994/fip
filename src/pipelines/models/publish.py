@@ -19,13 +19,12 @@ from src.application.ports import (
     Publication,
     PublishedPrediction,
 )
+from src.application.queries.predictions import SPLIT_OF_BLOCK
 from src.ml.baselines.score_matrix import clip_rho, outcome_probabilities, score_matrix
 from src.pipelines.manifest import sha256
 from src.pipelines.models.artifacts import PREFIX, params_name
 from src.pipelines.models.bundle import ArtifactError, content_sha256, open_bundle
 
-# January to June 2023 chose the hyperparameters: never published.
-_KINDS = ("comparison", "test")
 _CSV = "predictions.csv"
 _AGREEMENT = 1e-12
 
@@ -119,8 +118,8 @@ def publish_evaluation(
     params: dict[str, bytes] = {}
     rows = []
     for row in csv.DictReader(io.StringIO(predictions, newline="")):
-        if row["block"].split("-", 1)[0] not in _KINDS:
-            continue
+        if row["block"].split("-", 1)[0] not in SPLIT_OF_BLOCK:
+            continue  # January to June 2023 chose the hyperparameters: never published
         version_id = setup[row["model"]]["version_id"]
         name = params_name(row["model"], row["block"])
         if name not in params:
