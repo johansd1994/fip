@@ -1,11 +1,13 @@
-"""Model versions and their metrics, read from the registry tables."""
+"""Model versions, their stored metrics and their published predictions."""
 
 from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
+from src.adapters.db.query_scope import read_scope
 from src.adapters.db.read_engine import snapshot
+from src.application.queries.calibration import CalibrationSource, PublishedOutcome
 from src.application.queries.common import Scope
 from src.application.queries.models import MetricRow, ModelRow, models_scope
 
@@ -33,6 +35,30 @@ WHERE version_id = :id
 ORDER BY split DESC, segment, metric
 """
 
+# One row per match, its latest cutoff, as the match page serves it. The window
+# counts before DISTINCT ON drops the earlier ones.
+_PUBLISHED = """
+SELECT DISTINCT ON (p.fixture_id) p.p_home, p.p_draw, p.p_away,
+    r.status, r.ft_home, r.ft_away, count(*) OVER () AS published
+FROM ml.predictions p
+LEFT JOIN silver.current_fixture_revisions r ON r.fixture_id = p.fixture_id
+WHERE p.version_id = :id AND starts_with(p.block, :prefix)
+ORDER BY p.fixture_id, p.cutoff_at DESC
+"""
+_OF_PUBLISHED = """
+f.fixture_id IN (SELECT fixture_id FROM ml.predictions
+    WHERE version_id = :id AND starts_with(block, :prefix))
+"""
+
+
+def _published(row: Any) -> PublishedOutcome:
+    home, away = row.ft_home, row.ft_away
+    return PublishedOutcome(
+        (row.p_home, row.p_draw, row.p_away),
+        row.status,
+        None if home is None or away is None else (home, away),
+    )
+
 
 def _models(connection: Connection, rows: Sequence[Any]) -> list[ModelRow]:
     """Each with its headline LogLoss: validation first, then test."""
@@ -58,6 +84,23 @@ class PostgresModelQueries:
                 text("SELECT count(*), max(created_at) FROM ml.model_versions")
             ).one()
             return _models(connection, rows), models_scope(total, latest)
+
+    def calibration(
+        self, version_id: str, block_prefix: str
+    ) -> CalibrationSource | None:
+        params = {"id": version_id, "prefix": block_prefix}
+        with snapshot(self._engine) as connection:
+            family = connection.execute(
+                text("SELECT family FROM ml.model_versions WHERE version_id = :id"),
+                params,
+            ).scalar()
+            if family is None:
+                return None
+            rows = connection.execute(text(_PUBLISHED), params).all()
+            scope = read_scope(connection, _OF_PUBLISHED, params)
+        published = rows[0].published if rows else 0
+        matches = tuple(map(_published, rows))
+        return CalibrationSource(family, published, matches, scope)
 
     def model_metrics(
         self, version_id: str, split: str | None, segment: str | None

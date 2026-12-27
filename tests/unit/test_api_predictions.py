@@ -149,8 +149,12 @@ def test_the_api_loads_no_model_library():
     """A request never trains, and serving needs none of the ml dependencies."""
     code = (
         "import sys; from football_api.main import app; app.openapi(); "
-        "print([m for m in ('numpy','scipy','sklearn','xgboost','lightgbm','mlflow',"
-        "'src.ml','src.pipelines') if m in sys.modules])"
+        "heavy = ('numpy','scipy','sklearn','xgboost','lightgbm','mlflow');"
+        # One pure module of src.ml is shared: the reliability bins of calibration.
+        "pure = ('src.ml','src.ml.evaluation','src.ml.evaluation.metrics');"
+        "print([m for m in sys.modules if m.split('.')[0] in heavy "
+        "or m.startswith('src.pipelines') "
+        "or (m.startswith('src.ml') and m not in pure)])"
     )
     env = {"PYTHONPATH": os.pathsep.join([str(ROOT), str(ROOT / "apps/api/src")])}
     found = subprocess.run(

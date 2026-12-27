@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from src.application.jobs import Job, JobState
+from src.application.queries.calibration import CalibrationSource
 from src.application.queries.common import Scope
 from src.application.queries.data import QuotaUsage, RunRow
 from src.application.queries.fixtures import (
@@ -233,6 +234,7 @@ class FakeQueries:
             MetricRow("test", "39", "brier", None, 0, None, None),
         ]
         self.champion = "m2-sintetico"
+        self.calibrated = CalibrationSource("m2", 0, (), Scope(0, 0, None, None, ()))
         self.competition = "39"
         self.predictions = {"m2-sintetico": stored_prediction()}
         self.published = (KICKOFF, KICKOFF)
@@ -383,6 +385,11 @@ class FakeQueries:
         self._called("list_models", after, limit)
         rows = after_key(self.models, lambda row: row.id, after, limit)
         return rows, replace(self.scope, matches=len(self.models))
+
+    def calibration(self, version_id, block_prefix):
+        self._called("calibration", version_id, block_prefix)
+        known = version_id in [m.id for m in self.models]
+        return self.calibrated if known else None
 
     def model_metrics(self, version_id, split, segment):
         self._called("model_metrics", version_id, split, segment)

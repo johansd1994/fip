@@ -30,6 +30,7 @@ ROUTES = (
     "/api/v1/teams/10/metrics",
     "/api/v1/leagues/1/metrics",
     "/api/v1/models/m2-sintetico/metrics",
+    "/api/v1/models/m2-sintetico/calibration?split=test",
     "/api/v1/fixtures/5/injuries",
     "/api/v1/fixtures/5/events",
     "/api/v1/fixtures/5/statistics",

@@ -14,7 +14,14 @@ from football_api.errors import (
     CURSOR_RESPONSES,
     NOT_FOUND_RESPONSES,
 )
-from football_api.examples import MODEL_METRICS, MODELS, PREDICTION, example
+from football_api.examples import (
+    CALIBRATION,
+    MODEL_METRICS,
+    MODELS,
+    PREDICTION,
+    example,
+)
+from src.application.queries.calibration import CalibrationQueries, GetCalibration
 from src.application.queries.common import MAX_ID, Clock
 from src.application.queries.models import GetModelMetrics, ListModels, ModelQueries
 from src.application.queries.predictions import GetPrediction, PredictionQueries
@@ -71,3 +78,22 @@ def get_model_metrics(
     queries: ModelQueries = Depends(get_model_queries),
 ):
     return GetModelMetrics(queries).execute(model_version, query.split, query.segment)
+
+
+@router.get(
+    "/models/{model_version}/calibration",
+    operation_id="getModelCalibration",
+    summary="Calibración de las predicciones publicadas",
+    description="Probabilidad publicada, sin calibrar, frente a la frecuencia real "
+    "a 90 minutos según la revisión vigente, en diez tramos iguales, como en "
+    "el reporte de la evaluación. Sólo resume lo publicado: no calcula modelos.",
+    response_model=schemas.ModelCalibration,
+    responses=NOT_FOUND_RESPONSES | example(CALIBRATION),
+)
+def get_model_calibration(
+    model_version: Annotated[schemas.VersionId, Path()],
+    query: Annotated[schemas.CalibrationQuery, Params()],
+    queries: CalibrationQueries = Depends(get_model_queries),
+    clock: Clock = Depends(get_clock),
+):
+    return GetCalibration(queries, clock).execute(model_version, query.split)

@@ -1,4 +1,4 @@
-# Contrato API v1 (implementados: health, ready, leagues, métricas de liga, fixtures, detalle de fixture, teams, métricas de equipo, players, predicciones, modelos, detalle de partido, métricas de jugador, datos y trabajos)
+# Contrato API v1 (implementados: health, ready, leagues, métricas de liga, fixtures, detalle de fixture, teams, métricas de equipo, players, predicciones, modelos, calibración, detalle de partido, métricas de jugador, datos y trabajos)
 
 REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI generado y revisado por cambios. Los endpoints previstos se implementan en sprint correspondiente. Errores RFC-style: `{error:{code,message,request_id,details}}` sin trace ni secrets; standard FastAPI 422 se adapta S07. Version v1; breaking changes v2 y ADR. Colecciones envelope `items, next_cursor, as_of, source, freshness`, page_limit 1..100, stable sort. Filtros allowlist.
 
@@ -20,6 +20,7 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /players/{id}/metrics | season,from,to | per90, sample size, availability | 07 |
 | GET /models | cursor,limit | versiones, estado y LogLoss | 07 |
 | GET /models/{id}/metrics | split,segment | métricas, intervalos y n | 07 |
+| GET /models/{id}/calibration | split | tramos de probabilidad y conteos | 08 |
 | GET /data/runs | provider,state,cursor,limit | ingestas, conteos, fallos neutrales | 07 |
 | GET /data/coverage | league_id,season,cursor,limit | capacidades por temporada; null desconocido | 07 |
 | GET /data/quota | provider | límites, intentos, restante y saldo informado | 07 |
@@ -125,6 +126,23 @@ El rechazo de un preflight CORS lo responde el middleware con texto plano; no us
 
 - `GET /models`: colección ordenada por id (`limit`, `cursor`), con `state`, `chosen_by_rule` y `log_loss` sobre todas las ligas por split. `as_of` es el último registro; `source`, el proveedor de los datos de entrenamiento.
 - `GET /models/{id}/metrics`: `{model, metrics}` sin paginar; filtros `split` y `segment` (`all`, `new_teams` o id de liga del proveedor). Con `n = 0`, `value`, `low` y `high` son null. 404 si la versión no existe.
+
+## Calibración (Sprint 08, entrega 4)
+`GET /models/{id}/calibration?split=validation|test` (`split` obligatorio). Sólo lectura, sin migración: agrega las predicciones ya publicadas contra el resultado a 90 minutos de la revisión vigente. No calcula ningún modelo ni carga librerías de ML.
+
+Responde `{model_version, family, split, availability, calibrated, predictions, outcomes}` más `as_of`, `source` y `freshness`, que salen de los partidos con predicción publicada.
+
+| Campo | Contenido |
+|---|---|
+| `availability` | `available`; `not_published` (la versión no tiene predicciones en ese split); `no_results` (las tiene, sin ningún resultado a 90 minutos). En los dos últimos, `outcomes` es null: nunca ceros |
+| `calibrated` | Siempre false: las probabilidades publicadas no están calibradas |
+| `predictions` | `published` es la suma de `scored`, `awarded` (AWD, WO: no se jugaron 90 minutos), `not_finished`, `without_result` y `superseded` (cortes anteriores del mismo partido: cuenta el último) |
+| `outcomes` | `home`, `draw` y `away`, cada uno con 10 tramos |
+| Tramo | `lower`, `upper`, `n`, `mean_predicted`, `observed_frequency`; con `n = 0`, los dos últimos son null |
+
+- **Tramos:** la misma función que el informe de evaluación. Cada tramo incluye su borde inferior y no el superior, salvo el último, que incluye el 1.
+- **Sin ECE, por liga ni por periodo:** el proyecto no define ECE, y sus tablas de calibración son por resultado sobre todas las ligas.
+- 404 si la versión no existe; 422 sin `split`, con otro valor o con un parámetro no declarado.
 
 ## Detalle, jugadores y datos (Sprint 07, entrega 3)
 **Detalle de partido** (`injuries`, `events`, `statistics`): `{fixture_id, availability, items}` más `as_of`, `source` y `freshness`.

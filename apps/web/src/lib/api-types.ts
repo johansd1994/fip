@@ -301,6 +301,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/{model_version}/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calibración de las predicciones publicadas
+         * @description Probabilidad publicada, sin calibrar, frente a la frecuencia real a 90 minutos según la revisión vigente, en diez tramos iguales, como en el reporte de la evaluación. Sólo resume lo publicado: no calcula modelos.
+         */
+        get: operations["getModelCalibration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/{model_version}/metrics": {
         parameters: {
             query?: never;
@@ -436,6 +456,67 @@ export interface components {
             n: number;
             /** Value */
             value: number | null;
+        };
+        /** CalibrationBin */
+        CalibrationBin: {
+            /**
+             * Lower
+             * @description Incluido.
+             */
+            lower: number;
+            /**
+             * Mean Predicted
+             * @description null si n es 0.
+             */
+            mean_predicted: number | null;
+            /**
+             * N
+             * @description Partidos cuya probabilidad cae en el tramo.
+             */
+            n: number;
+            /**
+             * Observed Frequency
+             * @description Proporción en que ocurrió; null si n es 0.
+             */
+            observed_frequency: number | null;
+            /**
+             * Upper
+             * @description Excluido, salvo en el último tramo.
+             */
+            upper: number;
+        };
+        /** CalibrationCounts */
+        CalibrationCounts: {
+            /**
+             * Awarded
+             * @description AWD o WO: no se jugaron los 90 minutos.
+             */
+            awarded: number;
+            /**
+             * Not Finished
+             * @description Sin terminar o sin revisión guardada.
+             */
+            not_finished: number;
+            /**
+             * Published
+             * @description Predicciones publicadas del split; es la suma de las demás.
+             */
+            published: number;
+            /**
+             * Scored
+             * @description Entran en los tramos.
+             */
+            scored: number;
+            /**
+             * Superseded
+             * @description Cortes anteriores de un partido que tiene uno posterior.
+             */
+            superseded: number;
+            /**
+             * Without Result
+             * @description Terminados sin marcador a 90 minutos.
+             */
+            without_result: number;
         };
         /** Coverage */
         Coverage: {
@@ -938,6 +1019,40 @@ export interface components {
             /** Target */
             target: string;
         };
+        /** ModelCalibration */
+        ModelCalibration: {
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Availability
+             * @description not_published: la versión no tiene predicciones en el split; no_results: ninguna tiene resultado a 90 minutos.
+             * @enum {string}
+             */
+            availability: "available" | "not_published" | "no_results";
+            /**
+             * Calibrated
+             * @description false: las probabilidades publicadas están sin calibrar.
+             */
+            calibrated: boolean;
+            /** Family */
+            family: string;
+            freshness: components["schemas"]["Freshness"];
+            /** Model Version */
+            model_version: string;
+            /**
+             * Outcomes
+             * @description Diez tramos iguales por resultado; null si no hay qué medir.
+             */
+            outcomes: components["schemas"]["OutcomeCalibration"][] | null;
+            predictions: components["schemas"]["CalibrationCounts"];
+            /** Source */
+            source: string[];
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "validation" | "test";
+        };
         /** ModelCollection */
         ModelCollection: {
             /** As Of */
@@ -967,6 +1082,16 @@ export interface components {
             daily_remaining: number | null;
             /** Minute Remaining */
             minute_remaining: number | null;
+        };
+        /** OutcomeCalibration */
+        OutcomeCalibration: {
+            /** Bins */
+            bins: components["schemas"]["CalibrationBin"][];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "home" | "draw" | "away";
         };
         /** Outcomes */
         Outcomes: {
@@ -2299,6 +2424,76 @@ export interface operations {
             };
             /** @description El encabezado Host no está permitido. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La solicitud tiene parámetros no válidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ocurrió un error interno. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La base de datos no está disponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getModelCalibration: {
+        parameters: {
+            query: {
+                /** @description validation (2023/24) o test (2024/25); nunca se mezclan. */
+                split: "validation" | "test";
+            };
+            header?: never;
+            path: {
+                model_version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCalibration"];
+                };
+            };
+            /** @description El encabezado Host no está permitido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description El recurso solicitado no existe. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

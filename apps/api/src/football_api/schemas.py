@@ -116,6 +116,12 @@ class MetricQuery(RangeQuery):
     season: Season | None = Field(None, description=_SEASON)
 
 
+class CalibrationQuery(Query):
+    split: Literal["validation", "test"] = Field(
+        description="validation (2023/24) o test (2024/25); nunca se mezclan."
+    )
+
+
 class PredictionQuery(Query):
     model_version: VersionId | None = Field(
         None, description="Versión registrada; por defecto, el campeón."
@@ -453,6 +459,51 @@ class ModelCollection(Meta):
 class ModelMetrics(Response):
     model: Model
     metrics: list[Metric]
+
+
+class CalibrationBin(Response):
+    lower: float = Field(description="Incluido.")
+    upper: float = Field(description="Excluido, salvo en el último tramo.")
+    n: int = Field(description="Partidos cuya probabilidad cae en el tramo.")
+    mean_predicted: float | None = Field(description="null si n es 0.")
+    observed_frequency: float | None = Field(
+        description="Proporción en que ocurrió; null si n es 0."
+    )
+
+
+class OutcomeCalibration(Response):
+    outcome: Literal["home", "draw", "away"]
+    bins: list[CalibrationBin]
+
+
+class CalibrationCounts(Response):
+    published: int = Field(
+        description="Predicciones publicadas del split; es la suma de las demás."
+    )
+    scored: int = Field(description="Entran en los tramos.")
+    awarded: int = Field(description="AWD o WO: no se jugaron los 90 minutos.")
+    not_finished: int = Field(description="Sin terminar o sin revisión guardada.")
+    without_result: int = Field(description="Terminados sin marcador a 90 minutos.")
+    superseded: int = Field(
+        description="Cortes anteriores de un partido que tiene uno posterior."
+    )
+
+
+class ModelCalibration(Meta):
+    model_version: str
+    family: str
+    split: Literal["validation", "test"]
+    availability: Literal["available", "not_published", "no_results"] = Field(
+        description="not_published: la versión no tiene predicciones en el split; "
+        "no_results: ninguna tiene resultado a 90 minutos."
+    )
+    calibrated: bool = Field(
+        description="false: las probabilidades publicadas están sin calibrar."
+    )
+    predictions: CalibrationCounts
+    outcomes: list[OutcomeCalibration] | None = Field(
+        description="Diez tramos iguales por resultado; null si no hay qué medir."
+    )
 
 
 _AVAILABILITY = (

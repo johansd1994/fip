@@ -245,6 +245,36 @@ MODEL_METRICS = {
     ],
 }
 
+
+def _bin(position: int) -> dict:
+    filled = position == 4
+    return {
+        "lower": position / 10,
+        "upper": (position + 1) / 10,
+        "n": 1 if filled else 0,
+        "mean_predicted": 0.45 if filled else None,
+        "observed_frequency": 1.0 if filled else None,
+    }
+
+
+CALIBRATION = {
+    **_META,
+    "model_version": "m2-sintetico",
+    "family": "m2",
+    "split": "validation",
+    "availability": "available",
+    "calibrated": False,
+    "predictions": {
+        "published": 2,
+        "scored": 1,
+        "awarded": 0,
+        "not_finished": 1,
+        "without_result": 0,
+        "superseded": 0,
+    },
+    "outcomes": [{"outcome": "home", "bins": [_bin(n) for n in range(10)]}],
+}
+
 _PLAYER = {"id": 100, "name": "Jugador Sintético"}
 
 
