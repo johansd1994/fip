@@ -10,10 +10,11 @@ export function Loading({ label }: { label: string }) {
   );
 }
 
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+export function ErrorState({ error, onRetry, stale }: ErrorProps) {
   const found = error instanceof ApiError ? error : null;
   return (
     <div className="state error" role="alert">
+      {stale && <p>{stale}</p>}
       <p>{found?.message ?? 'No se pudo completar la consulta.'}</p>
       {found && (
         <p className="meta">
@@ -25,6 +26,46 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
         Reintentar
       </button>
     </div>
+  );
+}
+
+type ErrorProps = {
+  error: unknown;
+  onRetry: () => void;
+  /** Says that what is on screen is the previous answer. */
+  stale?: string;
+};
+
+type Query<Data> = {
+  data: Data | undefined;
+  error: unknown;
+  refetch: () => unknown;
+};
+
+/** The states of one query. A failed refetch never takes cached data off the screen. */
+export function Loaded<Data>(props: {
+  query: Query<Data>;
+  /** What is being read, in the plural or as a mass noun: «los indicadores». */
+  name: string;
+  children: (data: Data) => ReactNode;
+}) {
+  const { data, error } = props.query;
+  const retry = () => void props.query.refetch();
+  if (data === undefined) {
+    if (!error) return <Loading label={`Cargando ${props.name}…`} />;
+    return <ErrorState error={error} onRetry={retry} />;
+  }
+  return (
+    <>
+      {Boolean(error) && (
+        <ErrorState
+          error={error}
+          onRetry={retry}
+          stale={`No se pudo actualizar la consulta de ${props.name}; se muestra la respuesta anterior.`}
+        />
+      )}
+      {props.children(data)}
+    </>
   );
 }
 

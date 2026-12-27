@@ -105,3 +105,21 @@ Cada entrega se puede abrir y probar en el navegador.
 | Nombres del proveedor | Las rondas distintas de la fase regular se muestran en inglés, como llegan | No inventar traducciones |
 | Tipos | `npm run types` genera `src/lib/api-types.ts`; `npm test` falla si está desactualizado | Contrato único |
 | Node | `engines` sube a `>=22.22.0 <23 \|\| >=24` | Lo exige React Router 8 |
+
+## Precisiones (entrega 2)
+| Tema | Decisión | Motivo |
+|---|---|---|
+| Modelo de la matriz | Si la predicción mostrada no trae matriz, se elige entre las versiones M2 y M3 de `GET /models`, de la misma fase, no retiradas y con LogLoss del split mostrado; gana el menor LogLoss de **validación**. Se pide con `model_version` | No fijar ids; no elegir con cifras de test. Con los datos actuales sale M3 |
+| Cuadrícula | Se muestra completa, como llega (12 × 12), con desplazamiento propio en pantallas estrechas. `<0,1` es una probabilidad distinta de cero | La tabla coincide con la respuesta |
+| Marcador real | Borde y símbolo ★, además del color; si queda fuera de la cuadrícula, se dice | No depender del color |
+| Rótulo de la predicción | «Calculadas con lo disponible en la fecha de corte para medir el modelo y publicadas después; no se publicaron antes del partido» | Es lo que declara la API |
+| Comparación con el resultado | Sólo con partidos terminados y a 90 minutos; con empate en la probabilidad más alta no se dice si ocurrió | Un partido no juzga un modelo |
+| Fuente de la predicción | La respuesta no trae `source` ni `as_of`: se muestran versión, corte y publicación, y la fuente de entrenamiento que declara `GET /models` | No inventar campos |
+| Marcador tras la prórroga | Suma de los 90 minutos y los goles de la prórroga, que la API entrega por separado. No se dice quién avanzó | Una eliminatoria a dos partidos no se decide con ese marcador |
+| Detalle | «No recopilado», vacío y con datos se distinguen; una estadística ausente o nula es «Sin dato»; se indica cuántas tiene cada equipo. La fecha es la de la foto guardada (`freshness.observed_at`) | Ausente no es cero |
+| Eventos | Se leen todas las páginas; en un cambio, el jugador relacionado entra y el otro sale | Son pocas decenas por partido |
+| Textos del proveedor | Se traducen sólo los tipos de evento y de lesión conocidos; motivos de lesión y rondas quedan como llegan | No inventar traducciones |
+| Errores | Cada sección carga y falla sola. Un refresco fallido no quita lo que ya se mostraba: aviso y reintento | Corrección de la revisión de la entrega 1 |
+| Partido inexistente o id inválido | Página propia sin reintento; con un id inválido no se consulta nada | Un 404 no cambia al repetir |
+| Volver | El enlace conserva los filtros de la lista de la que se vino; abierto directamente, va al inicio | |
+| Gráficos | ECharts sigue sin instalarse: barras y matriz son HTML y CSS | No hace falta |

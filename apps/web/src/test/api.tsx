@@ -104,9 +104,8 @@ function defaults(url: URL): Reply {
   return failure(404, 'not_found');
 }
 
-export function renderApp(path = '/dashboard') {
+export function renderApp(path = '/dashboard', client = createQueryClient({ retryDelay: 0 })) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  const client = createQueryClient({ retryDelay: 0 });
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />

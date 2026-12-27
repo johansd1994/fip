@@ -40,7 +40,7 @@ npm run dev
 | http://127.0.0.1:8000/docs | La documentación interactiva de la API |
 | http://127.0.0.1:8000/api/v1/ready | `{"status":"ready","database":true}` |
 
-**En la interfaz** (Sprint 08, entrega 1): filtros de competición, temporada y fechas guardados en la dirección, indicadores al elegir una competición, partidos en hora de Bogotá y tema claro u oscuro. Equipos, jugadores, modelos, datos y el detalle de partido llegan en entregas posteriores; «En vivo» y «Grafos», en los Sprints 09 y 10.
+**En la interfaz** (Sprint 08, entregas 1 y 2): filtros de competición, temporada y fechas guardados en la dirección, indicadores al elegir una competición, partidos en hora de Bogotá y tema claro u oscuro. Al abrir un partido: resultado, probabilidades calculadas para evaluar el modelo (no publicadas antes del partido), matriz de marcadores, lesiones, eventos y estadísticas cuando se recopilaron. Equipos, jugadores, modelos y datos llegan en entregas posteriores; «En vivo» y «Grafos», en los Sprints 09 y 10.
 
 Al cambiar el contrato de la API, `npm run types` (en `apps/web`) regenera los tipos.
 

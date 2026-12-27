@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Empty, ErrorState, Loading, Provenance } from '../../components/states';
 import { ApiError, type Schemas } from '../../lib/api';
 import { formatDateTime, initials, roundLabel, statusLabel } from '../../lib/format';
@@ -20,7 +20,7 @@ function Side({ team, goals }: { team: Schemas['Ref']; goals: number | undefined
   );
 }
 
-function Row({ match }: { match: Schemas['Fixture'] }) {
+function Row({ match, list }: { match: Schemas['Fixture']; list: string }) {
   const { home, away, score } = match;
   const label = score
     ? `${home.name} ${score.home}, ${away.name} ${score.away}`
@@ -29,7 +29,7 @@ function Row({ match }: { match: Schemas['Fixture'] }) {
     <tr>
       <td>{formatDateTime(match.kickoff_at)}</td>
       <td>
-        <Link to={`/fixtures/${match.id}`} aria-label={label}>
+        <Link to={`/fixtures/${match.id}`} state={{ list }} aria-label={label}>
           <Side team={home} goals={score?.home} />
           <Side team={away} goals={score?.away} />
         </Link>
@@ -47,6 +47,7 @@ function Row({ match }: { match: Schemas['Fixture'] }) {
 
 export function MatchList(props: { leagueId: number | null; query: Filters['query'] }) {
   const fixtures = useFixtures(props.leagueId, props.query);
+  const { search } = useLocation(); // The match page links back with it.
   const { data, error } = fixtures;
   if (!data) {
     if (!error) return <Loading label="Cargando partidos…" />;
@@ -62,7 +63,7 @@ export function MatchList(props: { leagueId: number | null; query: Filters['quer
         <Empty>No hay partidos con estos filtros.</Empty>
       ) : (
         <div className="scroll">
-          <table aria-label="Partidos">
+          <table className="list" aria-label="Partidos">
             <thead>
               <tr>
                 <th scope="col">Inicio</th>
@@ -72,7 +73,7 @@ export function MatchList(props: { leagueId: number | null; query: Filters['quer
             </thead>
             <tbody>
               {rows.map((match) => (
-                <Row key={match.id} match={match} />
+                <Row key={match.id} match={match} list={search} />
               ))}
             </tbody>
           </table>
@@ -81,7 +82,11 @@ export function MatchList(props: { leagueId: number | null; query: Filters['quer
       {error && (
         <ErrorState
           error={error}
-          onRetry={() => void (restart ? fixtures.refetch() : fixtures.fetchNextPage())}
+          onRetry={() =>
+            void (fixtures.isFetchNextPageError && !restart
+              ? fixtures.fetchNextPage()
+              : fixtures.refetch())
+          }
         />
       )}
       {!error && fixtures.hasNextPage && (

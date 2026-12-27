@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Empty, ErrorState, Loading, NotCollected, Provenance } from '../../components/states';
+import { Empty, Loaded, NotCollected, Provenance } from '../../components/states';
 import type { Schemas } from '../../lib/api';
 import { formatNumber } from '../../lib/format';
 import type { Filters } from './filters';
@@ -73,18 +73,15 @@ function Cards({ data }: { data: Schemas['LeagueMetrics'] }) {
 
 export function Kpis({ leagueId, query }: { leagueId: number; query: Filters['query'] }) {
   const metrics = useLeagueMetrics(leagueId, query);
-  if (metrics.isPending) return <Loading label="Cargando indicadores…" />;
-  if (metrics.isError) {
-    return <ErrorState error={metrics.error} onRetry={() => void metrics.refetch()} />;
-  }
-  const { data } = metrics;
   return (
-    <>
-      <Cards data={data} />
-      <p className="meta">
-        Partidos terminados, a 90 minutos. Tiros y xG suman ambos equipos.
-      </p>
-      <Provenance source={data.source} asOf={data.as_of} freshness={data.freshness} />
-    </>
+    <Loaded query={metrics} name="indicadores">
+      {(data) => (
+        <>
+          <Cards data={data} />
+          <p className="meta">Partidos terminados, a 90 minutos. Tiros y xG suman ambos equipos.</p>
+          <Provenance source={data.source} asOf={data.as_of} freshness={data.freshness} />
+        </>
+      )}
+    </Loaded>
   );
 }

@@ -7,11 +7,10 @@ test('the root redirects to the dashboard and sets the page title', async () => 
   const router = renderApp('/');
   expect(await screen.findByRole('heading', { level: 1, name: 'Inicio' })).toBeTruthy();
   expect(router.state.location.pathname).toBe('/dashboard');
-  expect(document.title).toBe('Inicio · FIP');
+  await waitFor(() => expect(document.title).toBe('Inicio · FIP'));
 });
 
 test.each([
-  ['/fixtures/5', 'Partido', 'Llega en una entrega posterior de este sprint'],
   ['/teams', 'Equipos', 'Llega en una entrega posterior de este sprint'],
   ['/players', 'Jugadores', 'Llega en una entrega posterior de este sprint'],
   ['/models', 'Modelos', 'Llega en una entrega posterior de este sprint'],

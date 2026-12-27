@@ -10,7 +10,6 @@ const pending = (path: string, title: string, message = LATER) => ({
 });
 
 export const pendingRoutes = [
-  pending('fixtures/:id', 'Partido'),
   pending('teams', 'Equipos'),
   pending('players', 'Jugadores'),
   pending('models', 'Modelos'),

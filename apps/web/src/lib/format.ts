@@ -21,6 +21,13 @@ export const formatNumber = (value: number, digits = 0) =>
     useGrouping: true, // es-CO would not group four digits
   }).format(value);
 
+/** A share of 1. A small chance is not written as none. */
+export function formatPercent(value: number, digits = 1): string {
+  const least = 10 ** -digits;
+  if (value > 0 && value * 100 < least / 2) return `<${formatNumber(least, digits)} %`;
+  return `${formatNumber(value * 100, digits)} %`;
+}
+
 function instant(day: string, time: string): string | null {
   if (!/^(19|2[01])\d\d-\d\d-\d\d$/.test(day)) return null;
   // The round trip rejects days the month does not have.

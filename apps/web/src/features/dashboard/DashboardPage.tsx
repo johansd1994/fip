@@ -1,8 +1,8 @@
 import { useSearchParams } from 'react-router';
 import { useTitle } from '../../app/useTitle';
-import { ErrorState, Loading } from '../../components/states';
+import { Loaded } from '../../components/states';
 import { FilterBar } from './FilterBar';
-import { readFilters } from './filters';
+import { readFilters, type League } from './filters';
 import { Kpis } from './Kpis';
 import { MatchList } from './MatchList';
 import { useLeagues } from './queries';
@@ -21,15 +21,11 @@ export function DashboardPage() {
     setSearch(next);
   }
 
-  function content() {
-    if (leagues.isPending) return <Loading label="Cargando competiciones…" />;
-    if (leagues.isError) {
-      return <ErrorState error={leagues.error} onRetry={() => void leagues.refetch()} />;
-    }
-    const filters = readFilters(search, leagues.data);
+  function content(found: League[]) {
+    const filters = readFilters(search, found);
     return (
       <>
-        <FilterBar filters={filters} leagues={leagues.data} onChange={change} />
+        <FilterBar filters={filters} leagues={found} onChange={change} />
         {filters.problem ? (
           <p className="state error" role="alert">
             {filters.problem}
@@ -64,7 +60,9 @@ export function DashboardPage() {
   return (
     <>
       <h1>Inicio</h1>
-      {content()}
+      <Loaded query={leagues} name="competiciones">
+        {content}
+      </Loaded>
     </>
   );
 }

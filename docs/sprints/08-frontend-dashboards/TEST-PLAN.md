@@ -28,3 +28,18 @@ Criterios del sprint aún sin cerrar; la entrega 1 tiene su evidencia al final. 
 | Contraste del texto | Calculado sobre los tokens: mínimo 5,16:1 (claro) y 7,45:1 (oscuro) | Cumple AA |
 
 Pendiente: Playwright (entrega 5), lectores de pantalla y contraste de los bordes de los controles (1,2 a 1,8:1 con los colores de la guía, por debajo de 3:1).
+
+## Entrega 2 (2026-12-26, Windows 11, Node 24.21.0)
+| Comprobación | Evidencia | Resultado |
+|---|---|---|
+| Tres correcciones de la entrega 1 | `dashboard.test.tsx`; las de reintento y refresco fallaron antes del arreglo. La del cursor rechazado sólo se reforzó (el código ya reiniciaba) | Pasa |
+| Partido: cabecera, prórroga y penales, probabilidades, motivos sin predicción, matriz, lesiones, eventos, estadísticas, fallos por sección, 404, id inválido, volver, sin imágenes | `apps/web/src/features/match/match.test.tsx`, datos sintéticos; escritas antes del código | Pasa (82 en total) |
+| Fallos inyectados | Reintento siempre como página siguiente; cursor rechazado repetido; refresco que borra datos; ausente como 0; probabilidad pequeña como 0; local y visitante cambiados; modelo elegido con test; marca transpuesta; prórroga sin sumar; no recopilado como vacío; logo en pantalla; volver sin filtros; sin rótulo retrospectivo; 404 con reintento | Las pruebas detectaron los 14 |
+| Pantalla frente a SQL propio sobre silver y ml | Cuatro partidos (liga con detalle, liga sólo con predicción, copa con detalle, copa por penales): marcadores, hora, probabilidades, las 144 celdas, lesiones, número de eventos y estadísticas | Coinciden |
+| Capturas con datos reales (fuera del repositorio) | Edge sin interfaz a 360, 768 y 1440 px, claro y oscuro | Sin desplazamiento horizontal ni imágenes; corregidas palabras partidas en las tablas y una insignia suelta en la cabecera a 360 px |
+| Red y consola | Sólo el origen local; en consola, el `favicon.ico` ausente y el 404 esperado del partido inexistente | Pasa |
+| Teclado a 360 px | Enlace de salto, menú, tema, volver, detalles y matriz, con foco visible | Pasa |
+| Contraste | Celda más intensa de la matriz: 5,41:1 (oscuro) y 8,11:1 (claro); barras sobre el fondo: 8,97:1 y 5,61:1 | Cumple AA |
+| `typecheck`, `test`, `build` | Sin errores | Pasa |
+
+No se ejecutaron las pruebas de Python: la entrega no toca Python, la API ni la base. Pendiente: Playwright (entrega 5) y lectores de pantalla.

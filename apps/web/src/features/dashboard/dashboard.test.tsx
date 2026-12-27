@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   failure, fixtures, match, metrics, renderApp, stubApi, type Reply,
 } from '../../test/api';
+import { createQueryClient } from '../../lib/query';
 
 const select = (name: string) => screen.getByRole('combobox', { name }) as HTMLSelectElement;
 const card = (title: string) => screen.getByRole('group', { name: title });
@@ -161,20 +162,90 @@ test('loads further pages and starts over when a filter changes', async () => {
   expect(filtered.every((url) => !url.searchParams.has('cursor'))).toBe(true);
 });
 
-test('a cursor that no longer applies restarts the list on retry', async () => {
-  let refused = true;
-  stubApi((url) => {
+test('a cursor that no longer applies restarts the list from the first page', async () => {
+  // The refusal stays: only a request without cursor can get the list back.
+  const api = stubApi((url) => {
     if (url.pathname !== '/api/v1/fixtures') return;
-    if (url.searchParams.has('cursor') && refused) return failure(422, 'invalid_cursor');
-    return { body: fixtures([match(url.searchParams.has('cursor') ? 2 : 1)], url.searchParams.has('cursor') ? null : 'page-2') };
+    if (url.searchParams.has('cursor')) return failure(422, 'invalid_cursor');
+    return { body: fixtures([match(1)], 'page-2') };
   });
   renderApp();
   await table();
   fireEvent.click(screen.getByRole('button', { name: 'Cargar más partidos' }));
   expect((await screen.findByRole('alert')).textContent).toContain('invalid_cursor');
   expect(within(await table()).getAllByRole('row')).toHaveLength(2);
-  refused = false;
+  const before = api.to('/fixtures').length;
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  const after = api.to('/fixtures').slice(before);
+  expect(after).toHaveLength(1);
+  expect(after[0].searchParams.has('cursor')).toBe(false);
+});
+
+test('retrying a failed background refetch repeats the refetch, not the next page', async () => {
+  let down = false;
+  const api = stubApi((url) => {
+    if (url.pathname !== '/api/v1/fixtures') return;
+    if (down) return failure(404, 'not_found');
+    return { body: fixtures([match(1)], url.searchParams.has('cursor') ? null : 'page-2') };
+  });
+  const client = createQueryClient({ retryDelay: 0 });
+  renderApp('/dashboard', client);
+  await table();
+  down = true;
+  await client.refetchQueries({ queryKey: ['fixtures'] });
+  await screen.findByRole('alert');
+  down = false;
+  const before = api.to('/fixtures').length;
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  const after = api.to('/fixtures').slice(before);
+  expect(after.map((url) => url.searchParams.get('cursor'))).toEqual([null]);
+  expect(within(await table()).getAllByRole('row')).toHaveLength(2);
+});
+
+test('retrying a failed next page asks for that page only', async () => {
+  let down = true;
+  const api = stubApi((url) => {
+    if (url.pathname !== '/api/v1/fixtures') return;
+    if (!url.searchParams.has('cursor')) return { body: fixtures([match(1)], 'page-2') };
+    if (down) return failure(404, 'not_found');
+    return { body: fixtures([match(2)]) };
+  });
+  renderApp();
+  await table();
+  fireEvent.click(screen.getByRole('button', { name: 'Cargar más partidos' }));
+  await screen.findByRole('alert');
+  down = false;
+  const before = api.to('/fixtures').length;
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  await waitFor(async () => expect(within(await table()).getAllByRole('row')).toHaveLength(3));
+  const after = api.to('/fixtures').slice(before);
+  expect(after.map((url) => url.searchParams.get('cursor'))).toEqual(['page-2']);
+});
+
+test.each([
+  ['leagues', 'competiciones'],
+  ['league-metrics', 'indicadores'],
+])('a failed refetch of %s keeps what was on screen', async (key, name) => {
+  let down = false;
+  stubApi((url) => {
+    const asked = key === 'leagues' ? '/api/v1/leagues' : '/api/v1/leagues/1/metrics';
+    if (down && url.pathname === asked) return failure(404, 'not_found', 'req-refresh-1');
+  });
+  const client = createQueryClient({ retryDelay: 0 });
+  renderApp('/dashboard?league=1', client);
+  await screen.findByRole('group', { name: 'Goles' });
+  await table();
+  down = true;
+  await client.refetchQueries({ queryKey: [key] });
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain(`No se pudo actualizar la consulta de ${name}`);
+  expect(alert.textContent).toContain('req-refresh-1');
+  expect(screen.getByRole('group', { name: 'Goles' })).toBeTruthy();
+  expect(select('Competición').value).toBe('1');
+  down = false;
+  fireEvent.click(within(alert).getByRole('button', { name: 'Reintentar' }));
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 });
 
