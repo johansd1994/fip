@@ -157,3 +157,21 @@ Cada entrega se puede abrir y probar en el navegador.
 | Trabajos | La clave se genera al abrir la confirmación y se reutiliza al reintentar; se consulta cada 2 s hasta terminar, fallar la consulta o salir | Repetir no duplica trabajos |
 | Seguimiento | Sólo los trabajos pedidos con la página abierta | No hay ruta que los liste |
 | Adjudicados (AWD, WO) | «Resultado adjudicado, no jugado a 90 minutos», sin comparar | No es un marcador provisional |
+
+## Precisiones (entrega 5)
+| Tema | Decisión | Motivo |
+|---|---|---|
+| Playwright | `@playwright/test` 1.66.1 exacta (Apache-2.0), `channel: 'msedge'`; no se descarga ningún navegador | Dependencia aprobada |
+| Dónde viven las pruebas | `apps/web/e2e`, no `tests/e2e` | La dependencia se resuelve desde `apps/web` |
+| API sintética | Servidor `node:http` sin dependencias; reutiliza los datos de `src/test` (separados en `payloads.ts`) con los tipos generados | Un cambio de contrato rompe `npm run typecheck` |
+| Servidores | Compilación y `vite preview` en 4183, API en 4182; arrancan y paran con la corrida | No tocar 8000 ni 5173; el proxy de la prueba sólo apunta a la API sintética |
+| Vigilancia | Toda prueba falla con un error de consola, una excepción o una petición a otro origen | Sólo el origen local |
+| Repeticiones | Sin reintentos; sin esperas fijas (el reloj de la prueba avanza las consultas periódicas) | Un fallo intermitente debe verse |
+| Trabajos | Una clave por tipo desde que se pide hasta que se acepta o se cancela; mientras se envía no se puede pedir otro | Antes, un clic repetido podía encolar dos veces. Al salir de la pantalla la clave se pierde |
+| Comparación de modelos | «Sin campeón» y «El campeón no está en esta comparación» son casos distintos | Corrección de la revisión |
+| Bordes de controles | Token nuevo `--control-border`; el resto de la paleta no cambia | WCAG 1.4.11 ([guía](../../design/01-ux-ui.md)) |
+| Accesibilidad | Áreas desplazables con rol y nombre; encabezado «Versiones»; la lista de trabajos anuncia sus cambios; 24 px para enlaces apilados en eventos | Hallazgos de las comprobaciones automáticas |
+| Comprobaciones automáticas | Código propio en `e2e/audit.ts`; no se añadió `axe-core` | No está aprobado; no sustituyen a un lector de pantalla |
+| Icono | `public/favicon.svg`, propio y local | El navegador pedía `favicon.ico` |
+| Capturas | `npm run captures`, aparte de las pruebas; datos inventados y rotulados en la imagen | El repositorio es público |
+| Integración continua | Paso propio en el flujo manual, fuera de `ops/scripts/check.sh` | `check.sh` debe servir en equipos sin Edge; la imagen `ubuntu-latest` declara Edge instalado. El flujo no se ha ejecutado |

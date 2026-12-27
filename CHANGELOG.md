@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- S08, entrega 5: pruebas de extremo a extremo con Playwright sobre el Edge instalado y una API sintética (`npm run test:e2e`), comprobaciones automáticas de accesibilidad, capturas con datos sintéticos y paso propio en la integración continua manual (no ejecutada). Correcciones: un trabajo sin respuesta conserva su clave y no se puede pedir otro mientras se envía; la comparación distingue «sin campeón» de «campeón fuera de la comparación»; bordes de controles a 3:1 (`--control-border`), áreas desplazables con nombre, encabezado «Versiones» e icono local. Dependencia de desarrollo nueva: `@playwright/test` 1.66.1. Sin cambios de API, base ni migraciones.
 - S08, entrega 4: pantallas de modelos (comparación con intervalos y calibración) y datos (cuota, cobertura, ingestas y trabajos locales), y `GET /models/{id}/calibration`. Correcciones: comparación de un equipo sin partidos o consigo mismo, gráficos al plegar el menú y resultados adjudicados. Sin migraciones ni dependencias.
 - S08, entrega 3: pantallas de equipos (indicadores, comparación y evolución) y jugadores, `GET /players`, marcador provisional en partidos sin terminar. Dependencia nueva: ECharts 6.1.0. Sin migraciones.
 - Corrección: `uv run pytest` sin rutas fallaba al recolectar desde S07, porque pruebas unitarias y de integración comparten nombres de archivo; ahora usa `--import-mode=importlib`.

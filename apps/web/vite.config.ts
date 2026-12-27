@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // e2e/ belongs to Playwright.
+    include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
     // Room for the longer waits of src/test/setup.ts on a busy machine.
     testTimeout: 40_000,

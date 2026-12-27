@@ -12,6 +12,9 @@ htmlcov/
 node_modules/
 dist/
 .vite/
+test-results/
+playwright-report/
+blob-report/
 *.log
 .ipynb_checkpoints/
 data/**/*

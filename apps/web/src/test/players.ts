@@ -1,6 +1,6 @@
 // Synthetic players. Invented ids, names and figures only.
 import type { Schemas } from '../lib/api';
-import { leagues, type Reply } from './api';
+import { leagues, type Reply } from './payloads.ts';
 
 const META = {
   as_of: '2025-01-15T12:00:00Z',

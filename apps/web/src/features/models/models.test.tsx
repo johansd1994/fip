@@ -97,6 +97,21 @@ test('overlapping intervals name no winner and no significance is claimed', asyn
   expect(page).not.toMatch(/mejor modelo|es el mejor|significativamente/i);
 });
 
+test.each([
+  ['there is no champion', 'candidate', 'Sin campeón'],
+  ['the champion is not part of this comparison', 'champion', 'El campeón no está en esta comparación'],
+])('when %s the table says so', async (_, state, told) => {
+  // The version without a test evaluation is listed apart and never compared.
+  const items = [synthetic.baseline, synthetic.rival, { ...synthetic.unsealed, state }];
+  stub((url) =>
+    url.pathname === '/api/v1/models'
+      ? { body: { items, next_cursor: null, as_of: null, source: [], freshness: { status: 'closed', observed_at: null } } }
+      : undefined);
+  renderApp('/models?split=test');
+  const found = await table(/^Comparación:/);
+  await waitFor(() => expect(rowsOf(found).slice(1).map((row) => row[4])).toEqual([told, told]));
+});
+
 test('metric and segment choose the rows; a missing value has n = 0 and no number', async () => {
   stub();
   const router = renderApp('/models?split=test');

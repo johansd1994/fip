@@ -1,11 +1,11 @@
 # Sprint 08 — Plan de pruebas
-Criterios del sprint aún sin cerrar; la entrega 1 tiene su evidencia al final. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
+Criterios comprobados y aceptados por el usuario el 2026-12-27; la evidencia de cada entrega está al final. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
 | Caso | Tipo de comprobación | Pasos / evidencia | Resultado |
 |---|---|---|---|
-| A08-01 | Flujos de negocio consumen backend | Filtro calendario→prediction; team/player, model & data, no llamadas externas browser. | PENDING |
-| A08-02 | Gráficas y probabilidades verificables | Grid/labels/tail y leyendas/fuente/as_of, tabla coincide payload. | PENDING |
-| A08-03 | Responsive y tema funcional | Capturas tamaños/teclado, contrast target y todos estados. | PENDING |
-| A08-04 | Build y e2e pasan | Vitest/typecheck/build/Playwright con fixtures, no secrets. | PENDING |
+| A08-01 | Flujos de negocio consumen backend | Filtro calendario→prediction; team/player, model & data, no llamadas externas browser. | Pasa (entrega 5) |
+| A08-02 | Gráficas y probabilidades verificables | Grid/labels/tail y leyendas/fuente/as_of, tabla coincide payload. | Pasa (entregas 1 a 5) |
+| A08-03 | Responsive y tema funcional | Capturas tamaños/teclado, contrast target y todos estados. | Pasa (entrega 5); lectores de pantalla sin probar |
+| A08-04 | Build y e2e pasan | Vitest/typecheck/build/Playwright con fixtures, no secrets. | Pasa en local (entrega 5) |
 ## Checks transversales
 - Ruff, Black, pytest (unit), integration cuando aplique y tests API/contratos.
 - Si cambia frontend: npm run typecheck, npm test, npm run build y capturas/e2e cuando esté disponible.
@@ -88,3 +88,21 @@ Carga: con cuatro ejecuciones simultáneas de Vitest, la primera prueba de cada 
 Con la máquina muy cargada, una prueba de «Modelos» agotaba la espera de 4 s (9 de 14 ejecuciones simultáneas): cada búsqueda sin resultado de la herramienta de pruebas tarda hasta medio segundo. La espera máxima pasó a 12 s y las 14 pasan; no cambió ninguna comprobación.
 
 Las pruebas de integración de la calibración no se vieron fallar antes de implementarla; se comprobaron con dos fallos inyectados. Pendiente: Playwright (entrega 5) y lectores de pantalla.
+
+## Entrega 5 (2026-12-27, Windows 11, Edge instalado)
+| Comprobación | Evidencia | Resultado |
+|---|---|---|
+| Correcciones de la entrega 4 | `data.test.tsx` (clave conservada, otro trabajo bloqueado durante el envío) y `models.test.tsx` (sin campeón y campeón fuera de la comparación) | Pasa (155 en la web) |
+| Extremo a extremo | `npm run test:e2e`: recorridos, dirección compartida, teclado, tema, menú, estados, trabajos, 404; API sintética, sin reintentos | Pasa (44 en 1,2 min) |
+| Red y consola | Toda prueba falla ante una petición a otro origen, un error de consola o una excepción | Pasa |
+| Sin desplazamiento horizontal | Ocho pantallas a 360, 768 y 1440 px en ambos temas, y con 200 % de zoom | Pasa |
+| Accesibilidad automática | `e2e/audit.ts` a 360 y 1440 px: nombres, encabezados, tablas, áreas desplazables y tamaño de los controles | Pasa |
+| Contraste mínimo medido | Texto 5,41:1 (oscuro) y 5,16:1 (claro); bordes de controles 3,88:1 y 3,47:1 | Cumple AA |
+| Fallos inyectados (en copias aisladas) | Clave nueva en cada petición; otro trabajo sin bloquear; campeón fuera de la comparación como «Sin campeón»; borde con el color decorativo; petición externa; área desplazable sin rol; contenido más ancho que la página | Las pruebas detectaron los 7 |
+| Capturas públicas | Diez imágenes con datos sintéticos, rotuladas; ningún archivo de la web es posterior a ellas | Hecho |
+| `typecheck`, `test`, `build`, `npm audit` | Sin errores ni hallazgos | Pasa |
+| Python | 1.005 unitarias, en tres partes simultáneas; ruff, black, `uv lock --check`, mypy | Pasa |
+
+Estas comprobaciones se repitieron tras un reinicio inesperado del equipo; ningún archivo quedó dañado.
+
+No ejecutado: las pruebas de integración de Python (la entrega no toca Python, la API ni la base), el flujo de integración continua y la revisión con lectores de pantalla.

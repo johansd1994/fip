@@ -29,7 +29,12 @@ function Mean({ found, matches }: { found: Schemas['Average']; matches: number }
 function Table(props: { label: string; heads: string[]; children: ReactNode; tall?: boolean }) {
   return (
     // Scrollable regions have to be reachable with the keyboard.
-    <div className={props.tall ? 'scroll tall' : 'scroll'} tabIndex={props.tall ? 0 : undefined}>
+    <div
+      className={props.tall ? 'scroll tall' : 'scroll'}
+      tabIndex={props.tall ? 0 : undefined}
+      role={props.tall ? 'group' : undefined}
+      aria-label={props.tall ? `Tabla desplazable: ${props.label}` : undefined}
+    >
       <table className="figures" aria-label={props.label}>
         <thead>
           <tr>

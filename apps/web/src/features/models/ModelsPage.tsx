@@ -60,7 +60,7 @@ function LossCell({ model, split }: { model: Model; split: string }) {
 
 function Versions({ models, among }: { models: Model[]; among: Model[] }) {
   return (
-    <div className="scroll" tabIndex={0}>
+    <div className="scroll" tabIndex={0} role="group" aria-label="Tabla desplazable: versiones">
       <table className="figures dense" aria-label="Versiones evaluadas">
         <thead>
           <tr>
@@ -92,7 +92,7 @@ function Others({ models }: { models: Model[] }) {
   return (
     <>
       <h3>Otras versiones registradas (sin evaluación de test)</h3>
-      <div className="scroll" tabIndex={0}>
+      <div className="scroll" tabIndex={0} role="group" aria-label="Tabla desplazable: otras versiones">
         <table className="figures" aria-label="Otras versiones registradas">
           <thead>
             <tr>
@@ -198,6 +198,7 @@ function Lab({ models, provenance }: { models: Model[]; provenance: ReactNode })
         con todo ya congelado: mide y no elige. Desde esta pantalla no se promueven modelos; eso se
         hace por comando (<code>python -m src.pipelines.models.cli promote</code>).
       </p>
+      <h2>Versiones</h2>
       <Versions models={compared} among={compared} />
       <Others models={others} />
       <Details models={byFamily} />
@@ -235,6 +236,7 @@ function Lab({ models, provenance }: { models: Model[]; provenance: ReactNode })
           split={split}
           metric={metric}
           segment={segment}
+          crowned={champion !== undefined}
         />
       </section>
 

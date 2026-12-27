@@ -76,7 +76,7 @@ function Coverage({ data }: { data: Schemas['CoverageCollection'] }) {
         Partidos con datos de cada tipo. «Nunca recopilado» es que no se ha pedido; «0» es que se
         registró la cobertura y ningún partido tiene datos.
       </p>
-      <div className="scroll" tabIndex={0}>
+      <div className="scroll" tabIndex={0} role="group" aria-label="Tabla desplazable: cobertura">
         <table className="figures" aria-label="Cobertura">
           <thead>
             <tr>
@@ -119,7 +119,7 @@ function Coverage({ data }: { data: Schemas['CoverageCollection'] }) {
 
 function RunRows({ runs }: { runs: Schemas['Run'][] }) {
   return (
-    <div className="scroll" tabIndex={0}>
+    <div className="scroll" tabIndex={0} role="group" aria-label="Tabla desplazable: ingestas">
       <table className="figures" aria-label="Ingestas">
         <thead>
           <tr>

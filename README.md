@@ -2,7 +2,7 @@
 
 Plataforma local de ingeniería de datos, analítica futbolística, estadística, Machine Learning y Graph Intelligence. Proyecto de Johan Suarez.
 
-> Estado al 27/12/2026: Sprints 00 a 07 completados (ingesta de API-Football, base de datos, análisis exploratorio, features previas al partido, modelos y API); Sprint 08 (interfaz) en curso. En los 1.752 partidos de 2023/24, el modelo más simple basado en Elo fue el mejor o empató con los demás. La interfaz muestra partidos, equipos, jugadores, modelos y datos. Ver [estado](docs/03-project-status.md).
+> Estado al 27/12/2026: Sprints 00 a 08 completados (ingesta de API-Football, base de datos, análisis exploratorio, features previas al partido, modelos, API e interfaz). En los 1.752 partidos de 2023/24, el modelo más simple basado en Elo fue el mejor o empató con los demás. La interfaz muestra partidos, equipos, jugadores, modelos y datos. Ver [estado](docs/03-project-status.md).
 
 ## Empieza aquí
 
@@ -40,9 +40,20 @@ npm run dev
 | http://127.0.0.1:8000/docs | La documentación interactiva de la API |
 | http://127.0.0.1:8000/api/v1/ready | `{"status":"ready","database":true}` |
 
-**En la interfaz** (Sprint 08, entregas 1 a 4): filtros de competición, temporada y fechas guardados en la dirección, indicadores al elegir una competición, partidos en hora de Bogotá y tema claro u oscuro. Al abrir un partido: resultado, probabilidades calculadas para evaluar el modelo (no publicadas antes del partido), matriz de marcadores, lesiones, eventos y estadísticas cuando se recopilaron. «Equipos» muestra indicadores, comparación y evolución; «Jugadores», la búsqueda y las estadísticas recopiladas. «Modelos» compara las versiones evaluadas, con intervalos y calibración; la promoción sigue siendo un comando. «Datos» muestra cuota, cobertura, ingestas y los trabajos locales. «En vivo» y «Grafos», en los Sprints 09 y 10.
+**En la interfaz** (Sprint 08): filtros de competición, temporada y fechas guardados en la dirección, indicadores al elegir una competición, partidos en hora de Bogotá y tema claro u oscuro. Al abrir un partido: resultado, probabilidades calculadas para evaluar el modelo (no publicadas antes del partido), matriz de marcadores, lesiones, eventos y estadísticas cuando se recopilaron. «Equipos» muestra indicadores, comparación y evolución; «Jugadores», la búsqueda y las estadísticas recopiladas. «Modelos» compara las versiones evaluadas, con intervalos y calibración; la promoción sigue siendo un comando. «Datos» muestra cuota, cobertura, ingestas y los trabajos locales. «En vivo» y «Grafos», en los Sprints 09 y 10.
 
 Al cambiar el contrato de la API, `npm run types` (en `apps/web`) regenera los tipos.
+
+![Inicio con datos sintéticos: indicadores y lista de partidos inventados](docs/sprints/08-frontend-dashboards/captures/inicio-1440-dark.png)
+
+*Captura con datos sintéticos: equipos y cifras inventados. [Más capturas](docs/sprints/08-frontend-dashboards/captures/).*
+
+**Pruebas de extremo a extremo** (en `apps/web`; requieren Microsoft Edge instalado, no descargan navegadores y no usan la base ni el proveedor):
+
+```bash
+npm run test:e2e    # compila, levanta la interfaz (4183) y una API sintética (4182), prueba y las detiene
+npm run captures    # regenera las capturas públicas
+```
 
 **Explorar la API** (con el backend en marcha): en http://127.0.0.1:8000/docs puedes probar cada ruta. Ejemplos:
 
@@ -168,7 +179,7 @@ No se incluyen agentes, LLM, RAG, Kubernetes, servicios cloud, cuotas de apuesta
 uv run ruff check .
 uv run black --check .
 uv run pytest
-cd apps/web && npm run typecheck && npm run build && npm test
+cd apps/web && npm run typecheck && npm run build && npm test && npm run test:e2e
 ```
 
 Fuente de verdad: decisiones aprobadas en docs/adr, contrato y modelo de datos; los planes por sprint se versionan antes de ejecutar. [Índice de documentación](docs/README.md).

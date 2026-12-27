@@ -37,21 +37,14 @@ const EXPLAINED: Record<string, string> = {
 
 function Confirm(props: {
   type: JobType;
-  intent: string;
-  onSent: (id: string) => void;
+  sending: boolean;
+  error: Error | null;
+  onSend: () => void;
   onCancel: () => void;
 }) {
   const { name, does } = TYPES[props.type];
-  // Set before React can render the disabled button: a double click sends one.
-  const sending = useRef(false);
-  const send = useMutation({
-    mutationFn: () => createJob({ type: props.type, idempotency_key: props.intent }),
-    onSuccess: (job) => props.onSent(job.job_id),
-    onSettled: () => {
-      sending.current = false;
-    },
-  });
-  const code = send.error instanceof ApiError ? send.error.code : '';
+  const { error } = props;
+  const code = error instanceof ApiError ? error.code : '';
   return (
     <div className="notice" role="group" aria-label={`Confirmar: ${name}`}>
       <p>
@@ -59,28 +52,20 @@ function Confirm(props: {
         proveedor.
       </p>
       <p className="actions">
-        <button
-          type="button"
-          disabled={send.isPending}
-          onClick={() => {
-            if (sending.current) return;
-            sending.current = true;
-            send.mutate();
-          }}
-        >
+        <button type="button" disabled={props.sending} onClick={props.onSend}>
           Confirmar y encolar
         </button>
-        <button type="button" disabled={send.isPending} onClick={props.onCancel}>
+        <button type="button" disabled={props.sending} onClick={props.onCancel}>
           Cancelar
         </button>
       </p>
-      {send.error && (
+      {error && (
         <div role="alert">
-          <p>{EXPLAINED[code] ?? send.error.message}</p>
-          {send.error instanceof ApiError && (
+          <p>{EXPLAINED[code] ?? error.message}</p>
+          {error instanceof ApiError && (
             <p className="meta">
-              Código: {send.error.code}
-              {send.error.requestId && <> · Id de solicitud: {send.error.requestId}</>}
+              Código: {error.code}
+              {error.requestId && <> · Id de solicitud: {error.requestId}</>}
             </p>
           )}
         </div>
@@ -118,9 +103,24 @@ function Row({ id }: { id: string }) {
 }
 
 export function Jobs() {
-  // One intent from opening the confirmation until it is accepted or cancelled.
-  const [intent, setIntent] = useState<{ type: JobType; key: string } | null>(null);
+  // One key per type, from asking until the job is accepted or the request cancelled:
+  // an unanswered request may have been queued, and only its own key finds it again.
+  const keys = useRef<Partial<Record<JobType, string>>>({});
+  const [open, setOpen] = useState<JobType | null>(null);
   const [sent, setSent] = useState<string[]>([]);
+  // Set before React can render the disabled button: a double click sends one.
+  const sending = useRef(false);
+  const send = useMutation({
+    mutationFn: (type: JobType) => createJob({ type, idempotency_key: keys.current[type]! }),
+    onSuccess: (job, type) => {
+      delete keys.current[type];
+      setSent((ids) => (ids.includes(job.job_id) ? ids : [job.job_id, ...ids]));
+      setOpen((shown) => (shown === type ? null : shown));
+    },
+    onSettled: () => {
+      sending.current = false;
+    },
+  });
   return (
     <section aria-labelledby="trabajos">
       <h2 id="trabajos">Trabajos locales</h2>
@@ -133,26 +133,36 @@ export function Jobs() {
           <button
             key={type}
             type="button"
-            onClick={() => setIntent({ type, key: crypto.randomUUID() })}
+            disabled={send.isPending}
+            onClick={() => {
+              if (sending.current) return;
+              keys.current[type] ??= crypto.randomUUID();
+              setOpen(type);
+            }}
           >
             {TYPES[type].name}
           </button>
         ))}
       </p>
-      {intent && (
+      {open && (
         <Confirm
-          key={intent.key}
-          type={intent.type}
-          intent={intent.key}
-          onCancel={() => setIntent(null)}
-          onSent={(id) => {
-            setSent((ids) => (ids.includes(id) ? ids : [id, ...ids]));
-            setIntent(null);
+          type={open}
+          sending={send.isPending}
+          error={send.variables === open ? send.error : null}
+          onSend={() => {
+            if (sending.current) return;
+            sending.current = true;
+            send.mutate(open);
+          }}
+          onCancel={() => {
+            delete keys.current[open];
+            send.reset();
+            setOpen(null);
           }}
         />
       )}
       {sent.length > 0 && (
-        <ul className="results" aria-label="Trabajos pedidos en esta página">
+        <ul className="results" aria-label="Trabajos pedidos en esta página" aria-live="polite">
           {sent.map((id) => (
             <Row key={id} id={id} />
           ))}

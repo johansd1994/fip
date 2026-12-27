@@ -4,6 +4,7 @@
   --canvas: #101a25;
   --surface: #172533;
   --border: #314654;
+  --control-border: #5f7a8a;
   --text: #f1f5f4;
   --secondary: #b1c3c8;
   --accent: #66d9ad;
@@ -19,6 +20,7 @@
   --canvas: #f3f6f5;
   --surface: #ffffff;
   --border: #d6e0dd;
+  --control-border: #71878e;
   --text: #172a35;
   --secondary: #53666d;
   --accent: #147653;
@@ -37,7 +39,7 @@ button, select, input {
   font: inherit;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   padding: 8px 12px;
   min-height: 40px;
@@ -169,6 +171,8 @@ summary { cursor: pointer; min-height: 40px; padding: 8px 0; }
 .detail th[scope='row'] { color: var(--text); font-size: inherit; }
 
 td a.inline { display: inline; color: var(--accent); text-decoration: underline; }
+/* Stacked links need 24 px each to be told apart by touch. */
+td .line a.inline { display: inline-block; min-height: 24px; }
 .team a { color: inherit; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 24px; }
 .columns > * { min-width: 0; }

@@ -99,7 +99,7 @@ test('the score of an unfinished match is marked as provisional in the list', as
       : undefined);
   renderApp();
   const rows = within(await table()).getAllByRole('row');
-  expect(rows[0].textContent).not.toContain('90 min)');
+  expect(rows[1].textContent).not.toContain('Marcador a los 90 minutos');
   expect(rows[1].textContent).not.toContain('provisional');
   expect(rows[2].textContent).toContain('Marcador provisional');
   expect(within(rows[2]).getByRole('link').getAttribute('aria-label')).toContain('marcador provisional');

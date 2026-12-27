@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
-**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 aceptado el 2026-12-23. Sprint 05 aceptado el 2026-12-23. Sprint 06 aceptado el 2026-12-26. Sprint 07 aceptado el 2026-12-26. Sprint 08 en curso.**
+**Sprint 00 aceptado el 2026-12-22. Sprint 01 aceptado el 2026-12-22. Sprint 02 aceptado el 2026-12-23. Sprint 03 aceptado el 2026-12-23. Sprint 04 aceptado el 2026-12-23. Sprint 05 aceptado el 2026-12-23. Sprint 06 aceptado el 2026-12-26. Sprint 07 aceptado el 2026-12-26. Sprint 08 aceptado el 2026-12-27.**
 
 - [x] Adaptación del template y especificación inicial.
 - [x] Scaffold de liveness/readiness, DB local, pantalla técnica y migración inicial.
@@ -45,6 +45,8 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] S08, entrega 2: página de partido y correcciones de la entrega 1 (implementada el 2026-12-26, pendiente de revisión).
 - [x] S08, entrega 3: equipos, jugadores y búsqueda de jugadores (implementada el 2026-12-26, pendiente de revisión).
 - [x] S08, entrega 4: modelos, calibración y datos (implementada el 2026-12-26, pendiente de revisión).
+- [x] S08, entrega 5: pruebas de extremo a extremo, accesibilidad, capturas y cierre (implementada el 2026-12-27, pendiente de revisión).
+- [x] Revisar y aceptar S08.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |
@@ -55,4 +57,4 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 | Tamaño, ventana, split y baselines de evaluación | S03/S04 |
 | Duración de sprint, objetivo computacional y GNN CPU/GPU | S00/S12 |
 
-Sprints 00 a 07 completados ([review de S07](sprints/07-backend-api/REVIEW.md)); S08 en curso desde el 2026-12-26; S09–S12 pendientes. Actualizar al comienzo y cierre de cada sprint con fecha, tareas, evidencia, cambios de alcance y aprobación.
+Sprints 00 a 08 completados ([review de S08](sprints/08-frontend-dashboards/REVIEW.md)); S09–S12 pendientes. Actualizar al comienzo y cierre de cada sprint con fecha, tareas, evidencia, cambios de alcance y aprobación.

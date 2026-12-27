@@ -86,8 +86,10 @@ export function Comparison(props: {
   split: string;
   metric: string;
   segment: string;
+  /** Whether any registered version is the champion, compared here or not. */
+  crowned: boolean;
 }) {
-  const { models, results, split, metric, segment } = props;
+  const { models, results, split, metric, segment, crowned } = props;
   if (results.some((result) => result.isPending)) return <Loading label="Cargando métricas…" />;
   const failed = results.filter((result) => result.error);
   const rows = models.map((model, index) => ({
@@ -100,7 +102,7 @@ export function Comparison(props: {
   }));
   const champion = rows.find((row) => row.model.state === 'champion');
   const against = (row: (typeof rows)[number]) => {
-    if (!champion) return 'Sin campeón';
+    if (!champion) return crowned ? 'El campeón no está en esta comparación' : 'Sin campeón';
     if (row === champion) return 'Campeón (referencia)';
     const shared = overlap(row.found, champion.found);
     if (shared === null) return 'Sin intervalo';
@@ -144,7 +146,7 @@ export function Comparison(props: {
       ) : (
         <p className="state">Ningún modelo tiene esta métrica en este segmento.</p>
       )}
-      <div className="scroll" tabIndex={0}>
+      <div className="scroll" tabIndex={0} role="group" aria-label={`Tabla desplazable: ${title}`}>
         <table className="figures" aria-label={`Comparación: ${title}`}>
           <thead>
             <tr>

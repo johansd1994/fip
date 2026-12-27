@@ -47,6 +47,16 @@ npm run dev
 ```
 Abre http://localhost:5173. Debe abrir el inicio con filtros y partidos; sin backend muestra un error con botón para reintentar. Vite proxy local /api; no config provider key en cliente. Prototipo completo aparte en docs/design/prototype.html (no representa aplicación implementada).
 
+## Pruebas de extremo a extremo
+Requieren el Microsoft Edge instalado (Windows 11 lo trae). No se descarga ningún navegador: `npm ci` no lo hace y no hay que ejecutar `playwright install`.
+
+```bash
+cd apps/web
+npm run test:e2e   # compila y usa los puertos 4182 (API sintética) y 4183; no toca 8000 ni 5173
+npm run captures   # capturas públicas con datos sintéticos
+```
+No necesitan Docker, base de datos ni API key. Trazas y resultados quedan en `test-results` (ignorado por Git). `ops/scripts/check.sh` no las incluye, para que funcione sin Edge; ejecútalas aparte.
+
 ## Git y pruebas
 ```bash
 git init

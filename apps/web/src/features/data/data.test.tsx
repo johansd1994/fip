@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { failure, renderApp, stubApi, type Handler } from '../../test/api';
+import { failure, renderApp, stubApi, type Handler, type Reply } from '../../test/api';
 import * as synthetic from '../../test/data';
 
 afterEach(() => {
@@ -162,6 +162,67 @@ test('retrying the same intent reuses its key and a new one does not', async () 
   expect(keys[2]).not.toBe(keys[0]);
 });
 
+/** POSTs answer only when released, so that a job can be seen in flight. */
+function held() {
+  const keys: string[] = [];
+  const releases: ((reply: Reply) => void)[] = [];
+  const found = queue();
+  const handler: Handler = (url, init) => {
+    if (init?.method !== 'POST') return found.handler(url, init);
+    keys.push(JSON.parse(init.body as string).idempotency_key);
+    return new Promise<Reply>((resolve) => releases.push(resolve));
+  };
+  const answer = (reply: Reply) => act(async () => releases.shift()!(reply));
+  return { keys, handler, answer };
+}
+const accepted = { status: 202, body: { job_id: 'job-1', state: 'queued' } };
+
+test('no other job can be started while one is being sent', async () => {
+  const api = held();
+  stub(api.handler);
+  renderApp('/data');
+  await table('Cuota del proveedor');
+  ask();
+  confirm();
+  await waitFor(() => expect(api.keys).toHaveLength(1));
+  for (const name of ['Recalcular métricas', 'Reconstruir features', 'Confirmar y encolar', 'Cancelar']) {
+    expect((button(name) as HTMLButtonElement).disabled).toBe(true);
+  }
+  ask('Reconstruir features');
+  expect(screen.getByRole('group', { name: /Confirmar/ }).getAttribute('aria-label')).toBe('Confirmar: Recalcular métricas');
+  await api.answer(accepted);
+  await waitFor(() => expect(screen.queryByRole('group', { name: /Confirmar/ })).toBeNull());
+  expect((button('Reconstruir features') as HTMLButtonElement).disabled).toBe(false);
+});
+
+test('after an unanswered request, asking the same type again keeps its key', async () => {
+  const api = held();
+  stub(api.handler);
+  renderApp('/data');
+  await table('Cuota del proveedor');
+  const send = async (name: string, reply: Reply) => {
+    ask(name);
+    confirm();
+    const sent = api.keys.length;
+    await waitFor(() => expect(api.keys.length).toBeGreaterThan(sent));
+    await api.answer(reply);
+  };
+  const lost = failure(503, 'database_unavailable');
+  await send('Recalcular métricas', lost);
+  await waitFor(() => expect(jobs().textContent).toContain('database_unavailable'));
+  // The other type has its own key and does not show this failure.
+  ask('Reconstruir features');
+  expect(screen.getByRole('group', { name: /Confirmar/ }).textContent).not.toContain('database_unavailable');
+  await send('Recalcular métricas', lost);
+  await waitFor(() => expect(api.keys).toHaveLength(2));
+  expect(api.keys[1]).toBe(api.keys[0]);
+  // Cancelling is what gives the key up.
+  await waitFor(() => expect((button('Cancelar') as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button('Cancelar'));
+  await send('Recalcular métricas', accepted);
+  expect(api.keys[2]).not.toBe(api.keys[0]);
+});
+
 test.each([
   [403, 'jobs_disabled', /JOBS_ENABLED=true.*reinicia la API.*src\.pipelines\.jobs\.cli work/],
   [403, 'origin_not_allowed', /CORS_ORIGINS/],
@@ -175,7 +236,7 @@ test.each([
   confirm();
   await waitFor(() => expect(jobs().textContent).toMatch(explained));
   expect(jobs().textContent).toContain('req-synthetic-1');
-  expect(screen.queryByRole('table', { name: 'Trabajos pedidos en esta página' })).toBeNull();
+  expect(screen.queryByRole('list', { name: 'Trabajos pedidos en esta página' })).toBeNull();
 });
 
 test.each([

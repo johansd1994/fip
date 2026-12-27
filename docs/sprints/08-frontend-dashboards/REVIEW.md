@@ -1,12 +1,12 @@
 # Sprint 08 — Review
-Estado: en curso. Entregas 1 a 4 implementadas el 2026-12-26 y 27, pendientes de revisión del usuario.
+Estado: ACEPTADO por el usuario. Fecha: 2026-12-27. Entregas 1 a 5 implementadas y probadas.
 
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
-| A08-01 | El inicio consume `/leagues`, `/leagues/{id}/metrics` y `/fixtures`; el partido, detalle, predicción, lesiones, eventos, estadísticas y `/models`; equipos y jugadores, sus búsquedas y métricas | PENDIENTE (todas las pantallas del sprint consumen la API; falta el recorrido e2e) |
-| A08-02 | Cifras con denominador, fuente y fecha; probabilidades y matriz con ejes y resto, iguales a la respuesta y a SQL propio | PENDIENTE (equipos, comparación y calibración con gráfico y tabla equivalente) |
-| A08-03 | Tamaños, temas, teclado y estados de inicio, partido, equipos y jugadores ([plan](TEST-PLAN.md)) | PENDIENTE (faltan lectores de pantalla y las capturas publicables) |
-| A08-04 | Vitest, typecheck y build pasan | PENDIENTE (Playwright en la entrega 5) |
+| A08-01 | El inicio consume `/leagues`, `/leagues/{id}/metrics` y `/fixtures`; el partido, detalle, predicción, lesiones, eventos, estadísticas y `/models`; equipos y jugadores, sus búsquedas y métricas | Cumplido: los recorridos e2e pasan y ninguna petición sale del origen local |
+| A08-02 | Cifras con denominador, fuente y fecha; probabilidades y matriz con ejes y resto, iguales a la respuesta y a SQL propio | Cumplido: gráficos con tabla equivalente; cifras comparadas con SQL propio en las entregas 1 a 4 |
+| A08-03 | Tamaños, temas, teclado, contraste y estados, comprobados en cada corrida e2e ([plan](TEST-PLAN.md)); [capturas](captures/) con datos sintéticos | Cumplido. Sin probar con lectores de pantalla |
+| A08-04 | Vitest (155), typecheck, build y Playwright (44) pasan | Cumplido en local. El flujo de integración continua no se ha ejecutado |
 
 ## Implementación y cambios (entrega 1)
 - API: `GET /leagues/{id}/metrics`, sólo lectura, sin migración ([contrato](../../api/01-contract.md#indicadores-de-competición-sprint-08-entrega-1)).
@@ -41,10 +41,19 @@ Estado: en curso. Entregas 1 a 4 implementadas el 2026-12-26 y 27, pendientes de
 - Límites: con 5 peticiones a la vez la calibración supera 200 ms (no hay índice por versión y split, y no se hizo migración); no hay diferencias pareadas, ECE ni métricas por periodo; los trabajos sólo se siguen mientras la pantalla está abierta.
 - Un backend abierto desde antes no tiene la ruta de calibración: hay que reiniciarlo.
 
-## Pruebas y demo
-Ver [plan de pruebas](TEST-PLAN.md). Abrir: [README](../../../README.md#ver-la-aplicación-uso-diario). Tamaños de la compilación: JavaScript 350,48 kB (110,79 kB gzip), inicio aparte 16,45 kB (5,87 kB gzip) y CSS 4,68 kB (1,56 kB gzip).
+## Implementación y cambios (entrega 5)
+- Pruebas de extremo a extremo con Playwright sobre el Edge instalado y una API sintética: recorridos, teclado, tema, tamaños, zoom, estados y comprobaciones automáticas de accesibilidad ([precisiones](DESIGN.md#precisiones-entrega-5)).
+- Correcciones de la entrega 4: un trabajo sin respuesta conserva su clave y no se puede pedir otro mientras se envía; la comparación distingue «Sin campeón» de «El campeón no está en esta comparación».
+- Accesibilidad: bordes de controles a 3:1 (`--control-border`), áreas desplazables con rol y nombre, encabezado «Versiones», anuncio de cambios en los trabajos y 24 px para enlaces apilados. Icono local.
+- Diez [capturas](captures/) con datos sintéticos, rotuladas en la imagen.
+- Dependencia de desarrollo: `@playwright/test` 1.66.1 exacta. `npm audit`: 0 hallazgos. Sin cambios en Python, API, base ni migraciones.
+- Compilación: JavaScript 352,82 kB (111,65 kB gzip), ECharts aparte 521,74 kB (176,98 kB gzip), modelos 19,57 kB (7,10 kB), datos 11,76 kB (4,50 kB), equipos 11,28 kB (4,38 kB), partido 12,99 kB (4,61 kB) y CSS 7,96 kB (2,36 kB).
+- Límites: las comprobaciones automáticas no sustituyen a un lector de pantalla; el paso de integración continua no se ha ejecutado; al salir de la pantalla de datos se pierde la clave de un trabajo sin respuesta.
 
-Las capturas con datos reales se revisaron fuera del repositorio; las publicables, con datos sintéticos, son de la entrega 5.
+## Pruebas y demo
+Ver [plan de pruebas](TEST-PLAN.md). Abrir: [README](../../../README.md#ver-la-aplicación-uso-diario). Tamaños de la compilación en la entrega 1: JavaScript 350,48 kB (110,79 kB gzip), inicio aparte 16,45 kB (5,87 kB gzip) y CSS 4,68 kB (1,56 kB gzip).
+
+Las capturas con datos reales se revisaron fuera del repositorio; las publicables, con datos sintéticos, están en [captures](captures/).
 
 ## Riesgos, deuda y acciones
 - Un backend abierto desde antes responde 404 en los indicadores: hay que reiniciarlo.
@@ -55,4 +64,4 @@ Las capturas con datos reales se revisaron fuera del repositorio; las publicable
 - Las pruebas de integración de la ruta nueva no se vieron fallar antes de implementarla; se comprobaron con fallos inyectados.
 
 ## Aceptación
-Pendiente de revisión del usuario; no se autoriza el siguiente sprint automáticamente.
+Aceptado por el usuario el 2026-12-27. El Sprint 09 requiere autorización y empieza por el diseño, que se aprueba antes de escribir código.

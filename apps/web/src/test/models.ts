@@ -1,6 +1,6 @@
 // Synthetic model versions and calibration. Invented ids and figures only.
 import type { Schemas } from '../lib/api';
-import { type Reply } from './api';
+import type { Reply } from './payloads.ts';
 
 const META = {
   as_of: '2025-01-15T12:00:00Z',

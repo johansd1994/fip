@@ -1,6 +1,6 @@
 # Sprint 08 — Frontend & Dashboards
 
-Estado: en curso desde 2026-12-26; diseño aprobado por el usuario.
+Estado: aceptado por el usuario el 2026-12-27 (entregas 1 a 5). Iniciado el 2026-12-26; diseño aprobado. Capturas con datos sintéticos en [captures](captures/).
 ## Objetivo
 Implementar UI operativa para analítica histórica y modelos.
 ## Dependencias

@@ -1,6 +1,6 @@
 // Synthetic match detail. Invented ids, names and figures only.
 import type { Schemas } from '../lib/api';
-import type { Reply } from './api';
+import type { Reply } from './payloads.ts';
 
 const META = {
   as_of: null,

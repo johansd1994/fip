@@ -26,3 +26,8 @@ jobs:
           npm ci
       - name: Local quality checks (no live calls)
         run: bash ops/scripts/check.sh
+      # Apart from check.sh, which must work on machines without Edge. Uses the Edge that the
+      # runner image ships; no browser is downloaded. The API is synthetic.
+      - name: End-to-end tests
+        working-directory: apps/web
+        run: npm run test:e2e

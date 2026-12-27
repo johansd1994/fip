@@ -8,6 +8,7 @@ Aplicación original, orientada a análisis y no a marketing. Desktop-first, ada
 | canvas | #101A25 | #F3F6F5 |
 | surface | #172533 | #FFFFFF |
 | border | #314654 | #D6E0DD |
+| control-border | #5F7A8A | #71878E |
 | text | #F1F5F4 | #172A35 |
 | secondary | #B1C3C8 | #53666D |
 | accent | #66D9AD | #147653 |
@@ -16,6 +17,8 @@ Aplicación original, orientada a análisis y no a marketing. Desktop-first, ada
 | blue-series | #75ABF5 | #265C9A |
 
 Spacing 4/8/12/16/24/32 px; radius 10–14 px; cards sin exceso de sombras. Contraste AA a verificar con herramientas (no afirmado). H/D/A con color + texto, sin depender sólo de color. Focus visible; inputs label y teclado. Layout móvil una columna, tabla scroll horizontal con cabeceras, nav collapsible.
+
+`border` separa superficies y es decorativo. `control-border` (Sprint 08) delimita los controles cuyo único límite es el borde (campos, selectores y botones), que WCAG 1.4.11 pide a 3:1: medido en las pantallas, mínimo 3,88:1 en tema oscuro y 3,47:1 en claro (antes 1,78:1 y 1,24:1). El texto mide como mínimo 5,41:1 (oscuro) y 5,16:1 (claro). Las pruebas de extremo a extremo comprueban ambos. No se ha probado con lectores de pantalla.
 
 ## Navegación y pantallas
 | Ruta | Elementos y acciones | Estados especiales |

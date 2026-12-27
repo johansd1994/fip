@@ -9,10 +9,12 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --strictPort",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "types": "openapi-typescript ../../docs/api/openapi.json -o src/lib/api-types.ts",
     "types:check": "openapi-typescript ../../docs/api/openapi.json -o src/lib/api-types.ts --check",
-    "test": "npm run types:check && vitest run"
+    "test": "npm run types:check && vitest run",
+    "test:e2e": "playwright test",
+    "captures": "playwright test -c playwright.captures.config.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.10",
@@ -22,6 +24,7 @@
     "react-router": "^8.5.5"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.0",

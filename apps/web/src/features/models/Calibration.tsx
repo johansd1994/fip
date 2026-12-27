@@ -84,7 +84,12 @@ const flag = (n: number) => (n === 0 ? 'Sin partidos' : n < FEW ? 'Pocos partido
 
 function Bins({ name, outcome, bins }: { name: string; outcome: string; bins: Bin[] }) {
   return (
-    <div className="scroll" tabIndex={0}>
+    <div
+      className="scroll"
+      tabIndex={0}
+      role="group"
+      aria-label={`Tabla desplazable: calibración de ${name}`}
+    >
       <table className="figures" aria-label={`Calibración de ${name}: ${OUTCOMES[outcome]}`}>
         <caption>
           {name}: {OUTCOMES[outcome]}
