@@ -89,3 +89,19 @@ Cada entrega se puede abrir y probar en el navegador.
 2. Las dependencias, sin Tailwind.
 3. Capturas públicas sólo con datos sintéticos.
 4. Dejar la promoción de modelos por comando.
+
+## Precisiones (entrega 1)
+| Tema | Decisión | Motivo |
+|---|---|---|
+| Sin competición elegida | No se muestran indicadores; la pantalla pide elegir una. La lista sí incluye todas | Sumar ligas y copas daría una cifra sin significado, y la API sólo resume una competición |
+| Temporada por defecto | La última con partidos según `GET /leagues`, de la competición elegida si hay una. No se escribe en la URL. `season=all` es «Todas las temporadas» | No fijar años en el código |
+| Fechas | Se eligen como días de Bogotá (UTC−5, sin horario de verano) y se envían como `00:00:00.000` y `23:59:59.999` de ese día en UTC. Se aplican con un botón | La API incluye ambos extremos; una fecha a medio escribir no es un filtro |
+| Orden de la lista | Cronológico, del más antiguo al más reciente, con «Cargar más» de 25 en 25 | Es el orden de `GET /fixtures`; no se añadió otro |
+| Cursor | Fuera de la URL: la clave de la consulta son los filtros, así que cambiarlos empieza de cero | Un enlace compartido no depende de una posición |
+| Competición desconocida en la URL | Se ignora | El selector no puede mostrarla |
+| Marcador | Siempre el de 90 minutos; en prórroga o penales la fila lo dice | Es lo que entrega la lista |
+| Gráficos | ECharts no se instaló todavía | El inicio no necesita ninguno |
+| Tiros y xG por partido | Suman ambos equipos; con un solo lado, el partido no cuenta | Medio total no es un total |
+| Nombres del proveedor | Las rondas distintas de la fase regular se muestran en inglés, como llegan | No inventar traducciones |
+| Tipos | `npm run types` genera `src/lib/api-types.ts`; `npm test` falla si está desactualizado | Contrato único |
+| Node | `engines` sube a `>=22.22.0 <23 \|\| >=24` | Lo exige React Router 8 |

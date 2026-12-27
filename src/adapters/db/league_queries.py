@@ -107,6 +107,7 @@ JOIN silver.fixtures f ON f.fixture_id = h.fixture_id
 JOIN silver.seasons s ON s.season_id = f.season_id
 JOIN silver.current_fixture_revisions r ON r.fixture_id = h.fixture_id
 WHERE h.is_home AND h.metric_version = :version AND {_IN_LEAGUE}
+    AND r.status = ANY(:finished)
 ORDER BY r.kickoff_at, h.fixture_id
 """
 

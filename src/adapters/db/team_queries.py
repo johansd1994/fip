@@ -82,6 +82,7 @@ JOIN silver.current_fixture_revisions r ON r.fixture_id = g.fixture_id
 JOIN silver.teams o ON o.team_id =
     CASE WHEN g.is_home THEN f.away_team_id ELSE f.home_team_id END
 WHERE g.team_id = :team_id AND g.metric_version = :version AND {_OF_TEAM}
+    AND r.status = ANY(:finished)
 ORDER BY r.kickoff_at, g.fixture_id
 """
 

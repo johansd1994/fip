@@ -1,0 +1,79 @@
+// Colombia has no daylight saving time, so its offset is a constant.
+const OFFSET = '-05:00';
+const ZONE = 'America/Bogota';
+
+const dateTime = new Intl.DateTimeFormat('es-CO', {
+  timeZone: ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+export const formatDateTime = (instant: string) => dateTime.format(new Date(instant));
+
+export const formatNumber = (value: number, digits = 0) =>
+  new Intl.NumberFormat('es-CO', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: true, // es-CO would not group four digits
+  }).format(value);
+
+function instant(day: string, time: string): string | null {
+  if (!/^(19|2[01])\d\d-\d\d-\d\d$/.test(day)) return null;
+  // The round trip rejects days the month does not have.
+  const utc = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(utc.getTime()) || !utc.toISOString().startsWith(day)) return null;
+  return new Date(`${day}T${time}${OFFSET}`).toISOString();
+}
+
+/** First and last instant of a Bogota day; the API includes both ends. */
+export const dayStart = (day: string) => instant(day, '00:00:00.000');
+export const dayEnd = (day: string) => instant(day, '23:59:59.999');
+
+export const seasonLabel = (season: string) =>
+  /^\d{4}$/.test(season)
+    ? `${season}/${String((Number(season) + 1) % 100).padStart(2, '0')}`
+    : season;
+
+const STATUS: Record<string, string> = {
+  TBD: 'Fecha por definir',
+  NS: 'No disputado',
+  '1H': 'En juego',
+  HT: 'En juego',
+  '2H': 'En juego',
+  ET: 'En juego',
+  BT: 'En juego',
+  P: 'En juego',
+  LIVE: 'En juego',
+  INT: 'Interrumpido',
+  SUSP: 'Suspendido',
+  FT: 'Finalizado',
+  AET: 'Finalizado tras prórroga',
+  PEN: 'Definido por penales',
+  PST: 'Aplazado',
+  CANC: 'Cancelado',
+  ABD: 'Abandonado',
+  AWD: 'Resultado adjudicado',
+  WO: 'Victoria por incomparecencia',
+};
+
+export const statusLabel = (code: string) => STATUS[code] ?? code;
+
+export const roundLabel = (round: string) => round.replace(/^Regular Season - (\d+)$/, 'Jornada $1');
+
+export function initials(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words.map((word) => word[0]) : [...name.slice(0, 2)];
+  return letters.slice(0, 3).join('').toUpperCase();
+}
+
+const SOURCES: Record<string, string> = {
+  api_football: 'API-Football',
+  statsbomb_open: 'StatsBomb Open Data',
+};
+
+export const sourceLabel = (sources: string[]) =>
+  sources.map((source) => SOURCES[source] ?? source).join(', ') || 'sin fuente';

@@ -41,7 +41,7 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Migración 0013 en la base principal (2026-12-26, autorizada, con respaldo previo).
 - [x] Revisar y aceptar S07.
 - [x] Aprobar el diseño de S08.
-- [ ] S08, entrega 1: base, inicio con partidos e indicadores.
+- [x] S08, entrega 1: base, inicio con partidos e indicadores (implementada el 2026-12-26, pendiente de revisión).
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |

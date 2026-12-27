@@ -301,11 +301,15 @@ def test_league_metrics_count_each_match_once(client, seeded):
     statistics(
         seeded,
         stats(1, **{"Total Shots": 10, "expected_goals": "1.25"}),
-        stats(2, **{"Total Shots": 0, "expected_goals": None}),
+        stats(2, **{"Total Shots": 4, "expected_goals": "0.75"}),
         fixture=1000,
     )
-    # Shots of one side only: the match total is unknown.
-    statistics(seeded, stats(1, **{"Total Shots": 7}), fixture=1001)
+    # One side only: the match total is unknown.
+    statistics(
+        seeded,
+        stats(1, **{"Total Shots": 7, "expected_goals": "0.50"}),
+        fixture=1001,
+    )
     calendar(
         seeded,
         fixture_row(
@@ -326,15 +330,15 @@ def test_league_metrics_count_each_match_once(client, seeded):
         "fixtures": 8,
         "with_metrics": 7,  # the match not played has none
         "with_shots": 1,
-        "with_xg": 0,
+        "with_xg": 1,
     }
     kpis = body["kpis"]
     counts = ("matches", "home_wins", "draws", "away_wins", "goals")
     # Five 2-1, one 0-0 and one 1-1 at 90 minutes that ended 3-1.
     assert [kpis[name] for name in counts] == [7, 5, 2, 0, 17]
     assert kpis["goals_avg"] == {"value": 17 / 7, "n": 7}
-    assert kpis["shots_avg"] == {"value": 10.0, "n": 1}
-    assert kpis["xg_avg"] == {"value": None, "n": 0}
+    assert kpis["shots_avg"] == {"value": 14.0, "n": 1}
+    assert kpis["xg_avg"] == {"value": 2.0, "n": 1}
     assert body["freshness"]["status"] == "stale"  # an old match not played
     ranged = client.get(path, params={"from": "2024-09-01T14:00:00Z"}).json()
     assert ranged["kpis"]["matches"] == ranged["coverage"]["fixtures"] == 1
@@ -367,6 +371,27 @@ def test_league_metrics_without_gold_rows_are_stale(client, seeded):
         )
     half = client.get(path).json()
     assert half["kpis"]["matches"] == 0 and half["freshness"]["status"] == "stale"
+
+
+def test_metrics_follow_the_current_revision(client, seeded):
+    refresh_team_match_metrics(seeded)
+    league = f"/api/v1/leagues/{league_id(seeded, 140)}/metrics"
+    team = f"/api/v1/teams/{team_id(seeded, 30)}/metrics"
+
+    def correct(days, **changes):
+        row = fixture_row(2000, home=30, away=31, **changes)
+        row["league"]["name"] = "League 140"
+        calendar(seeded, row, league=140, season=2022, days=days)
+        return [client.get(path).json() for path in (league, team)]
+
+    # Both gold rows exist, but come from the previous revision.
+    for body in correct(1, fulltime=(5, 0)):
+        assert body["coverage"]["with_metrics"] == 1
+        assert body["freshness"]["status"] == "stale"
+    # No longer a finished match: its leftover gold rows do not count.
+    for body in correct(2, status="ABD"):
+        assert body["kpis"]["matches"] == body["coverage"]["with_metrics"] == 0
+        assert body["freshness"]["status"] == "closed"
 
 
 INJECTIONS = (

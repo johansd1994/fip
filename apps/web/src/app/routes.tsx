@@ -1,0 +1,30 @@
+import { redirect, type RouteObject } from 'react-router';
+import { Loading } from '../components/states';
+import { Layout } from './Layout';
+import { NotFound, pendingRoutes, RouteError } from './pages';
+
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    Component: Layout,
+    ErrorBoundary: RouteError,
+    HydrateFallback: () => <Loading label="Cargando…" />,
+    children: [
+      {
+        // Pathless, so that a failing page keeps the navigation around it.
+        ErrorBoundary: RouteError,
+        children: [
+          { index: true, loader: () => redirect('/dashboard') },
+          {
+            path: 'dashboard',
+            lazy: async () => ({
+              Component: (await import('../features/dashboard/DashboardPage')).DashboardPage,
+            }),
+          },
+          ...pendingRoutes,
+          { path: '*', Component: NotFound },
+        ],
+      },
+    ],
+  },
+];

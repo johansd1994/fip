@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- S08, entrega 1: interfaz nueva (menú, temas claro y oscuro, cliente tipado desde OpenAPI, estados) e inicio con filtros en la URL, indicadores y partidos en hora de Bogotá; `GET /leagues/{id}/metrics`. Las métricas de equipo y de competición ya no cuentan un partido corregido a un estado no terminado. React Router 8 y TanStack Query 5; Node 22.22 o superior. Sin migraciones.
 - S07, entrega 4: trabajos locales (`POST /jobs`, `GET /jobs/{id}`) apagados por defecto, worker aparte con bloqueo renovable y tres intentos, migración 0013 (`metadata.jobs`), límite de cuerpo y CORS con POST. Medición de todas las rutas GET con `ops/scripts/measure_api.py`. Sin dependencias nuevas. Migración aplicada a la base principal el 2026-12-26.
 - S07, entrega 3: lesiones, eventos y estadísticas por partido (distinguen nunca recopilado, vacío y con datos), métricas de jugador, ingestas, cobertura y cuota. Motivo nuevo `not_published`; una tabla ausente responde 503. Sin migraciones ni dependencias.
 - S07, entrega 2: predicciones publicadas y modelos por API, comando `models publish` (ensayo por defecto) y migración 0012 (`ml.predictions`, sólo inserción). La matriz de marcadores se calcula al publicar. Correcciones de la entrega 1: ejemplos OpenAPI con `null`, el registro muestra el código propio y el SQLSTATE, y `--reload` vigila sólo el código. Probado en bases de prueba; después, migrada y publicada la base principal.

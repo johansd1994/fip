@@ -5,7 +5,7 @@ Selección base (no se afirma que sean las últimas versiones exactas). Se elige
 | Capa | Base / plan | Sprint |
 |---|---|---|
 | Runtime | Python 3.12.x + uv estable | 00 |
-| JS | Node.js 22 LTS >= 22.12; npm de distribución | 00 |
+| JS | Node.js 22 LTS >= 22.22 (React Router 8, desde S08); npm de distribución | 00 |
 | Web | React 19.2, TypeScript 5.9, Vite 8, plugin React 6, Vitest 4 | 00 |
 | API | FastAPI >=0.115 <1, Uvicorn, Pydantic 2/settings | 00 |
 | DB | PostgreSQL 17.x soportado, psycopg 3, SQLAlchemy 2.0, Alembic | 00 |

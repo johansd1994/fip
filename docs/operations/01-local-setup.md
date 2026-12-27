@@ -2,7 +2,7 @@
 
 ## Preflight
 1. Descomprime el ZIP en una ruta corta fuera de carpetas sincronizadas si es posible. Abre Git Bash en esa carpeta.
-2. Instala Git, VS Code, uv, Node 22 LTS (>=22.12), Docker Desktop con WSL2 según documentación oficial. No reinstales si ya tienes herramienta compatible.
+2. Instala Git, VS Code, uv, Node 22 LTS (>=22.22), Docker Desktop con WSL2 según documentación oficial. No reinstales si ya tienes herramienta compatible.
 3. Ejecuta:
 ```bash
 git --version
@@ -45,7 +45,7 @@ cd apps/web
 npm install
 npm run dev
 ```
-Abre http://localhost:5173. UI debe indicar API disponible. Vite proxy local /api; no config provider key en cliente. Prototipo completo aparte en docs/design/prototype.html (no representa aplicación implementada).
+Abre http://localhost:5173. Debe abrir el inicio con filtros y partidos; sin backend muestra un error con botón para reintentar. Vite proxy local /api; no config provider key en cliente. Prototipo completo aparte en docs/design/prototype.html (no representa aplicación implementada).
 
 ## Git y pruebas
 ```bash

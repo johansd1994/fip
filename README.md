@@ -2,7 +2,7 @@
 
 Plataforma local de ingeniería de datos, analítica futbolística, estadística, Machine Learning y Graph Intelligence. Proyecto de Johan Suarez.
 
-> Estado al 23/12/2026: Sprints 00 a 05 completados (ingesta de API-Football, base de datos, análisis exploratorio, features previas al partido y modelos estadísticos). En los 1.752 partidos de 2023/24, el modelo más simple basado en Elo fue el mejor o empató con los demás. La interfaz sólo muestra una pantalla técnica; los datos se consultan por comandos y reportes. Ver [estado](docs/03-project-status.md).
+> Estado al 23/12/2026: Sprints 00 a 05 completados (ingesta de API-Football, base de datos, análisis exploratorio, features previas al partido y modelos estadísticos). En los 1.752 partidos de 2023/24, el modelo más simple basado en Elo fue el mejor o empató con los demás. La interfaz muestra los partidos y los indicadores por competición; el resto se consulta por la API, comandos y reportes. Ver [estado](docs/03-project-status.md).
 
 ## Empieza aquí
 
@@ -36,9 +36,13 @@ npm run dev
 
 | Dirección | Qué debe mostrar |
 |---|---|
-| http://127.0.0.1:5173 | La pantalla técnica, con «API FastAPI: Disponible» |
+| http://127.0.0.1:5173 | El inicio: filtros, indicadores de una competición y lista de partidos |
 | http://127.0.0.1:8000/docs | La documentación interactiva de la API |
 | http://127.0.0.1:8000/api/v1/ready | `{"status":"ready","database":true}` |
+
+**En la interfaz** (Sprint 08, entrega 1): filtros de competición, temporada y fechas guardados en la dirección, indicadores al elegir una competición, partidos en hora de Bogotá y tema claro u oscuro. Equipos, jugadores, modelos, datos y el detalle de partido llegan en entregas posteriores; «En vivo» y «Grafos», en los Sprints 09 y 10.
+
+Al cambiar el contrato de la API, `npm run types` (en `apps/web`) regenera los tipos.
 
 **Explorar la API** (con el backend en marcha): en http://127.0.0.1:8000/docs puedes probar cada ruta. Ejemplos:
 
@@ -61,7 +65,8 @@ Si esas rutas responden 404 con el backend abierto desde antes de actualizar el 
 
 | Problema | Solución |
 |---|---|
-| «No disponible» en la pantalla | El backend no está corriendo: revisa la terminal 1 y recarga la página |
+| Error «no respondió» o «No se pudo conectar» en la pantalla | El backend no está corriendo: revisa la terminal 1 y pulsa «Reintentar» |
+| «El recurso solicitado no existe» en los indicadores | El backend está abierto desde antes de actualizar: reinícialo |
 | `"database":false` | Docker está cerrado o la base aún inicia: `docker compose ps` debe decir `healthy` |
 | Puerto 8000 o 5173 ocupado | Ya hay otra copia abierta: ciérrala con `Ctrl+C` en su terminal |
 | Error de módulo o paquete tras actualizar el código | Repite `uv sync --group dev --group analysis --group models --group ml` y `npm ci` en `apps/web` |
@@ -119,7 +124,7 @@ Para boosting, `track` y `register` necesitan `--out reports/generated/boosting`
 
 ## Instalación inicial (una sola vez, Git Bash en Windows)
 
-Requisitos: Git, uv, Python 3.12, Node 22 LTS >=22.12 o Node >=24, npm y Docker Desktop (Compose v2). Desde la raíz:
+Requisitos: Git, uv, Python 3.12, Node 22 LTS >=22.22 o Node >=24, npm y Docker Desktop (Compose v2). Desde la raíz:
 
 ```bash
 cp -n .env.example .env   # -n: no reemplaza un .env existente
