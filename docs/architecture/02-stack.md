@@ -13,7 +13,7 @@ Selección base (no se afirma que sean las últimas versiones exactas). Se elige
 | Data | HTTPX, Polars, pandas, PyArrow | 01–04 |
 | ML | NumPy, SciPy, scikit-learn, XGBoost, LightGBM, MLflow | 05–06 |
 | Interfaz definitiva | TanStack Query 5, React Router 8, Apache ECharts 6, CSS propio con tokens | 08 |
-| Jobs | APScheduler 3.x con proceso único y control DB | 09 |
+| Jobs | Worker en vivo propio, proceso único y control DB, sin APScheduler ([ADR 012](../adr/012-live-worker.md)) | 09 |
 | Grafos | NetworkX 3, igraph opcional después de benchmark | 10–11 |
 | Embeddings | node2vec o implementación compatible validada en spike aislado | 11 |
 | GNN | PyTorch + PyTorch Geometric CPU, compatibilidad sistema/ruedas en spike | 12 |

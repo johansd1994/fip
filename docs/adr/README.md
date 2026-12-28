@@ -13,3 +13,4 @@ ADR 001–010 aceptados por el usuario el 2026-12-22. ADR 011 aceptado el 2026-1
 - [009-pilot-scope-free-quota — Competiciones iniciales y uso exclusivamente gratuito (aceptada)](009-pilot-scope-free-quota.md)
 - [010-rolling-quota-window — Cuota por ventanas móviles (aceptada)](010-rolling-quota-window.md)
 - [011-historical-availability — Disponibilidad de resultados históricos (aceptada el 2026-12-23)](011-historical-availability.md)
+- [012-live-worker — Worker en vivo con planificador propio (aceptada el 2026-12-27)](012-live-worker.md)

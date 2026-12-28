@@ -1,5 +1,5 @@
 # Sprint 09 — Backlog
-Estado inicial: todas las tareas pendientes. Cada fila es una unidad revisable; estimación inicial S/M/L a ajustar con hardware y datos.
+Estado: diseño aprobado el 2026-12-27; entrega 2 en curso. Las entregas siguen el [diseño](DESIGN.md#entregas). Cada fila es una unidad revisable; estimación inicial S/M/L a ajustar con hardware y datos.
 | ID | Tarea | Depende de | Est. | Estado |
 |---|---|---|---|---|
 | T09-01 | Implementar worker + scheduler lock/lease y presupuesto diario por watchlist. | S01,S07,S08 | M | TODO |

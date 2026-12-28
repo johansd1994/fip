@@ -1,12 +1,12 @@
 # Sprint 09 — Real-Time Analytics
 
-Estado: planificado, no aceptado.
+Estado: en curso desde el 2026-12-27; [diseño](DESIGN.md) aprobado por el usuario.
 ## Objetivo
 Actualización best-effort de fixtures vivos y predicción condicionada al estado.
 ## Dependencias
 S01,S07,S08. Confirmar Definition of Ready y gates con el usuario.
 ## Alcance
-APScheduler 3 worker único, cuota/watchlist, polling agregado, revisions/VAR, live model baseline, WS.
+Worker en vivo único con planificador propio ([ADR 012](../../adr/012-live-worker.md)), cuota/watchlist, polling agregado, revisions/VAR, live model baseline, WS.
 ## Entregables
 Worker, live APIs/UI, replay test, runbook y latencia/coverage report.
 ## Criterios de aceptación
