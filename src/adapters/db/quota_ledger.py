@@ -78,6 +78,11 @@ class PostgresQuotaLedger:
             )
         return request_id
 
+    def usage(self) -> UsageSnapshot:
+        """What a reservation would be decided on, without making one."""
+        with self._engine.connect() as connection:
+            return self._read(connection, self._clock())
+
     def _read(self, connection: Connection, now: datetime) -> UsageSnapshot:
         attempts = connection.execute(
             text(

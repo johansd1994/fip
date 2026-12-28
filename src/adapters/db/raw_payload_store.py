@@ -1,5 +1,7 @@
 import hashlib
 import json
+from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -26,8 +28,15 @@ def _lock_key(*parts: str) -> int:
 class PostgresRawPayloadStore:
     """Every method is its own transaction, so a crash loses at most one payload."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(
+        self, engine: Engine, clock: Callable[[], datetime] | None = None
+    ) -> None:
         self._engine = engine
+        # Times the runs; without one, the database clock does.
+        self._clock = clock
+
+    def _now(self) -> datetime | None:
+        return None if self._clock is None else self._clock()
 
     def start_run(self, provider: str, command: str) -> UUID:
         run_id = uuid4()
@@ -36,13 +45,15 @@ class PostgresRawPayloadStore:
                 text(
                     "INSERT INTO metadata.ingestion_runs "
                     "(run_id, provider, command, state, started_at) "
-                    "VALUES (:run_id, :provider, :command, :state, now())"
+                    "VALUES (:run_id, :provider, :command, :state, "
+                    "coalesce(:at, now()))"
                 ),
                 {
                     "run_id": run_id,
                     "provider": provider,
                     "command": command,
                     "state": RunState.RUNNING.value,
+                    "at": self._now(),
                 },
             )
         return run_id
@@ -59,7 +70,7 @@ class PostgresRawPayloadStore:
             result = connection.execute(
                 text(
                     "UPDATE metadata.ingestion_runs SET state = :state, "
-                    "finished_at = now(), request_count = :request_count, "
+                    "finished_at = coalesce(:at, now()), request_count = :request_count, "
                     "stored_count = :stored_count, error_code = :error_code "
                     "WHERE run_id = :run_id"
                 ),
@@ -69,6 +80,7 @@ class PostgresRawPayloadStore:
                     "request_count": request_count,
                     "stored_count": stored_count,
                     "error_code": error_code,
+                    "at": self._now(),
                 },
             )
             if result.rowcount != 1:

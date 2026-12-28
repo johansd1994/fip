@@ -16,6 +16,33 @@
 | Live stale | worker/lease/quota/source | indicar stale visible, reanudar desde checkpoint y refetch |
 | OOM GNN | memoria y batch | reducir graph window/batch, CPU o suspender experimento |
 
+## Seguimiento en vivo (S09)
+
+Requiere la migración 0014 (haz un respaldo antes de aplicarla a una base con datos). Es un proceso aparte del worker de trabajos.
+
+### Worker real
+
+Consume cuota del proveedor y **exige autorización**. Está apagado por defecto: necesita `LIVE_ENABLED=true`, `API_FOOTBALL_ENABLED=true` y `API_FOOTBALL_KEY`.
+
+```bash
+uv run python -m src.pipelines.live.cli run
+```
+
+Sólo consulta en vivo mientras un partido vigilado está entre su inicio y su cierre, cada 5 minutos como mínimo (más espaciado si la cuota no alcanza). El cupo en vivo es de 50 en 24 horas; el calendario y el cierre usan el cupo general. No guarda cursor: al reiniciarlo recalcula el plan desde la base. Ctrl+C lo detiene y deja el estado `stopped`.
+
+Estado en `metadata.live_worker` (una fila):
+
+| state | Significado | Acción |
+|---|---|---|
+| active | hay partidos que seguir: consulta o espera la siguiente | ninguna; `next_poll_at` indica cuándo |
+| paused | no hay partidos, o reintenta tras un fallo (`error_code` con su nombre) | sin código, ninguna; con código, revisar red, proveedor o base |
+| no_quota | cupo agotado o bloqueo por 429 | esperar; no cambiar de cuenta |
+| stopped | se detuvo; con `error_code`, por un error que no se arregla solo | `ProviderAuthError`/`ProviderConfigError`: revisar credenciales y configuración |
+
+`heartbeat_at` avanza al menos cada 30 segundos, también durante las esperas. Si tiene varios minutos de antigüedad y el estado no es `stopped`, el proceso murió (por ejemplo, al cerrar la terminal sin Ctrl+C).
+
+Sólo puede haber un worker por base. El segundo termina con «Ya hay un worker en vivo» y código distinto de cero. El bloqueo pertenece a la conexión: si el proceso muere se libera solo, y si el worker pierde esa conexión (por ejemplo, al reiniciar PostgreSQL) se detiene sin escribir más; hay que volver a iniciarlo. Un partido que desaparece de la respuesta en vivo no se da por terminado: se confirma con el cierre del día. Las fallas pasajeras se reintentan con espera creciente, hasta 15 minutos.
+
 ## Backup antes de migración (Git Bash)
 Los backups pueden incluir datos con restricciones. Verifica permisos, destino privado, espacio y retención; no subir al Git.
 ```bash

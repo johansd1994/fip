@@ -24,6 +24,7 @@ from src.application.errors import (
     ProviderUnavailable,
     RateLimited,
 )
+from src.application.live_worker import FeedAnswer
 from src.application.ports import FetchedPayload, QuotaLedgerPort
 from src.domain.quota import Purpose, RequestOutcome
 
@@ -391,3 +392,26 @@ class ApiFootballSeasonFixtures:
         return FetchedPayload(
             result.response, result.results, result.page_total, result.observed_at
         )
+
+
+class ApiFootballLiveFeed:
+    """LiveFeed over the guarded client: live spends its own share."""
+
+    def __init__(self, client: ApiFootballClient, name: str = PROVIDER_NAME) -> None:
+        self._client = client
+        self.name = name
+
+    def live(self) -> FeedAnswer:
+        return self._ask(LIVE_ENDPOINT, live_params(), Purpose.LIVE)
+
+    def day(self, day: date) -> FeedAnswer:
+        return self._ask(DATE_ENDPOINT, date_params(day), Purpose.GENERAL)
+
+    def _ask(
+        self, endpoint: str, params: dict[str, str], purpose: Purpose
+    ) -> FeedAnswer:
+        result = self._client.get(endpoint, params, purpose)
+        fetched = FetchedPayload(
+            result.response, result.results, result.page_total, result.observed_at
+        )
+        return FeedAnswer(endpoint, params, fetched)

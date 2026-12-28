@@ -141,6 +141,13 @@ def _complete_rows(fetched: FetchedPayload) -> list[Any]:
     return rows
 
 
+def storable_rows(fetched: FetchedPayload) -> list[Any]:
+    """A complete, unpaginated answer that the database can hold, maybe empty."""
+    rows = _complete_rows(fetched)
+    _ensure_storable(rows)
+    return rows
+
+
 def validate_season(fetched: FetchedPayload, params: Params) -> list[Any]:
     """The rows of one complete season, or ProviderContractError."""
     rows = fetched.response

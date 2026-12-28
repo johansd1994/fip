@@ -70,6 +70,10 @@ Generar y revisar locks (uv.lock, apps/web/package-lock.json) después de instal
 ## Parar
 Ctrl+C en terminales. `docker compose stop` conserva volumen. `docker compose down` conserva volumen por defecto. Nunca agregar -v sin respaldo y confirmación. Ver runbook.
 
+## Seguimiento en vivo (S09)
+
+`LIVE_ENABLED` (por defecto `false`) permite que `python -m src.pipelines.live.cli run` consulte al proveedor. `API_FOOTBALL_LIVE_RESERVE` (por defecto 50) es la parte del presupuesto diario reservada al vivo; no puede superar el presupuesto diario. Comandos y estados en el [runbook](02-runbook.md).
+
 ## Registro de modelos (S06)
 
 La migración 0010 crea el esquema `ml`. Haz un respaldo antes de aplicarla a una base con datos. Su downgrade se niega a borrar `ml.model_promotions` si tiene filas.
