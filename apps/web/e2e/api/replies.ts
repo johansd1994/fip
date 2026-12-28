@@ -11,6 +11,8 @@ import { CUP, LEAGUE, leagues, matches, META, teams } from './league.ts';
 
 const ok = (body: unknown): Reply => ({ body });
 const unknown = failure(404, 'not_found');
+// The home side of the unit-test payloads, which are reused here with other teams.
+const PAYLOAD_HOME = detail().home.id;
 
 function paged<Item>(url: URL, items: Item[]) {
   const from = Number(url.searchParams.get('cursor') ?? 0);
@@ -104,7 +106,7 @@ export function fixtureReply(id: number, part: string, url: URL): Reply {
   const found = matches.find((match) => match.id === id);
   if (!found) return unknown;
   const { home, away } = found;
-  const side = (ref: Schemas['Ref']) => (ref.id === 10 ? home : away);
+  const side = (ref: Schemas['Ref']) => (ref.id === PAYLOAD_HOME ? home : away);
   const own = <Row extends { team: Schemas['Ref'] }>(rows: Row[] | null) =>
     rows?.map((row) => ({ ...row, team: side(row.team) })) ?? null;
   const base = { ...META, fixture_id: id };
@@ -129,7 +131,8 @@ export function fixtureReply(id: number, part: string, url: URL): Reply {
   }
   if (part === '/injuries') return ok({ ...injuries, ...base, items: own(injuries.items) });
   if (part === '/events') return ok({ ...events, ...base, items: own(events.items) });
-  return ok({ ...statistics, ...base, items: own(statistics.items) });
+  if (part === '/statistics') return ok({ ...statistics, ...base, items: own(statistics.items) });
+  return unknown;
 }
 
 const CURVE: [n: number, predicted: number, observed: number][] = [

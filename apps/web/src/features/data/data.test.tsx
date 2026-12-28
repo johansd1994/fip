@@ -201,9 +201,9 @@ test('after an unanswered request, asking the same type again keeps its key', as
   renderApp('/data');
   await table('Cuota del proveedor');
   const send = async (name: string, reply: Reply) => {
+    const sent = api.keys.length;
     ask(name);
     confirm();
-    const sent = api.keys.length;
     await waitFor(() => expect(api.keys.length).toBeGreaterThan(sent));
     await api.answer(reply);
   };

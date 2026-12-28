@@ -103,6 +103,8 @@ Las pruebas de integración de la calibración no se vieron fallar antes de impl
 | `typecheck`, `test`, `build`, `npm audit` | Sin errores ni hallazgos | Pasa |
 | Python | 1.005 unitarias, en tres partes simultáneas; ruff, black, `uv lock --check`, mypy | Pasa |
 
+Correcciones de la revisión del cierre (2026-12-27): el contraste se mide también en los detalles desplegados y con los colores semitransparentes compuestos sobre su fondo; los mínimos no cambian. Una prueba nueva comprueba ese cálculo (45 de extremo a extremo) y, en una copia aislada, un texto de bajo contraste dentro de los detalles la hace fallar. La API sintética responde 404 a una subruta desconocida, la prueba de trabajos cuenta las peticiones antes del clic y el flujo de integración continua guarda las trazas de los fallos (sin ejecutar).
+
 Estas comprobaciones se repitieron tras un reinicio inesperado del equipo; ningún archivo quedó dañado.
 
 No ejecutado: las pruebas de integración de Python (la entrega no toca Python, la API ni la base), el flujo de integración continua y la revisión con lectores de pantalla.

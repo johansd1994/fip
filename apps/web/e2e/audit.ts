@@ -116,20 +116,24 @@ export function contrast(): { text: Contrast[]; borders: Contrast[] } {
     const [r, g, b, alpha = 1] = numbers;
     return [r * scale, g * scale, b * scale, alpha];
   };
+  /** What is seen when a colour, maybe translucent, is painted on an opaque one. */
+  const over = ([r, g, b, alpha]: Color, below: Color): Color => {
+    const mix = (top: number, bottom: number) => top * alpha + bottom * (1 - alpha);
+    return [mix(r, below[0]), mix(g, below[1]), mix(b, below[2]), 1];
+  };
+  // Every layer down to the first opaque one; the browser paints on white below them all.
   const background = (element: Element | null): Color => {
-    for (; element; element = element.parentElement) {
-      const color = parse(getComputedStyle(element).backgroundColor);
-      if (color[3] > 0) return color;
-    }
-    return parse(getComputedStyle(document.body).backgroundColor);
+    if (!element) return [255, 255, 255, 1];
+    const color = parse(getComputedStyle(element).backgroundColor);
+    return color[3] === 1 ? color : over(color, background(element.parentElement));
   };
   const luminance = ([r, g, b]: Color) => {
     const channel = (value: number) =>
       value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4;
     return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
   };
-  const ratio = (a: Color, b: Color) => {
-    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  const ratio = (color: Color, below: Color) => {
+    const [high, low] = [luminance(over(color, below)), luminance(below)].sort((x, y) => y - x);
     return Math.round(((high + 0.05) / (low + 0.05)) * 100) / 100;
   };
   const shown = (element: Element) =>

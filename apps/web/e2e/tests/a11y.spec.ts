@@ -1,6 +1,13 @@
+import type { Page } from '@playwright/test';
 import { contrast, structure, targets, type Contrast } from '../audit.ts';
 import { expect, noOverflow, test } from '../fixtures.ts';
 import { SCREENS } from '../screens.ts';
+
+/** The collapsed details hold content too. */
+async function expand(page: Page) {
+  for (const summary of await page.locator('summary').all()) await summary.click();
+  await expect(page.locator('details:not([open])')).toHaveCount(0);
+}
 
 for (const width of [360, 1440]) {
   test.describe(`${width} px`, () => {
@@ -9,8 +16,7 @@ for (const width of [360, 1440]) {
       test(`${screen.name}: names, structure, scroll areas and target size`, async ({ page }) => {
         await page.goto(screen.path);
         await screen.ready(page);
-        // The collapsed details hold content too.
-        for (const summary of await page.locator('summary').all()) await summary.click();
+        await expand(page);
         expect(await page.evaluate(structure)).toEqual([]);
         expect(await page.evaluate(targets)).toEqual([]);
       });
@@ -28,6 +34,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
       for (const screen of SCREENS) {
         await page.goto(screen.path);
         await screen.ready(page);
+        await expand(page);
         const found = await page.evaluate(contrast);
         for (const [kind, items] of Object.entries(found) as [string, Contrast[]][]) {
           for (const item of items) {
@@ -41,6 +48,17 @@ for (const colorScheme of ['dark', 'light'] as const) {
     });
   });
 }
+
+test('the contrast check sees through translucent colours', async ({ page }) => {
+  await page.setContent(`
+    <body style="background: #fff">
+      <p style="color: rgb(0 0 0 / 0.5)">text</p>
+      <div style="background: #000"><p style="color: #fff; background: rgb(255 255 255 / 0.5)">layer</p></div>
+    </body>`);
+  const { text } = await page.evaluate(contrast);
+  // Both come down to mid grey (127.5) against white.
+  expect(text.map(({ what, ratio }) => [what, ratio])).toEqual([['text', 3.98], ['layer', 3.98]]);
+});
 
 test.describe('reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });

@@ -6,7 +6,7 @@ Estado: ACEPTADO por el usuario. Fecha: 2026-12-27. Entregas 1 a 5 implementadas
 | A08-01 | El inicio consume `/leagues`, `/leagues/{id}/metrics` y `/fixtures`; el partido, detalle, predicción, lesiones, eventos, estadísticas y `/models`; equipos y jugadores, sus búsquedas y métricas | Cumplido: los recorridos e2e pasan y ninguna petición sale del origen local |
 | A08-02 | Cifras con denominador, fuente y fecha; probabilidades y matriz con ejes y resto, iguales a la respuesta y a SQL propio | Cumplido: gráficos con tabla equivalente; cifras comparadas con SQL propio en las entregas 1 a 4 |
 | A08-03 | Tamaños, temas, teclado, contraste y estados, comprobados en cada corrida e2e ([plan](TEST-PLAN.md)); [capturas](captures/) con datos sintéticos | Cumplido. Sin probar con lectores de pantalla |
-| A08-04 | Vitest (155), typecheck, build y Playwright (44) pasan | Cumplido en local. El flujo de integración continua no se ha ejecutado |
+| A08-04 | Vitest (155), typecheck, build y Playwright (45) pasan | Cumplido en local. El flujo de integración continua no se ha ejecutado |
 
 ## Implementación y cambios (entrega 1)
 - API: `GET /leagues/{id}/metrics`, sólo lectura, sin migración ([contrato](../../api/01-contract.md#indicadores-de-competición-sprint-08-entrega-1)).
