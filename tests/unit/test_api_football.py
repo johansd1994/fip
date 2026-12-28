@@ -1,6 +1,6 @@
 import logging
 import traceback
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
 import httpx
@@ -10,6 +10,8 @@ from pydantic import SecretStr
 from src.adapters.providers.api_football import (
     ApiFootballClient,
     ApiFootballSeasonFixtures,
+    date_params,
+    live_params,
     season_params,
 )
 from src.application.errors import (
@@ -24,7 +26,7 @@ from src.application.errors import (
     QuotaExceeded,
     RateLimited,
 )
-from src.domain.quota import DenialReason, RequestOutcome
+from src.domain.quota import DenialReason, Purpose, RequestOutcome
 
 KEY = "synthetic-secret-key-123"
 NOW = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
@@ -35,12 +37,14 @@ class FakeLedger:
     def __init__(self, budget: int = 100) -> None:
         self.budget = budget
         self.reserved: list[str] = []
+        self.purposes: list[Purpose] = []
         self.completed: list[dict] = []
 
-    def reserve(self, endpoint):
+    def reserve(self, endpoint, purpose=Purpose.GENERAL):
         if len(self.reserved) >= self.budget:
             raise QuotaExceeded(DenialReason.DAILY_BUDGET, None)
         self.reserved.append(endpoint)
+        self.purposes.append(purpose)
         return uuid4()
 
     def complete(
@@ -423,7 +427,7 @@ def test_key_is_absent_from_repr_and_logs(caplog):
 def test_ledger_failure_prevents_the_request():
     client, ledger, requests = make(ok())
 
-    def broken(endpoint):
+    def broken(endpoint, purpose):
         raise RuntimeError("synthetic ledger outage")
 
     ledger.reserve = broken
@@ -449,3 +453,52 @@ def test_season_fixtures_adapter_requests_league_and_season():
     assert str(requests[0].url) == f"{BASE_URL}/fixtures?league=39&season=2024"
     assert (provider.name, provider.endpoint) == ("api_football", "fixtures")
     assert (result.results, result.page_total, result.observed_at) == (1, 1, NOW)
+
+
+def test_every_attempt_carries_the_purpose_retries_included():
+    client, ledger, _ = make(ok(status=500), ok())
+    client.get("fixtures/live", live_params(), purpose=Purpose.LIVE)
+    assert ledger.purposes == [Purpose.LIVE, Purpose.LIVE]
+
+
+def test_the_purpose_is_general_by_default():
+    client, ledger, _ = make(ok())
+    client.get("status")
+    assert ledger.purposes == [Purpose.GENERAL]
+
+
+@pytest.mark.parametrize(
+    "endpoint,params,query",
+    [
+        ("fixtures/live", live_params(), "live=all"),
+        ("fixtures/live", live_params((39, 140)), "live=39-140"),
+        ("fixtures/date", date_params(date(2027, 1, 2)), "date=2027-01-02"),
+    ],
+)
+def test_logical_endpoints_are_the_fixtures_path(endpoint, params, query):
+    client, ledger, requests = make(ok())
+    client.get(endpoint, params)
+    assert str(requests[0].url) == f"{BASE_URL}/fixtures?{query}"
+    assert ledger.reserved == [endpoint]
+
+
+@pytest.mark.parametrize(
+    "endpoint,params",
+    [
+        ("fixtures/live", None),
+        ("fixtures/live", {"date": "2027-01-02"}),
+        ("fixtures/live", {"live": "all", "league": 39}),
+        ("fixtures/live", {"live": "39,140"}),
+        ("fixtures/live", {"live": 39}),
+        ("fixtures/date", None),
+        ("fixtures/date", {"live": "all"}),
+        ("fixtures/date", {"date": "2027-1-2"}),
+        ("fixtures/date", {"date": "2027-02-30"}),
+        ("fixtures/date", {"date": "2027-01-02", "league": 39}),
+    ],
+)
+def test_logical_endpoints_accept_only_their_parameter(endpoint, params):
+    client, ledger, requests = make()
+    with pytest.raises(ProviderConfigError):
+        client.get(endpoint, params)
+    assert ledger.reserved == [] and requests == []

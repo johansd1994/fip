@@ -118,5 +118,7 @@ def get_data_queries(engine: Engine = Depends(get_engine)) -> DataQueries:
 def get_quota_policy() -> QuotaPolicy:
     settings = get_settings()
     return QuotaPolicy(
-        settings.api_football_daily_budget, settings.api_football_per_minute_budget
+        settings.api_football_daily_budget,
+        settings.api_football_per_minute_budget,
+        settings.api_football_live_reserve,
     )

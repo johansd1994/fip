@@ -3,12 +3,13 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Connection, Engine, text
 
 from src.application.errors import QuotaExceeded
 from src.domain.quota import (
     DAILY_WINDOW,
     Attempt,
+    Purpose,
     QuotaPolicy,
     RequestOutcome,
     UsageSnapshot,
@@ -40,7 +41,7 @@ class PostgresQuotaLedger:
         self._lock_key = _lock_key(provider, account_alias)
         self._clock = clock
 
-    def reserve(self, endpoint: str) -> UUID:
+    def reserve(self, endpoint: str, purpose: Purpose = Purpose.GENERAL) -> UUID:
         # Each statement must see rows committed while waiting for the lock, and
         # the lock must last until commit: neither holds under other isolations.
         # Set on the connection: engine-level options do not override reliably.
@@ -55,53 +56,59 @@ class PostgresQuotaLedger:
                 text("SELECT pg_advisory_xact_lock(:key)"), {"key": self._lock_key}
             )
             now = self._clock()  # read under the lock so attempts stay ordered
-            attempts = connection.execute(
-                text(
-                    "SELECT attempted_at, outcome, daily_remaining, minute_remaining "
-                    "FROM metadata.quota_ledger "
-                    "WHERE provider = :provider AND account_alias = :account_alias "
-                    "AND attempted_at >= :since"
-                ),
-                {**self._owner, "since": now - DAILY_WINDOW},
-            ).all()
-            blocked_until = connection.execute(
-                text(
-                    "SELECT max(blocked_until) FROM metadata.quota_ledger "
-                    "WHERE provider = :provider AND account_alias = :account_alias "
-                    "AND blocked_until > :now"
-                ),
-                {**self._owner, "now": now},
-            ).scalar_one()
-            usage = UsageSnapshot(
-                attempts=tuple(
-                    Attempt(
-                        row.attempted_at,
-                        row.outcome != RequestOutcome.RESERVED,
-                        row.daily_remaining,
-                        row.minute_remaining,
-                    )
-                    for row in attempts
-                ),
-                blocked_until=blocked_until,
-            )
-            decision = decide(self._policy, usage, now)
+            usage = self._read(connection, now)
+            decision = decide(self._policy, usage, now, purpose)
             if decision.reason is not None:
                 raise QuotaExceeded(decision.reason, decision.retry_at)
             request_id = uuid4()
             connection.execute(
                 text(
                     "INSERT INTO metadata.quota_ledger "
-                    "(request_id, provider, account_alias, endpoint, attempted_at) "
-                    "VALUES (:request_id, :provider, :account_alias, :endpoint, :now)"
+                    "(request_id, provider, account_alias, endpoint, attempted_at, "
+                    "purpose) VALUES (:request_id, :provider, :account_alias, "
+                    ":endpoint, :now, :purpose)"
                 ),
                 {
                     **self._owner,
                     "request_id": request_id,
                     "endpoint": endpoint,
                     "now": now,
+                    "purpose": purpose.value,
                 },
             )
         return request_id
+
+    def _read(self, connection: Connection, now: datetime) -> UsageSnapshot:
+        attempts = connection.execute(
+            text(
+                "SELECT attempted_at, outcome, daily_remaining, minute_remaining, "
+                "purpose FROM metadata.quota_ledger "
+                "WHERE provider = :provider AND account_alias = :account_alias "
+                "AND attempted_at >= :since"
+            ),
+            {**self._owner, "since": now - DAILY_WINDOW},
+        ).all()
+        blocked_until = connection.execute(
+            text(
+                "SELECT max(blocked_until) FROM metadata.quota_ledger "
+                "WHERE provider = :provider AND account_alias = :account_alias "
+                "AND blocked_until > :now"
+            ),
+            {**self._owner, "now": now},
+        ).scalar_one()
+        return UsageSnapshot(
+            attempts=tuple(
+                Attempt(
+                    row.attempted_at,
+                    row.outcome != RequestOutcome.RESERVED,
+                    row.daily_remaining,
+                    row.minute_remaining,
+                    Purpose(row.purpose),
+                )
+                for row in attempts
+            ),
+            blocked_until=blocked_until,
+        )
 
     def complete(
         self,

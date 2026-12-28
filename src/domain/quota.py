@@ -1,4 +1,4 @@
-"""Pure quota rules over rolling windows (ADR 010)."""
+"""Pure quota rules over rolling windows (ADR 010 and 012)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,10 +14,19 @@ MINUTE_WINDOW = timedelta(seconds=60)
 _TICK = timedelta(microseconds=1)
 
 
+class Purpose(StrEnum):
+    """Who spends a request. Each has its own share of the daily budget."""
+
+    LIVE = "live"
+    GENERAL = "general"
+
+
 class DenialReason(StrEnum):
     BLOCKED = "blocked"
     DAILY_BUDGET = "daily_budget"
     PER_MINUTE_BUDGET = "per_minute_budget"
+    LIVE_BUDGET = "live_budget"
+    GENERAL_BUDGET = "general_budget"
     PROVIDER_REMAINING = "provider_remaining"
     PROVIDER_MINUTE_REMAINING = "provider_minute_remaining"
 
@@ -39,12 +48,21 @@ class RequestOutcome(StrEnum):
 class QuotaPolicy:
     daily_budget: int = 90
     per_minute_budget: int = 8
+    # Part of the daily budget only live may spend; the rest is closed to it.
+    live_reserve: int = 50
 
     def __post_init__(self) -> None:
         if not 0 <= self.daily_budget <= FREE_PLAN_DAILY_LIMIT:
             raise ValueError("daily_budget is outside the free plan limits")
         if not 0 <= self.per_minute_budget <= FREE_PLAN_PER_MINUTE_LIMIT:
             raise ValueError("per_minute_budget is outside the free plan limits")
+        if not 0 <= self.live_reserve <= self.daily_budget:
+            raise ValueError("live_reserve is outside the daily budget")
+
+    def share(self, purpose: Purpose) -> int:
+        if purpose is Purpose.LIVE:
+            return self.live_reserve
+        return self.daily_budget - self.live_reserve
 
 
 @dataclass(frozen=True)
@@ -53,6 +71,7 @@ class Attempt:
     resolved: bool
     daily_remaining: int | None = None
     minute_remaining: int | None = None
+    purpose: Purpose = Purpose.GENERAL
 
 
 @dataclass(frozen=True)
@@ -99,7 +118,12 @@ def _provider_release(
     return reported_at + window + _TICK
 
 
-def decide(policy: QuotaPolicy, usage: UsageSnapshot, now: datetime) -> Decision:
+def decide(
+    policy: QuotaPolicy,
+    usage: UsageSnapshot,
+    now: datetime,
+    purpose: Purpose = Purpose.GENERAL,
+) -> Decision:
     if now.utcoffset() != timedelta(0):
         raise ValueError("now must be an aware UTC datetime")
 
@@ -108,11 +132,25 @@ def decide(policy: QuotaPolicy, usage: UsageSnapshot, now: datetime) -> Decision
         denials.append((DenialReason.BLOCKED, usage.blocked_until))
 
     attempts = sorted(usage.attempts, key=lambda item: item.attempted_at)
-    for reason, budget, window in (
-        (DenialReason.DAILY_BUDGET, policy.daily_budget, DAILY_WINDOW),
-        (DenialReason.PER_MINUTE_BUDGET, policy.per_minute_budget, MINUTE_WINDOW),
+    own = [a for a in attempts if a.purpose is purpose]
+    share_reason = (
+        DenialReason.LIVE_BUDGET
+        if purpose is Purpose.LIVE
+        else DenialReason.GENERAL_BUDGET
+    )
+    # The share comes last: when a global rule releases at the same time, the
+    # global one is the limit worth reporting.
+    for reason, budget, window, counted in (
+        (DenialReason.DAILY_BUDGET, policy.daily_budget, DAILY_WINDOW, attempts),
+        (
+            DenialReason.PER_MINUTE_BUDGET,
+            policy.per_minute_budget,
+            MINUTE_WINDOW,
+            attempts,
+        ),
+        (share_reason, policy.share(purpose), DAILY_WINDOW, own),
     ):
-        used = [a.attempted_at for a in attempts if a.attempted_at >= now - window]
+        used = [a.attempted_at for a in counted if a.attempted_at >= now - window]
         if budget == 0:
             denials.append((reason, None))
         elif len(used) >= budget:

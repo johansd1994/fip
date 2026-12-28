@@ -230,7 +230,9 @@ def test_execute_end_to_end_with_the_real_ledger(engine, policy, capsys):
 
 
 def test_exhausted_daily_budget_exits_stopped(engine, policy, capsys):
-    settings = app_settings(engine).model_copy(update={"api_football_daily_budget": 1})
+    settings = app_settings(engine).model_copy(
+        update={"api_football_daily_budget": 1, "api_football_live_reserve": 0}
+    )
     code = cli.main(
         ["seasons", "--execute"],
         settings=settings,
@@ -305,7 +307,9 @@ def test_plan_error_rejects_one_season_and_exits_failed(engine, policy, capsys):
 
 
 def test_quota_stop_after_a_rejection_exits_stopped(engine, policy, capsys):
-    settings = app_settings(engine).model_copy(update={"api_football_daily_budget": 1})
+    settings = app_settings(engine).model_copy(
+        update={"api_football_daily_budget": 1, "api_football_live_reserve": 0}
+    )
     code = cli.main(
         ["seasons", "--execute"],
         settings=settings,

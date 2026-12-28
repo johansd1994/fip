@@ -8,7 +8,7 @@ from sqlalchemy import Connection, Engine, text
 from src.application.ports import RawPayload, RunState
 
 
-def _canonical(value: object) -> str:
+def canonical_json(value: object) -> str:
     return json.dumps(
         value,
         sort_keys=True,
@@ -93,11 +93,11 @@ class PostgresRawPayloadStore:
         is content seen again after the instant of a payload that arrives late:
         it is stored once more, at the first such instant.
         """
-        content = _canonical(payload.response)
+        content = canonical_json(payload.response)
         key = {
             "provider": payload.provider,
             "endpoint": payload.endpoint,
-            "params": _canonical(dict(payload.params)),
+            "params": canonical_json(dict(payload.params)),
         }
         digest = hashlib.sha256(content.encode()).hexdigest()
         observation = {

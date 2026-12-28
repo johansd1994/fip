@@ -1,7 +1,9 @@
 import pytest
+import yaml
 
 from src.adapters.providers.api_football import LEAGUE_IDS
 from src.config.policies import POLICIES_PATH, PolicyError, load_policies
+from src.config.settings import Settings
 
 KNOWN = frozenset({"alpha", "beta"})
 
@@ -63,3 +65,12 @@ def test_repository_policy_loads():
         "uefa_champions_league": 2,
         "uefa_europa_league": 3,
     }
+
+
+def test_repository_quota_figures_match_the_defaults():
+    document = yaml.safe_load(POLICIES_PATH.read_text(encoding="utf-8"))
+    source = document["data_sources"]["api_football"]
+    settings = Settings(_env_file=None)
+    assert source["daily_budget"] == settings.api_football_daily_budget
+    assert source["per_minute_budget"] == settings.api_football_per_minute_budget
+    assert source["reserve_for_live"] == settings.api_football_live_reserve

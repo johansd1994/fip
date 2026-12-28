@@ -114,6 +114,7 @@ def _seasons(
         QuotaPolicy(
             settings.api_football_daily_budget,
             settings.api_football_per_minute_budget,
+            settings.api_football_live_reserve,
         ),
         PROVIDER_NAME,
         LEDGER_ACCOUNT,

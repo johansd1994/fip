@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,7 +28,17 @@ class Settings(BaseSettings):
     api_football_enabled: bool = False
     api_football_daily_budget: int = Field(default=90, ge=0, le=100)
     api_football_per_minute_budget: int = Field(default=8, ge=0, le=10)
+    # Of the daily budget, what only the live follow-up may spend (ADR 012).
+    api_football_live_reserve: int = Field(default=50, ge=0, le=100)
     app_timezone: str = "America/Bogota"
+
+    @model_validator(mode="after")
+    def _reserve_fits(self):
+        if self.api_football_live_reserve > self.api_football_daily_budget:
+            raise ValueError(
+                "api_football_live_reserve exceeds api_football_daily_budget"
+            )
+        return self
 
 
 @lru_cache

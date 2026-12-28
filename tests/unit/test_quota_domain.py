@@ -8,6 +8,7 @@ from src.domain.quota import (
     FREE_PLAN_PER_MINUTE_LIMIT,
     Attempt,
     DenialReason,
+    Purpose,
     QuotaPolicy,
     UsageSnapshot,
     decide,
@@ -28,7 +29,7 @@ def usage(*ages, blocked_until=None):
 
 def test_plan_limits_and_defaults():
     assert (FREE_PLAN_DAILY_LIMIT, FREE_PLAN_PER_MINUTE_LIMIT) == (100, 10)
-    assert QuotaPolicy() == QuotaPolicy(daily_budget=90, per_minute_budget=8)
+    assert QuotaPolicy() == QuotaPolicy(90, 8, 50)
 
 
 @pytest.mark.parametrize("daily,minute", [(-1, 8), (101, 8), (90, -1), (90, 11)])
@@ -56,7 +57,7 @@ def test_naive_now_is_rejected():
         decide(QuotaPolicy(), usage(), NOW.replace(tzinfo=None))
 
 
-@pytest.mark.parametrize("policy", [QuotaPolicy(0, 8), QuotaPolicy(90, 0)])
+@pytest.mark.parametrize("policy", [QuotaPolicy(0, 8, 0), QuotaPolicy(90, 0)])
 def test_zero_budget_always_denies_without_retry(policy):
     decision = decide(policy, usage(), NOW)
     assert not decision.allowed and decision.retry_at is None
@@ -65,7 +66,7 @@ def test_zero_budget_always_denies_without_retry(policy):
 @pytest.mark.parametrize(
     "policy,window,reason",
     [
-        (QuotaPolicy(2, 8), DAY, DenialReason.DAILY_BUDGET),
+        (QuotaPolicy(2, 8, 0), DAY, DenialReason.DAILY_BUDGET),
         (QuotaPolicy(90, 2), MINUTE, DenialReason.PER_MINUTE_BUDGET),
     ],
 )
@@ -85,7 +86,7 @@ def test_retry_at_frees_a_slot_when_usage_exceeds_budget():
 
 def test_latest_release_wins_when_several_rules_deny():
     snapshot = usage(timedelta(seconds=1), blocked_until=NOW + timedelta(seconds=5))
-    decision = decide(QuotaPolicy(1, 8), snapshot, NOW)
+    decision = decide(QuotaPolicy(1, 8, 0), snapshot, NOW)
     assert decision.reason is DenialReason.DAILY_BUDGET
     assert decision.retry_at == NOW + DAY - timedelta(seconds=1) + TICK
 
@@ -153,7 +154,7 @@ def simulate(policy, days, step):
 
 @pytest.mark.parametrize("step", [timedelta(seconds=1), timedelta(minutes=7)])
 def test_no_fixed_period_exceeds_budgets_for_any_reset_offset(step):
-    sent = simulate(QuotaPolicy(), days=4, step=step)
+    sent = simulate(QuotaPolicy(live_reserve=0), days=4, step=step)
     assert len(sent) > 270
 
     def worst(period, offset):
@@ -220,3 +221,94 @@ def test_only_the_latest_minute_report_counts():
         )
     )
     assert decide(QuotaPolicy(), snapshot, NOW).allowed
+
+
+def spent(live=0, general=0):
+    """Synthetic attempts an hour old, so only the daily window sees them."""
+    purposes = [Purpose.LIVE] * live + [Purpose.GENERAL] * general
+    return UsageSnapshot(
+        attempts=tuple(
+            Attempt(NOW - timedelta(hours=1, seconds=i), True, purpose=purpose)
+            for i, purpose in enumerate(purposes)
+        )
+    )
+
+
+@pytest.mark.parametrize("daily,reserve", [(90, -1), (90, 91), (40, 50)])
+def test_the_live_reserve_fits_in_the_daily_budget(daily, reserve):
+    with pytest.raises(ValueError):
+        QuotaPolicy(daily, 8, reserve)
+
+
+@pytest.mark.parametrize(
+    "snapshot,purpose,reason",
+    [
+        (spent(live=49), Purpose.LIVE, None),
+        (spent(live=50), Purpose.LIVE, DenialReason.LIVE_BUDGET),
+        (spent(live=50), Purpose.GENERAL, None),
+        (spent(general=39), Purpose.GENERAL, None),
+        (spent(general=40), Purpose.GENERAL, DenialReason.GENERAL_BUDGET),
+        (spent(general=40), Purpose.LIVE, None),
+        # Both are full: the live share frees later than the global window.
+        (spent(live=50, general=40), Purpose.LIVE, DenialReason.LIVE_BUDGET),
+        (spent(live=50, general=40), Purpose.GENERAL, DenialReason.DAILY_BUDGET),
+    ],
+)
+def test_neither_purpose_uses_the_share_of_the_other(snapshot, purpose, reason):
+    decision = decide(QuotaPolicy(), snapshot, NOW, purpose)
+    assert (decision.allowed, decision.reason) == (reason is None, reason)
+
+
+def test_the_general_purpose_is_the_default():
+    decision = decide(QuotaPolicy(), spent(general=40), NOW)
+    assert decision.reason is DenialReason.GENERAL_BUDGET
+
+
+def test_a_full_share_frees_when_its_own_oldest_attempt_leaves_the_window():
+    snapshot = UsageSnapshot(
+        attempts=(
+            # An older attempt of the other purpose frees nothing of this share.
+            Attempt(NOW - timedelta(hours=20), True, purpose=Purpose.GENERAL),
+            Attempt(NOW - timedelta(hours=3), True, purpose=Purpose.LIVE),
+            Attempt(NOW - timedelta(hours=2), True, purpose=Purpose.LIVE),
+        )
+    )
+    policy = QuotaPolicy(90, 8, 2)
+    decision = decide(policy, snapshot, NOW, Purpose.LIVE)
+    assert decision.reason is DenialReason.LIVE_BUDGET
+    assert decision.retry_at == NOW - timedelta(hours=3) + DAY + TICK
+    assert decide(policy, snapshot, decision.retry_at, Purpose.LIVE).allowed
+
+
+@pytest.mark.parametrize(
+    "policy,purpose,reason",
+    [
+        (QuotaPolicy(90, 8, 0), Purpose.LIVE, DenialReason.LIVE_BUDGET),
+        (QuotaPolicy(90, 8, 90), Purpose.GENERAL, DenialReason.GENERAL_BUDGET),
+    ],
+)
+def test_an_empty_share_never_releases(policy, purpose, reason):
+    decision = decide(policy, usage(), NOW, purpose)
+    assert not decision.allowed
+    assert (decision.reason, decision.retry_at) == (reason, None)
+
+
+@pytest.mark.parametrize("purpose", list(Purpose))
+def test_global_rules_apply_to_both_purposes(purpose):
+    until = NOW + timedelta(seconds=30)
+    burst = usage(*(timedelta(seconds=s) for s in range(8)))
+    for snapshot, reason in (
+        (usage(blocked_until=until), DenialReason.BLOCKED),
+        (burst, DenialReason.PER_MINUTE_BUDGET),
+        (reported(0), DenialReason.PROVIDER_REMAINING),
+    ):
+        assert decide(QuotaPolicy(), snapshot, NOW, purpose).reason is reason
+
+
+def test_the_live_reserve_is_a_validated_setting():
+    assert Settings(_env_file=None).api_football_live_reserve == 50
+    for value in (-1, 91):
+        with pytest.raises(ValueError):
+            Settings(_env_file=None, api_football_live_reserve=value)
+    with pytest.raises(ValueError):
+        Settings(_env_file=None, api_football_daily_budget=40)

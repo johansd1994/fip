@@ -1,11 +1,15 @@
 """Stored API-Football season answers to normalised fixtures."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from src.adapters.providers.api_football import FIXTURES_ENDPOINT
+from src.adapters.providers.api_football import (
+    DATE_ENDPOINT,
+    FIXTURES_ENDPOINT,
+    LEAGUE_IDS,
+)
 from src.adapters.providers.api_football_fields import (
     get,
     is_int,
@@ -99,12 +103,17 @@ def _team(row: Mapping[str, Any], side: str) -> Team:
     )
 
 
-def parse_row(row: object, params: Mapping[str, int]) -> NormalisedFixture:
-    """One provider row, or InvalidFixture."""
+def parse_row(
+    row: object, params: Mapping[str, int] | None = None
+) -> NormalisedFixture:
+    """One provider row, or InvalidFixture.
+
+    params, when given, is the league and season the row must belong to.
+    """
     if not isinstance(row, dict):
         raise InvalidFixture("DQ03", "row is not an object")
     league_id, season = positive_id(row, "league.id"), positive_id(row, "league.season")
-    if (league_id, season) != (params["league"], params["season"]):
+    if params and (league_id, season) != (params["league"], params["season"]):
         raise InvalidFixture("DQ01", "league or season differs from the request")
     round_name = string(row, "league.round")
     return NormalisedFixture(
@@ -154,30 +163,71 @@ class ApiFootballFixtureParser:
         ):
             rejected = RejectedRow(None, "DQ03", "invalid payload envelope")
             return FixtureBatch((), (rejected,), (), 1, {})
-        fixtures: list[NormalisedFixture] = []
-        rejected_rows: list[RejectedRow] = []
-        warnings: list[RowWarning] = []
-        seen: dict[str, int] = {}
-        for index, row in enumerate(response):
-            try:
-                fixture = parse_row(row, params)
-                if fixture.external_id in seen:
-                    raise InvalidFixture("DQ01", "repeated fixture id")
-            except InvalidFixture as error:
-                rejected_rows.append(RejectedRow(index, error.rule_id, error.reason))
-                continue
-            seen[fixture.external_id] = index
-            fixtures.append(fixture)
-            if fixture.venue is None:
-                warnings.append(RowWarning(index, "DQ04"))
-            if fixture.stage is Stage.UNKNOWN:
-                warnings.append(RowWarning(index, "DQ_STAGE"))
-            if fixture.status == "PEN" and fixture.penalties.home is None:
-                warnings.append(RowWarning(index, "DQ_PENALTIES"))
-        return FixtureBatch(
-            tuple(fixtures),
-            tuple(rejected_rows),
-            tuple(warnings),
-            len(response),
-            seen,
+        return _batch(enumerate(response), params)
+
+
+def _batch(
+    rows: Iterable[tuple[int, object]], params: Mapping[str, int] | None
+) -> FixtureBatch:
+    fixtures: list[NormalisedFixture] = []
+    rejected_rows: list[RejectedRow] = []
+    warnings: list[RowWarning] = []
+    seen: dict[str, int] = {}
+    count = 0
+    for index, row in rows:
+        count += 1
+        try:
+            fixture = parse_row(row, params)
+            if fixture.external_id in seen:
+                raise InvalidFixture("DQ01", "repeated fixture id")
+        except InvalidFixture as error:
+            rejected_rows.append(RejectedRow(index, error.rule_id, error.reason))
+            continue
+        seen[fixture.external_id] = index
+        fixtures.append(fixture)
+        if fixture.venue is None:
+            warnings.append(RowWarning(index, "DQ04"))
+        if fixture.stage is Stage.UNKNOWN:
+            warnings.append(RowWarning(index, "DQ_STAGE"))
+        if fixture.status == "PEN" and fixture.penalties.home is None:
+            warnings.append(RowWarning(index, "DQ_PENALTIES"))
+    return FixtureBatch(
+        tuple(fixtures),
+        tuple(rejected_rows),
+        tuple(warnings),
+        count,
+        seen,
+    )
+
+
+def other_league(row: object) -> bool:
+    """Clearly a competition outside the allowed ones. Unreadable rows are not."""
+    league = row.get("league") if isinstance(row, dict) else None
+    number = league.get("id") if isinstance(league, dict) else None
+    return is_int(number) and number not in LEAGUE_IDS.values()
+
+
+class ApiFootballDateFixtureParser:
+    """FixtureParserPort over the matches of one day, of every competition.
+
+    Each row says its own season; only the allowed leagues are read.
+    """
+
+    endpoint = DATE_ENDPOINT
+    version = "api_football-date-1"
+    rules = ApiFootballFixtureParser.rules
+
+    def parse(
+        self, response: object, params: Mapping[str, Any], results: int
+    ) -> FixtureBatch:
+        if not (
+            isinstance(response, list)
+            and len(response) == results
+            and isinstance(params.get("date"), str)
+        ):
+            rejected = RejectedRow(None, "DQ03", "invalid payload envelope")
+            return FixtureBatch((), (rejected,), (), 1, {})
+        allowed = (
+            (index, row) for index, row in enumerate(response) if not other_league(row)
         )
+        return _batch(allowed, None)

@@ -23,6 +23,7 @@ pytestmark = pytest.mark.integration
 TABLES = ("model_metrics", "model_promotions", "model_versions")
 # Append-only tables: only a test may clear them, with the triggers off.
 HISTORY = (
+    "live_predictions",
     "predictions",
     "season_opening_results",
     "season_openings",

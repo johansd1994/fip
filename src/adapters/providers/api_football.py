@@ -1,10 +1,11 @@
 """API-Football v3 client. Every HTTP attempt is reserved in the quota ledger."""
 
 import random
+import re
 import time
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlsplit
@@ -24,7 +25,7 @@ from src.application.errors import (
     RateLimited,
 )
 from src.application.ports import FetchedPayload, QuotaLedgerPort
-from src.domain.quota import RequestOutcome
+from src.domain.quota import Purpose, RequestOutcome
 
 API_HOST = "v3.football.api-sports.io"
 PROVIDER_NAME = "api_football"
@@ -34,6 +35,13 @@ EVENTS_ENDPOINT = "fixtures/events"
 STATISTICS_ENDPOINT = "fixtures/statistics"
 LINEUPS_ENDPOINT = "fixtures/lineups"
 PLAYERS_ENDPOINT = "fixtures/players"
+# Logical names: they reach /fixtures, but bronze keeps them apart so that the
+# season parser never picks them up.
+LIVE_ENDPOINT = "fixtures/live"
+DATE_ENDPOINT = "fixtures/date"
+_PATHS = {LIVE_ENDPOINT: FIXTURES_ENDPOINT, DATE_ENDPOINT: FIXTURES_ENDPOINT}
+_LIVE_VALUE = re.compile(r"all|[0-9]+(-[0-9]+)*")
+_DATE_VALUE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 LEAGUE_IDS = {
     "premier_league": 39,
     "la_liga": 140,
@@ -58,6 +66,8 @@ ALLOWED_ENDPOINTS = frozenset(
         "players",
         "standings",
         "transfers",
+        LIVE_ENDPOINT,
+        DATE_ENDPOINT,
     }
 )
 _DEFAULT_RETRY_AFTER = 60
@@ -125,6 +135,38 @@ def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def live_params(leagues: tuple[int, ...] = ()) -> dict[str, str]:
+    """Every match in play, or only those of some leagues."""
+    return {"live": "-".join(map(str, leagues)) or "all"}
+
+
+def date_params(day: date) -> dict[str, str]:
+    return {"date": day.isoformat()}
+
+
+def _is_date(value: str) -> bool:
+    if not _DATE_VALUE.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _check_params(endpoint: str, params: Params | None) -> None:
+    """A logical endpoint takes its own parameter and nothing else."""
+    if endpoint not in _PATHS:
+        return
+    name = "live" if endpoint == LIVE_ENDPOINT else "date"
+    value = (params or {}).get(name)
+    if set(params or {}) != {name} or not (
+        isinstance(value, str)
+        and (_LIVE_VALUE.fullmatch(value) if name == "live" else _is_date(value))
+    ):
+        raise ProviderConfigError(f"{endpoint} takes only a valid {name} parameter")
+
+
 class ApiFootballClient:
     def __init__(
         self,
@@ -169,11 +211,17 @@ class ApiFootballClient:
     def close(self) -> None:
         self._http.close()
 
-    def get(self, endpoint: str, params: Params | None = None) -> ProviderResponse:
+    def get(
+        self,
+        endpoint: str,
+        params: Params | None = None,
+        purpose: Purpose = Purpose.GENERAL,
+    ) -> ProviderResponse:
         self._check_usable(endpoint)
+        _check_params(endpoint, params)
         retry = 0
         while True:
-            result = self._attempt(endpoint, params)
+            result = self._attempt(endpoint, params, purpose)
             if isinstance(result, ProviderResponse):
                 return result
             if not result.retryable or retry == self._max_retries:
@@ -185,13 +233,16 @@ class ApiFootballClient:
         raise result.error
 
     def get_all_pages(
-        self, endpoint: str, params: Params | None = None
+        self,
+        endpoint: str,
+        params: Params | None = None,
+        purpose: Purpose = Purpose.GENERAL,
     ) -> Iterator[ProviderResponse]:
         query = dict(params or {})
         query.pop("page", None)  # some endpoints reject an explicit first page
         page = 1
         while True:
-            result = self.get(endpoint, query)
+            result = self.get(endpoint, query, purpose)
             if result.page_current != page:
                 raise ProviderContractError("Provider pagination did not advance")
             yield result
@@ -212,14 +263,14 @@ class ApiFootballClient:
             raise ProviderConfigError("Endpoint is not allowed")
 
     def _attempt(
-        self, endpoint: str, params: Params | None
+        self, endpoint: str, params: Params | None, purpose: Purpose
     ) -> ProviderResponse | _Failure:
         """Run one reserved attempt."""
-        reservation = self._ledger.reserve(endpoint)
+        reservation = self._ledger.reserve(endpoint, purpose=purpose)
         response: httpx.Response | RequestOutcome
         try:
             response = self._http.get(
-                endpoint,
+                _PATHS.get(endpoint, endpoint),
                 params=params,
                 headers={"x-apisports-key": self._api_key.get_secret_value()},
             )
@@ -335,7 +386,7 @@ class ApiFootballSeasonFixtures:
     def __init__(self, client: ApiFootballClient) -> None:
         self._client = client
 
-    def fetch(self, params: Mapping[str, int]) -> FetchedPayload:
+    def fetch(self, params: Params) -> FetchedPayload:
         result = self._client.get(self.endpoint, params)
         return FetchedPayload(
             result.response, result.results, result.page_total, result.observed_at

@@ -8,8 +8,9 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from src.domain.fixtures import NormalisedFixture
+from src.domain.live import LiveContent
 from src.domain.match_detail import MatchRow, SnapshotKind
-from src.domain.quota import RequestOutcome
+from src.domain.quota import Purpose, RequestOutcome
 
 
 class ReadinessPort(Protocol):
@@ -17,10 +18,12 @@ class ReadinessPort(Protocol):
 
 
 class QuotaLedgerPort(Protocol):
-    def reserve(self, endpoint: str) -> UUID:
+    def reserve(self, endpoint: str, purpose: Purpose = Purpose.GENERAL) -> UUID:
         """Atomically check and record one attempt, before it is sent.
 
-        Raises QuotaExceeded, recording nothing. Reservations are never refunded.
+        The global budgets apply to every purpose, and no purpose may spend the
+        share of another. Raises QuotaExceeded, recording nothing. Reservations
+        are never refunded.
         """
         ...
 
@@ -35,7 +38,8 @@ class QuotaLedgerPort(Protocol):
     ) -> None: ...
 
 
-Params = Mapping[str, int]
+# Text only for the live and date queries: "all", "39-140", "2027-01-02".
+Params = Mapping[str, int | str]
 
 
 class RunState(StrEnum):
@@ -186,6 +190,43 @@ class PublishResult:
     added: int  # revisions or snapshot rows
     quarantined: int
     mapping_reviews: int
+
+
+@dataclass(frozen=True)
+class LiveReading:
+    """One match of a live answer, by the provider's fixture id."""
+
+    external_id: str
+    content: LiveContent
+
+
+@dataclass(frozen=True)
+class LiveBatch:
+    readings: tuple[LiveReading, ...]
+    rejected: tuple[RejectedRow, ...]
+
+
+@dataclass(frozen=True)
+class LiveSighting:
+    """What one poll saw. The payload must already be in bronze."""
+
+    provider: str
+    params: Params  # of the request, as stored in bronze
+    observed_at: datetime
+    readings: tuple[LiveReading, ...]
+
+
+@dataclass(frozen=True)
+class LiveRecord:
+    observations: int  # sightings added
+    states: int  # revisions added
+    unknown: tuple[str, ...]  # external ids without a fixture in silver
+
+
+class LiveStorePort(Protocol):
+    def record(self, sighting: LiveSighting) -> LiveRecord:
+        """One transaction. Recording the same sighting again changes nothing."""
+        ...
 
 
 class SilverStorePort(Protocol):

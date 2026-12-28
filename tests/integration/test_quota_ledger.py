@@ -14,7 +14,7 @@ from sqlalchemy.exc import OperationalError
 from src.adapters.db.quota_ledger import PostgresQuotaLedger
 from src.application.errors import QuotaExceeded
 from src.config.settings import ROOT, get_settings
-from src.domain.quota import DenialReason, QuotaPolicy, RequestOutcome
+from src.domain.quota import DenialReason, Purpose, QuotaPolicy, RequestOutcome
 from tests.database_name import database_name, require_test_database
 
 pytestmark = pytest.mark.integration
@@ -73,9 +73,9 @@ def clock():
     return Clock()
 
 
-def ledger(engine, clock, account="synthetic", daily=90, minute=8):
+def ledger(engine, clock, account="synthetic", daily=90, minute=8, live=0):
     return PostgresQuotaLedger(
-        engine, QuotaPolicy(daily, minute), "api-football", account, clock
+        engine, QuotaPolicy(daily, minute, live), "api-football", account, clock
     )
 
 
@@ -216,6 +216,65 @@ def test_check_constraints(engine, clock, column, value):
             text(f"UPDATE metadata.quota_ledger SET {column} = :value"),
             {"value": value},
         )
+
+
+def test_the_purpose_is_stored_and_general_by_default(engine, clock):
+    subject = ledger(engine, clock, live=50)
+    subject.reserve("fixtures")
+    clock.now += timedelta(seconds=1)
+    subject.reserve("fixtures/live", purpose=Purpose.LIVE)
+    stored = sorted((row["attempted_at"], row["purpose"]) for row in rows(engine))
+    assert [purpose for _, purpose in stored] == ["general", "live"]
+
+
+def test_concurrent_reservations_never_exceed_the_live_cap(engine, clock):
+    # A high minute budget, so only the live share can deny.
+    subject = ledger(engine, clock, daily=20, minute=10, live=3)
+    barrier = Barrier(8)
+
+    def attempt(_):
+        barrier.wait(timeout=10)
+        try:
+            subject.reserve("fixtures/live", purpose=Purpose.LIVE)
+        except QuotaExceeded as error:
+            return error.reason
+        return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(attempt, range(8)))
+    assert results.count(None) == 3
+    assert results.count(DenialReason.LIVE_BUDGET) == 5
+    assert len(rows(engine)) == 3
+
+
+@pytest.mark.parametrize(
+    "full,free,reason",
+    [
+        (Purpose.LIVE, Purpose.GENERAL, DenialReason.LIVE_BUDGET),
+        (Purpose.GENERAL, Purpose.LIVE, DenialReason.GENERAL_BUDGET),
+    ],
+)
+def test_an_exhausted_purpose_leaves_the_other_working(
+    engine, clock, full, free, reason
+):
+    subject = ledger(engine, clock, daily=4, live=2)
+    subject.reserve("fixtures", purpose=full)
+    subject.reserve("fixtures", purpose=full)
+    with pytest.raises(QuotaExceeded) as caught:
+        subject.reserve("fixtures", purpose=full)
+    assert caught.value.reason is reason
+    assert caught.value.retry_at == clock.now + timedelta(hours=24, microseconds=1)
+    subject.reserve("fixtures", purpose=free)
+    subject.reserve("fixtures", purpose=free)
+    assert len(rows(engine)) == 4
+
+
+def test_the_table_refuses_an_unknown_purpose(engine, clock):
+    from sqlalchemy.exc import IntegrityError
+
+    ledger(engine, clock).reserve("status")
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(text("UPDATE metadata.quota_ledger SET purpose = 'x'"))
 
 
 def test_migration_down_and_up(database):
