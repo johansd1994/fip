@@ -439,3 +439,57 @@ def test_the_store_and_the_schedule_share_the_bronze_payload(
         .observations
         == 0
     )
+
+
+def test_a_permanent_database_error_stops_after_one_request(
+    calendar, capsys  # noqa: F811
+):
+    rename = "ALTER TABLE silver.{} RENAME TO {}"
+    table, away = "live_observations", "live_observations_away"
+    provider, clock = Provider(), Clock(KICKOFF + timedelta(minutes=10))
+    with calendar.begin() as connection:
+        connection.execute(text(rename.format(table, away)))
+    try:
+        code = work(calendar, provider, clock, clock.now + timedelta(hours=1))
+    finally:
+        with calendar.begin() as connection:
+            connection.execute(text(rename.format(away, table)))
+    assert code != 0 and len(provider.live_requests) == 1
+    row = worker_row(calendar)
+    assert (row["state"], row["error_code"]) == ("stopped", "ProgrammingError")
+    assert "El worker se detuvo: ProgrammingError." in capsys.readouterr().err
+
+
+def drop_connections(engine):  # noqa: F811
+    """Every other session of the database, except the holder of the lock."""
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
+                "WHERE datname = current_database() AND pid <> pg_backend_pid() "
+                "AND pid NOT IN (SELECT pid FROM pg_locks WHERE locktype = "
+                "'advisory' AND ((classid::bigint << 32) | objid::bigint) = :key)"
+            ),
+            {"key": WORKER_LOCK_KEY},
+        )
+
+
+def test_a_dropped_connection_is_survived(calendar):  # noqa: F811
+    provider, clock = Provider(), Clock(KICKOFF + timedelta(minutes=10))
+    answer = provider.live
+
+    def live():
+        if len(provider.live_requests) == 1:
+            drop_connections(calendar)
+        return answer()
+
+    provider.live = live
+    assert work(calendar, provider, clock, clock.now + timedelta(hours=1)) == 0
+    calendar.dispose()  # its own pooled connections were dropped too
+    assert len(provider.live_requests) > 1
+    assert count(calendar, "silver.live_observations") >= 1
+    failed = rows(
+        calendar,
+        "SELECT error_code FROM metadata.ingestion_runs WHERE state = 'failed'",
+    )
+    assert [f["error_code"] for f in failed] == ["OperationalError"]

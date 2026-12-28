@@ -1,6 +1,9 @@
 """Migration 0014 and the live store on a test database. All data is synthetic."""
 
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import timedelta
+from threading import Barrier, BrokenBarrierError
 
 import pytest
 from alembic import command
@@ -391,3 +394,29 @@ def test_a_poll_with_nothing_to_store(calendar, response):
     result = see(calendar, 1, *response)
     assert (result.observations, result.states) == (0, 0)
     assert count(calendar, "metadata.live_changes") == 0
+
+
+def test_one_sighting_recorded_twice_at_once_is_stored_once(calendar):
+    observed_at = NOW + timedelta(minutes=1)
+    save(calendar, "fixtures/live", LIVE, [live_row()], observed_at)
+    sighting = LiveSighting(
+        "api_football", LIVE, observed_at, parse_live([live_row()]).readings
+    )
+    # Both writers meet after looking for what is stored, if nothing stops them.
+    # With the lock the second never gets there, and the first stops waiting.
+    both_looked = Barrier(2)
+
+    class Meeting(PostgresLiveStore):
+        def _unseen(self, *args):
+            found = super()._unseen(*args)
+            with suppress(BrokenBarrierError):
+                both_looked.wait(timeout=1)
+            return found
+
+    with ThreadPoolExecutor(2) as pool:
+        futures = [pool.submit(Meeting(calendar).record, sighting) for _ in range(2)]
+        results = [future.result(timeout=30) for future in futures]
+    assert sorted((r.observations, r.states) for r in results) == [(0, 0), (1, 1)]
+    for table in ("silver.live_states", "silver.live_observations"):
+        assert count(calendar, table) == 1
+    assert count(calendar, "metadata.live_changes") == 1

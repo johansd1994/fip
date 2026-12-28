@@ -72,7 +72,7 @@ Ctrl+C en terminales. `docker compose stop` conserva volumen. `docker compose do
 
 ## Seguimiento en vivo (S09)
 
-`LIVE_ENABLED` (por defecto `false`) permite que `python -m src.pipelines.live.cli run` consulte al proveedor. `API_FOOTBALL_LIVE_RESERVE` (por defecto 50) es la parte del presupuesto diario reservada al vivo; no puede superar el presupuesto diario. La repetición sintética no necesita ninguna de las dos. Comandos y estados en el [runbook](02-runbook.md).
+`LIVE_ENABLED` (por defecto `false`) permite que `python -m src.pipelines.live.cli run` consulte al proveedor. `API_FOOTBALL_LIVE_RESERVE` (por defecto 50) es la parte del presupuesto diario reservada al vivo. Si no se define, es 50 o el presupuesto diario, lo que sea menor; si se define, no puede superar el presupuesto diario. La repetición sintética no necesita ninguna de las dos. Comandos y estados en el [runbook](02-runbook.md).
 
 ## Registro de modelos (S06)
 

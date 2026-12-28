@@ -178,3 +178,11 @@ def test_the_date_parser_rejects_a_bad_row_and_keeps_the_rest():
 def test_the_endpoint_names_keep_the_parsers_apart():
     assert ApiFootballDateFixtureParser.endpoint == "fixtures/date"
     assert ApiFootballFixtureParser.endpoint == "fixtures"
+
+
+def test_the_date_reader_keeps_a_match_in_play_without_a_result():
+    row = fixture_row(1000, status="1H", fulltime=(None, None), season=2026)
+    batch = ApiFootballDateFixtureParser().parse([row], DATE, 1)
+    assert batch.rejected == ()
+    [fixture] = batch.fixtures
+    assert fixture.status == "1H" and fixture.regulation == Score()

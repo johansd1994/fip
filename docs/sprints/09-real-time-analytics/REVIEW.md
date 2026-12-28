@@ -16,6 +16,8 @@ Entrega 2, 2026-12-27, equipo local:
 - `replay --speed 300` con reloj real: 38 solicitudes en vivo (33 correctas, 2 errores HTTP, 1 límite, 2 sin respuesta) y 2 generales. Los ocho partidos terminaron en el estado previsto y un gol quedó marcado como corregido.
 - Un segundo worker lanzado a la vez terminó con código 1. `replay` contra la base principal y `run` sin habilitar terminaron con código 2, sin consultar.
 
+Ajustes posteriores a la revisión: sólo los errores de conexión se reintentan; el código de un fallo de la base se borra al recuperarse; la reserva en vivo sin definir se ajusta a un presupuesto menor; `--speed` debe ser finito; documentado el estado en juego del calendario; y pruebas de concurrencia, de la guarda de `replay`, del reloj acelerado y de independencia del orden. Con ellos pasan 1.130 unitarias y 393 de integración, y un worker lanzado contra una base sin la 0014 termina con código 1 en 3 segundos.
+
 Los commits de cuota y de worker se probaron además por separado: 1.081 y 1.115 unitarias, 353 y 374 de integración.
 
 Sin ejecutar: solicitudes reales, `run` contra el proveedor, Ctrl+C en una terminal y la migración 0014 en la base principal.

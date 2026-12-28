@@ -28,18 +28,34 @@ def fresh(engine):  # noqa: F811
         connection.execute(text("TRUNCATE metadata.quota_ledger"))
 
 
-@pytest.fixture(scope="module")
+# Whether the replayed day is what the database holds now.
+_replayed = {"day": False}
+
+
+def forget_day(engine):
+    fresh(engine)
+    _replayed["day"] = False
+
+
+@pytest.fixture(scope="module", autouse=True)
+def cleaned_after(database):  # noqa: F811
+    yield
+    forget_day(database[0])
+
+
+@pytest.fixture
 def day(database):  # noqa: F811
-    """One replay; every test reads what it left."""
+    """One replay, repeated only if a test emptied the database in between."""
     engine = database[0]
-    fresh(engine)
-    clock = Clock(START)
-    code = cli.main(
-        ["replay"], settings=settings_for(engine), clock=clock, sleep=clock.sleep
-    )
-    assert code == 0
-    yield engine
-    fresh(engine)
+    if not _replayed["day"]:
+        fresh(engine)
+        clock = Clock(START)
+        code = cli.main(
+            ["replay"], settings=settings_for(engine), clock=clock, sleep=clock.sleep
+        )
+        assert code == 0
+        _replayed["day"] = True
+    return engine
 
 
 def states(engine, number):
@@ -198,17 +214,34 @@ def test_the_next_replay_takes_a_later_day(day):
     assert cli._replay_start(day, START) == START + timedelta(days=2)
 
 
-def test_the_real_clock_can_be_accelerated(database):  # noqa: F811
-    engine = database[0]
-    fresh(engine)
+class Machine:
+    """A monotonic clock that only its own sleeps move, however slow the host."""
+
+    def __init__(self):
+        self.now, self.naps = 0.0, []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.naps.append(seconds)
+        self.now += seconds
+
+
+def test_the_real_clock_can_be_accelerated(database, monkeypatch):  # noqa: F811
+    engine, machine = database[0], Machine()
+    forget_day(engine)
+    monkeypatch.setattr(cli, "time", machine)
     try:
-        # Five simulated hours in under a second.
-        code = cli.main(["replay", "--speed", "100000"], settings=settings_for(engine))
+        code = cli.main(["replay", "--speed", "60"], settings=settings_for(engine))
         assert code == 0
         asked = rows(engine, "SELECT endpoint FROM metadata.quota_ledger")
         assert "fixtures/date" in {a["endpoint"] for a in asked}
+        # Five simulated hours are five minutes, in beats of 30 s made 0.5 s.
+        assert max(machine.naps) <= 0.5
+        assert machine.now == pytest.approx(300, rel=0.01)
     finally:
-        fresh(engine)
+        forget_day(engine)
 
 
 def test_replay_refuses_a_database_that_is_not_for_tests(

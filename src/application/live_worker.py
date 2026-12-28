@@ -92,6 +92,14 @@ class FeedAnswer:
     fetched: FetchedPayload
 
 
+@dataclass
+class _Failures:
+    """Consecutive failures of one origin and the code of the last."""
+
+    count: int = 0
+    code: str | None = None
+
+
 class LiveFeed(Protocol):
     name: str  # the provider recorded with everything it answers
 
@@ -140,8 +148,9 @@ class LiveWorker:
     transient: tuple[type[Exception], ...] = ()
 
     def __post_init__(self) -> None:
-        self._failures = 0
-        self._error: str | None = None
+        # Apart: a wait shows the database works, not that the provider does.
+        self._provider = _Failures()
+        self._storage = _Failures()
         self._last = WorkerStatus(self.clock(), WorkerState.PAUSED)
 
     def run(self, until: datetime | None = None) -> StopReason:
@@ -166,8 +175,7 @@ class LiveWorker:
             self._stopped()
             return StopReason.INTERRUPTED
         except Exception as error:
-            self._error = neutral_code(error)
-            self._stopped()
+            self._stopped(neutral_code(error))
             raise
         self._stopped()
         return StopReason.DEADLINE
@@ -192,6 +200,8 @@ class LiveWorker:
         )
         action = found.action
         if isinstance(action, Wait):
+            # The turn is complete: the database answered all of it.
+            self._storage = _Failures()
             self._report(self._waiting(found, action))
             self._nap(action.until, until)
             return
@@ -200,7 +210,11 @@ class LiveWorker:
             self._poll()
         elif isinstance(action, (FetchCalendar, CloseDate)):
             self._date(action.day)
-        self._failures, self._error = 0, None
+        self._provider, self._storage = _Failures(), _Failures()
+
+    @property
+    def _error(self) -> str | None:
+        return self._storage.code or self._provider.code
 
     def _status(self, found: Plan, state: WorkerState) -> WorkerStatus:
         return WorkerStatus(
@@ -221,13 +235,15 @@ class LiveWorker:
         self._last = status
         self.schedule.report(status)
 
-    def _stopped(self) -> None:
+    def _stopped(self, error_code: str | None = None) -> None:
         """Best effort: the database may be what failed."""
         with suppress(Exception):
             if self.lock.held():
                 self.schedule.report(
                     WorkerStatus(
-                        self.clock(), WorkerState.STOPPED, error_code=self._error
+                        self.clock(),
+                        WorkerState.STOPPED,
+                        error_code=error_code or self._error,
                     )
                 )
 
@@ -242,16 +258,18 @@ class LiveWorker:
 
     def _survive(self, error: Exception, until: datetime | None) -> None:
         """Back off, keeping the heartbeat, after a failure that may pass."""
-        self._error = neutral_code(error)
-        self._failures += 1
+        code = neutral_code(error)
+        provider = isinstance(error, (ProviderError, *_QUOTA_STOPS))
+        failures = self._provider if provider else self._storage
+        failures.count, failures.code = failures.count + 1, code
         # A quota stop needs no more: the ledger holds it and the plan waits.
         delay = HEARTBEAT
         if not isinstance(error, _QUOTA_STOPS):
-            delay = min(HEARTBEAT * 2 ** min(self._failures - 1, 10), _MAX_BACKOFF)
+            delay = min(HEARTBEAT * 2 ** min(failures.count - 1, 10), _MAX_BACKOFF)
         _log(
             logging.WARNING,
             "turn_failed",
-            error_code=self._error,
+            error_code=code,
             retry_in_seconds=round(delay.total_seconds()),
         )
         wake = self.clock() + delay
@@ -269,7 +287,7 @@ class LiveWorker:
                         ),
                         self._last.interval,
                         self._last.next_poll_at,
-                        self._error,
+                        code,
                     )
                 )
             self._nap(wake, until)

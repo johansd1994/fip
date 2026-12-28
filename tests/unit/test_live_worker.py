@@ -3,6 +3,7 @@
 import logging
 from datetime import UTC, date, datetime, timedelta
 
+from src.application.errors import ProviderUnavailable
 from src.application.live_worker import (
     FeedAnswer,
     LiveWorker,
@@ -145,3 +146,53 @@ def test_the_log_carries_names_and_counts_only(caplog):
     with caplog.at_level(logging.INFO, "src.application.live_worker"):
         worker(fakes).run(NOW + timedelta(seconds=10))
     assert '"event": "fetched"' in caplog.text and "Secreto" not in caplog.text
+
+
+class Down(Exception):
+    pass
+
+
+def backoffs(subject, fakes):
+    """The length of every backoff the worker makes."""
+    waits, survive = [], subject._survive
+
+    def timed(error, until):
+        began = fakes.now
+        survive(error, until)
+        waits.append((fakes.now - began).total_seconds())
+
+    subject._survive = timed
+    return waits
+
+
+def test_a_database_failure_is_forgotten_by_the_next_completed_turn():
+    fakes = Fakes()
+    fakes.answered[NOW.date()] = DateHistory((NOW,))  # nothing left to ask
+    outcomes = iter([Down(), None, Down()])
+
+    def publish():
+        error = next(outcomes, None)
+        if error:
+            raise error
+
+    subject = worker(fakes, transient=(Down,), publish_calendar=publish)
+    waits = backoffs(subject, fakes)
+    subject.run(NOW + timedelta(minutes=5))
+    assert waits == [30, 30]
+    codes = [r.error_code for r in fakes.reports]
+    assert codes[:3] == ["Down", None, "Down"] and set(codes[3:]) == {None}
+
+
+def test_a_provider_failure_is_kept_while_the_worker_only_waits():
+    fakes = Fakes()
+
+    def answer():
+        fakes.answered[NOW.date()] = DateHistory((NOW,))  # the plan now waits
+        raise ProviderUnavailable("synthetic")
+
+    fakes.answer = answer
+    worker(fakes).run(NOW + timedelta(minutes=5))
+    waiting = [r for r in fakes.reports if r.state is WorkerState.PAUSED]
+    assert len(waiting) > 5
+    assert {r.error_code for r in waiting} == {"ProviderUnavailable"}
+    assert fakes.reports[-1].error_code == "ProviderUnavailable"

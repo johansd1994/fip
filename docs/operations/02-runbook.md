@@ -35,13 +35,13 @@ Estado en `metadata.live_worker` (una fila):
 | state | Significado | Acción |
 |---|---|---|
 | active | hay partidos que seguir: consulta o espera la siguiente | ninguna; `next_poll_at` indica cuándo |
-| paused | no hay partidos, o reintenta tras un fallo (`error_code` con su nombre) | sin código, ninguna; con código, revisar red, proveedor o base |
+| paused | no hay partidos, o reintenta tras un fallo pasajero (`error_code` con su nombre) | sin código, ninguna; con código, revisar red, proveedor o base. El código de la base se borra al completar el siguiente turno; el del proveedor, con la siguiente solicitud correcta |
 | no_quota | cupo agotado o bloqueo por 429 | esperar; no cambiar de cuenta |
-| stopped | se detuvo; con `error_code`, por un error que no se arregla solo | `ProviderAuthError`/`ProviderConfigError`: revisar credenciales y configuración |
+| stopped | se detuvo; con `error_code`, por un error que no se arregla solo | `ProviderAuthError`/`ProviderConfigError`: revisar credenciales y configuración; `ProgrammingError`, `IntegrityError` o `DataError`: revisar migraciones (`uv run alembic current`) y datos, y volver a iniciarlo |
 
 `heartbeat_at` avanza al menos cada 30 segundos, también durante las esperas. Si tiene varios minutos de antigüedad y el estado no es `stopped`, el proceso murió (por ejemplo, al cerrar la terminal sin Ctrl+C).
 
-Sólo puede haber un worker por base. El segundo termina con «Ya hay un worker en vivo» y código distinto de cero. El bloqueo pertenece a la conexión: si el proceso muere se libera solo, y si el worker pierde esa conexión (por ejemplo, al reiniciar PostgreSQL) se detiene sin escribir más; hay que volver a iniciarlo. Un partido que desaparece de la respuesta en vivo no se da por terminado: se confirma con el cierre del día. Las fallas pasajeras se reintentan con espera creciente, hasta 15 minutos.
+Sólo puede haber un worker por base. El segundo termina con «Ya hay un worker en vivo» y código distinto de cero. El bloqueo pertenece a la conexión: si el proceso muere se libera solo, y si el worker pierde esa conexión (por ejemplo, al reiniciar PostgreSQL) se detiene sin escribir más; hay que volver a iniciarlo. Un partido que desaparece de la respuesta en vivo no se da por terminado: se confirma con el cierre del día. Las fallas pasajeras (proveedor, o conexión perdida o rechazada de la base) se reintentan con espera creciente, hasta 15 minutos. Cualquier otro error de la base (tabla ausente, restricción, datos) detiene el worker con código distinto de cero, para no gastar cuota en solicitudes que no se pueden guardar.
 
 ### Repetición sintética
 

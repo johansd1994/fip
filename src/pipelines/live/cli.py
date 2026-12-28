@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import math
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -11,7 +12,7 @@ import httpx
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.engine import make_url
-from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy.exc import InterfaceError, OperationalError
 
 from src.adapters.db.live_schedule import PostgresLiveSchedule
 from src.adapters.db.live_store import PostgresLiveStore
@@ -129,7 +130,9 @@ def _work(
         policy=policy,
         clock=clock,
         sleep=sleep,
-        transient=(DBAPIError, OperationalError),
+        # A lost or refused connection may come back. A missing table, a
+        # constraint or bad data would only spend requests: they stop it.
+        transient=(OperationalError, InterfaceError),
     )
     try:
         reason = worker.run(until)
@@ -229,8 +232,8 @@ def main(
     if args.command == "replay":
         if not (database or "").endswith("_test"):
             return _refused()
-        if not args.speed > 0:
-            print_error("--speed debe ser mayor que cero.")
+        if not (math.isfinite(args.speed) and args.speed > 0):
+            print_error("--speed debe ser un número finito y mayor que cero.")
             return EXIT_CONFIG
         return run_with_engine(
             settings,

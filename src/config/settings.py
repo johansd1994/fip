@@ -31,11 +31,16 @@ class Settings(BaseSettings):
     api_football_daily_budget: int = Field(default=90, ge=0, le=100)
     api_football_per_minute_budget: int = Field(default=8, ge=0, le=10)
     # Of the daily budget, what only the live follow-up may spend (ADR 012).
+    # Unset, it shrinks with a budget smaller than itself.
     api_football_live_reserve: int = Field(default=50, ge=0, le=100)
     app_timezone: str = "America/Bogota"
 
     @model_validator(mode="after")
     def _reserve_fits(self):
+        if "api_football_live_reserve" not in self.model_fields_set:
+            self.api_football_live_reserve = min(
+                self.api_football_live_reserve, self.api_football_daily_budget
+            )
         if self.api_football_live_reserve > self.api_football_daily_budget:
             raise ValueError(
                 "api_football_live_reserve exceeds api_football_daily_budget"

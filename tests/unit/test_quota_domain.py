@@ -310,5 +310,27 @@ def test_the_live_reserve_is_a_validated_setting():
     for value in (-1, 91):
         with pytest.raises(ValueError):
             Settings(_env_file=None, api_football_live_reserve=value)
+
+
+@pytest.mark.parametrize("budget,reserve", [(40, 40), (0, 0), (90, 50)])
+def test_an_unset_reserve_follows_a_small_budget(budget, reserve, monkeypatch):
+    monkeypatch.delenv("API_FOOTBALL_LIVE_RESERVE", raising=False)
+    settings = Settings(_env_file=None, api_football_daily_budget=budget)
+    assert settings.api_football_live_reserve == reserve
+
+
+@pytest.mark.parametrize("budget,reserve", [(40, 50), (0, 1), (30, 31)])
+def test_an_explicit_reserve_above_the_budget_is_refused(budget, reserve):
     with pytest.raises(ValueError):
-        Settings(_env_file=None, api_football_daily_budget=40)
+        Settings(
+            _env_file=None,
+            api_football_daily_budget=budget,
+            api_football_live_reserve=reserve,
+        )
+
+
+def test_an_explicit_reserve_within_the_budget_is_kept():
+    settings = Settings(
+        _env_file=None, api_football_daily_budget=40, api_football_live_reserve=10
+    )
+    assert settings.api_football_live_reserve == 10
