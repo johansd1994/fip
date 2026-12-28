@@ -43,6 +43,20 @@ Estado en `metadata.live_worker` (una fila):
 
 Sólo puede haber un worker por base. El segundo termina con «Ya hay un worker en vivo» y código distinto de cero. El bloqueo pertenece a la conexión: si el proceso muere se libera solo, y si el worker pierde esa conexión (por ejemplo, al reiniciar PostgreSQL) se detiene sin escribir más; hay que volver a iniciarlo. Un partido que desaparece de la respuesta en vivo no se da por terminado: se confirma con el cierre del día. Las fallas pasajeras se reintentan con espera creciente, hasta 15 minutos.
 
+### Repetición sintética
+
+Jornada inventada de ocho partidos (goles, gol anulado, roja, tiempo añadido, prórroga y penales, suspensión, respuestas atrasadas y repetidas, caídas del proveedor, 429, respuesta vacía y datos sin eventos). No usa red ni clave. **Sólo se ejecuta en una base cuyo nombre termine en `_test`**; sus datos quedan con el proveedor `synthetic_replay`, para etiquetarlos como «Datos sintéticos».
+
+```bash
+docker compose exec -T postgres createdb -U fip football_replay_test
+export DATABASE_URL=...   # la URL de .env, con la base football_replay_test
+uv run alembic upgrade head
+uv run python -m src.pipelines.live.cli replay --speed 60
+unset DATABASE_URL
+```
+
+`--speed` son los segundos simulados por segundo real: con 60, las cinco horas de la jornada duran unos cinco minutos. Cada ejecución simula una fecha posterior a la anterior, sin mezclarlas.
+
 ## Backup antes de migración (Git Bash)
 Los backups pueden incluir datos con restricciones. Verifica permisos, destino privado, espacio y retención; no subir al Git.
 ```bash

@@ -1,9 +1,9 @@
 # Sprint 09 — Plan de pruebas
-Pruebas previstas, no ejecutadas. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
+Entrega 2 ejecutada; el resto, previsto. Usar fixtures sintéticos y test DB separada; ninguna llamada real sin autorización.
 | Caso | Tipo de comprobación | Pasos / evidencia | Resultado |
 |---|---|---|---|
-| A09-01 | No llamadas fuera de cuota ni jobs duplicados | Simular dos workers, timeout, 429 y budget exhausted; detener sin perder cursor. | PENDING |
-| A09-02 | Recalculo condicionado coherente | Replay gol/VAR/expulsión; timestamps, revision y final 90 válida, no future. | PENDING |
+| A09-01 | No llamadas fuera de cuota ni jobs duplicados | Simular dos workers, timeout, 429 y budget exhausted; detener sin perder cursor. | PASS con proveedor simulado (2026-12-27); real PENDING |
+| A09-02 | Recalculo condicionado coherente | Replay gol/VAR/expulsión; timestamps, revision y final 90 válida, no future. | Estados PASS; recálculo de la predicción PENDING |
 | A09-03 | WS y fallback | Simular gap, reconnect, stale, DB/provider down; REST refetch. | PENDING |
 | A09-04 | Runbook y latencia medidas | p95, timestamps observados, prueba restore local; latencia lesiones desconocida si no observada. | PENDING |
 ## Checks transversales

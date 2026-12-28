@@ -2,7 +2,7 @@
 
 | Requisito | Sprint(s) | Evidencia esperada | Estado |
 |---|---|---|---|
-| RF-01 | 01,09 | coverage manifest, quota tests | S01 completado; S09 pendiente |
+| RF-01 | 01,09 | coverage manifest, quota tests | S01 completado; S09 entrega 2: cuota por propósito y worker en vivo con proveedor simulado ([review](../sprints/09-real-time-analytics/REVIEW.md)) |
 | RF-02 | 01,02,07,09 | fixture/injury revision demos | Pendiente |
 | RF-03 | 02 | migraciones, idempotencia, mapping review | S02 aceptado; mapping entre fuentes en S10 |
 | RF-04 | 03,07,08 | KPI validation + UI screenshots | S07 entrega 1: KPIs de equipo por API ([pruebas S07](../sprints/07-backend-api/TEST-PLAN.md)); entrega 3: métricas de jugador (4 partidos de muestra). S08 entrega 1: indicadores por competición en pantalla ([pruebas S08](../sprints/08-frontend-dashboards/TEST-PLAN.md)); entrega 3: pantallas de equipos y jugadores; entrega 4: cobertura y cuota en pantalla; entrega 5: [capturas](../sprints/08-frontend-dashboards/captures/) con datos sintéticos |

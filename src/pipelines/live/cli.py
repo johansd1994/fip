@@ -5,11 +5,12 @@ import logging
 import sys
 import time
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from pydantic import SecretStr
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, OperationalError
 
 from src.adapters.db.live_schedule import PostgresLiveSchedule
@@ -27,6 +28,10 @@ from src.adapters.providers.api_football import (
 )
 from src.adapters.providers.api_football_fixtures import ApiFootballDateFixtureParser
 from src.adapters.providers.api_football_live import parse_live
+from src.adapters.providers.synthetic_replay import (
+    PROVIDER_NAME as REPLAY_PROVIDER,
+)
+from src.adapters.providers.synthetic_replay import replay_transport
 from src.application.jobs import neutral_code
 from src.application.live_worker import LiveWorker, StopReason
 from src.application.ports import LEDGER_ACCOUNT
@@ -54,6 +59,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("run", help="Consulta el proveedor hasta Ctrl+C.")
+    replay = commands.add_parser(
+        "replay", help="Repite una jornada sintética en una base de pruebas."
+    )
+    replay.add_argument(
+        "--speed",
+        type=float,
+        default=60.0,
+        help="Segundos simulados por segundo real (60 por defecto).",
+    )
     return parser
 
 
@@ -132,6 +146,67 @@ def _work(
     return EXIT_OK
 
 
+def _replay_start(engine: Engine, now: datetime) -> datetime:
+    """Noon of a day after anything replayed before: nothing is mixed."""
+    with engine.connect() as connection:
+        latest = connection.execute(
+            text(
+                "SELECT max(attempted_at) FROM metadata.quota_ledger "
+                "WHERE provider = :provider"
+            ),
+            {"provider": REPLAY_PROVIDER},
+        ).scalar()
+    day = now.date()
+    if latest is not None:
+        day = max(day, latest.date() + timedelta(days=2))
+    return datetime(day.year, day.month, day.day, 12, tzinfo=UTC)
+
+
+def _replay(
+    engine: Engine,
+    settings: Settings,
+    speed: float,
+    clock: Callable[[], datetime] | None,
+    sleep: Callable[[float], None] | None,
+    until: datetime | None,
+) -> int:
+    # The configured name was checked; this is what the server really opened.
+    with engine.connect() as connection:
+        name = connection.execute(text("SELECT current_database()")).scalar_one()
+    if not name.endswith("_test"):
+        return _refused()
+    start = _replay_start(engine, _utc_now())
+    if clock is None or sleep is None:
+        began = time.monotonic()
+
+        def clock() -> datetime:
+            return start + timedelta(seconds=(time.monotonic() - began) * speed)
+
+        def sleep(seconds: float) -> None:
+            time.sleep(seconds / speed)
+
+    else:
+        start = clock()
+    print(f"Datos sintéticos (proveedor {REPLAY_PROVIDER}) en la base {name}.")
+    return _work(
+        engine,
+        settings,
+        REPLAY_PROVIDER,
+        SecretStr("synthetic"),
+        replay_transport(start, clock),
+        clock,
+        sleep,
+        until or start + timedelta(hours=5),
+    )
+
+
+def _refused() -> int:
+    print_error(
+        "La repetición sólo se ejecuta contra una base cuyo nombre termine en _test."
+    )
+    return EXIT_CONFIG
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -141,14 +216,26 @@ def main(
     sleep: Callable[[float], None] | None = None,
     until: datetime | None = None,
 ) -> int:
-    _parser().parse_args(argv)
+    args = _parser().parse_args(argv)
     try:
         settings = settings or get_settings()
+        database = make_url(settings.database_url).database
     except Exception:  # validation errors can echo configured values
         print_error(CONFIG_ERROR)
         return EXIT_CONFIG
     logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("src.application.live_worker").setLevel(logging.INFO)
+
+    if args.command == "replay":
+        if not (database or "").endswith("_test"):
+            return _refused()
+        if not args.speed > 0:
+            print_error("--speed debe ser mayor que cero.")
+            return EXIT_CONFIG
+        return run_with_engine(
+            settings,
+            lambda engine: _replay(engine, settings, args.speed, clock, sleep, until),
+        )
 
     if not settings.live_enabled:
         print_error("El seguimiento en vivo está apagado: define LIVE_ENABLED=true.")

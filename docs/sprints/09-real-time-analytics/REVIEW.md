@@ -1,18 +1,33 @@
 # Sprint 09 — Review
-Estado: PENDIENTE. Esta es una plantilla de ejecución, no evidencia.
+Estado: EN CURSO. Sólo la entrega 2 tiene evidencia; ninguna solicitud real.
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
-| A09-01 | Por registrar | PENDING |
-| A09-02 | Por registrar | PENDING |
+| A09-01 | Entrega 2, con proveedor simulado | PARCIAL: falta uso real |
+| A09-02 | Estados, correcciones y rojas de la repetición sintética | PARCIAL: falta la predicción |
 | A09-03 | Por registrar | PENDING |
 | A09-04 | Por registrar | PENDING |
 ## Implementación y cambios
-Pendiente. Registrar commits (si existen), archivos y ADR actualizados.
+Entrega 2, en commits locales (b0246f8 diseño, b128a18 cuota y estados, feb887a worker, y el que añade la repetición sintética): cuota por propósito (50 en vivo, 40 general), migración 0014, lectura de `live=` y `date=`, planificador puro, worker único (`python -m src.pipelines.live.cli run`, apagado por defecto) y repetición sintética (`replay`, sólo en bases `_test`). Decisión en el [ADR 012](../../adr/012-live-worker.md).
 ## Pruebas y demo
-Pendiente. Incluir comandos, salidas, métricas/capturas cuando apliquen, omisiones y motivo.
+Entrega 2, 2026-12-27, equipo local:
+
+- `pytest tests/unit`: 1.115 pasan. `pytest -m integration tests/integration`: 390 pasan, en cuatro bases de prueba. Ruff, Black y mypy sin errores.
+- Seis fallos introducidos en copias aisladas sobre cuota, orden de las observaciones, rojas desconocidas y goles anulados: en las tres copias fallaron pruebas.
+- `replay --speed 300` con reloj real: 38 solicitudes en vivo (33 correctas, 2 errores HTTP, 1 límite, 2 sin respuesta) y 2 generales. Los ocho partidos terminaron en el estado previsto y un gol quedó marcado como corregido.
+- Un segundo worker lanzado a la vez terminó con código 1. `replay` contra la base principal y `run` sin habilitar terminaron con código 2, sin consultar.
+
+Los commits de cuota y de worker se probaron además por separado: 1.081 y 1.115 unitarias, 353 y 374 de integración.
+
+Sin ejecutar: solicitudes reales, `run` contra el proveedor, Ctrl+C en una terminal y la migración 0014 en la base principal.
 ## Documentación y diseño
 Pendiente. Enlazar los documentos que se actualizaron y verificar trazabilidad.
 ## Riesgos, deuda y acciones
-Pendiente.
+- La base principal está en la migración 0012. La ingesta con el código nuevo falla hasta aplicar 0013 y 0014 (con respaldo y autorización).
+- La forma de los eventos en la respuesta en vivo no está confirmada con el proveedor.
+- Nada impide todavía que 2026/27 pase a ser la temporada por defecto cuando el worker guarde datos reales. Resolver antes de activarlo.
+- `GET /data/quota` muestra el saldo global: puede quedar saldo aunque el cupo general esté agotado.
+- Un partido añadido después de consultar el calendario del día no se sigue.
+- Si PostgreSQL se reinicia, el worker termina y hay que volver a iniciarlo.
+- Falta añadir `LIVE_ENABLED` y `API_FOOTBALL_LIVE_RESERVE` a `.env.example`.
 ## Aceptación
 Pendiente de revisión del usuario; no se autoriza el siguiente sprint automáticamente.
