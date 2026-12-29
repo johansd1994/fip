@@ -75,6 +75,59 @@ def sheets_table(path, *rows):
     return path
 
 
+_PLAYED = (
+    "minutes_played goals assists own_goals shots shots_on_target key_passes "
+    "fouls_committed fouls_suffered yellow_cards red_cards saves goals_conceded "
+    "shots_faced offsides appeared came_on"
+).split()
+
+
+def line(match_id, team, player, *, started=1, position="CM", shirt=None, **values):
+    """A player of a sheet. Statistics default to zero, saves to unknown."""
+    stats = dict.fromkeys(_PLAYED, 0) | {
+        "minutes_played": 90 if started else 0,
+        "saves": None,
+        "appeared": 0 if started else values.get("came_on", 0),
+    }
+    return (
+        {
+            "match_id": match_id,
+            "team_id": team,
+            "player_id": player,
+            "started": started,
+            "position_code": position,
+            "shirt_number": shirt,
+            "minute_on": None,
+        }
+        | stats
+        | values
+    )
+
+
+def sheet_tables(path, lines, formations=()):
+    """formations: (match, team, formation)."""
+    listed = (
+        "match_id team_id player_id started position_code shirt_number minute_on "
+        "minutes_played"
+    ).split()
+    counted = ["match_id", "team_id", "player_id", *_PLAYED]
+    db = sqlite3.connect(path)
+    for table, columns in (
+        ("match_players", listed),
+        ("player_match_statistics", counted),
+    ):
+        db.execute(f"CREATE TABLE {table} ({', '.join(columns)})")
+        db.executemany(
+            f"INSERT INTO {table} VALUES ({', '.join('?' * len(columns))})",
+            [[row[c] for c in columns] for row in lines],
+        )
+    db.execute("CREATE TABLE match_team_sheets (match_id, team_id, formation)")
+    db.executemany("INSERT INTO match_team_sheets VALUES (?, ?, ?)", formations)
+    db.commit()
+    db.close()
+    return path
+
+
 def players_database(path, players, merges=()):
     """players: (id, name, short name)."""
     db = sqlite3.connect(path)

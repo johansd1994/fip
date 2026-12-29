@@ -177,6 +177,47 @@ class PostgresRawPayloadStore:
             self._restore_interrupted(connection, observation)
         return True
 
+    def save_all(self, run_id: UUID, payloads: list[RawPayload]) -> None:
+        """Bulk save of one provider's payloads observed now.
+
+        For a caller that already holds a lock against other writers of these
+        requests, gives only content that differs from their latest payload and
+        observes nothing older than what is stored: none of the checks of save()
+        apply, and thousands of them in one transaction would not finish.
+        """
+        rows = []
+        for payload in payloads:
+            content = canonical_json(payload.response)
+            rows.append(
+                {
+                    "payload_id": uuid4(),
+                    "run_id": run_id,
+                    "provider": payload.provider,
+                    "endpoint": payload.endpoint,
+                    "params": canonical_json(dict(payload.params)),
+                    "observed_at": payload.observed_at,
+                    "source": payload.source.value,
+                    "sha256": hashlib.sha256(content.encode()).hexdigest(),
+                    "results": payload.results,
+                    "content": content,
+                }
+            )
+        if not rows:
+            return
+        with self._engine.begin() as connection:
+            for statement in (
+                "INSERT INTO bronze.raw_observations (provider, endpoint, "
+                "canonical_params, observed_at, sha256, run_id) VALUES "
+                "(:provider, :endpoint, CAST(:params AS jsonb), :observed_at, "
+                ":sha256, :run_id)",
+                "INSERT INTO bronze.raw_payloads (payload_id, run_id, provider, "
+                "endpoint, canonical_params, observed_at, source, sha256, "
+                "results, payload) VALUES (:payload_id, :run_id, :provider, "
+                ":endpoint, CAST(:params AS jsonb), :observed_at, :source, "
+                ":sha256, :results, CAST(:content AS jsonb))",
+            ):
+                connection.execute(text(statement), rows)
+
     def _restore_interrupted(
         self, connection: Connection, late: dict[str, Any]
     ) -> None:

@@ -53,11 +53,16 @@ def csv_bytes(rows, columns=COLUMNS):
     return out.getvalue().encode("utf-8")
 
 
-def config_text():
+PLAYERS_URL = BASE.replace("results_2627", "players_2627")
+
+
+def config_text(players=False):
     folders = ", ".join(f"{name}: {league}" for name, league in FOLDERS.items())
     return (
         f"open_matchday: {{url: '{BASE}', latest: '{LATEST}', season: 2026, "
-        f"folders: {{{folders}}}}}\n"
+        f"folders: {{{folders}}}"
+        + (f", players: '{PLAYERS_URL}'" if players else "")
+        + "}\n"
     )
 
 
@@ -69,7 +74,8 @@ def server(files, commit=COMMIT, requests=None):
             requests.append(request)
         if request.url.host == "api.github.com":
             return httpx.Response(200, json={"sha": commit})
-        found = files.get(request.url.path.split("/")[-2])
+        folder, name = request.url.path.split("/")[-2:]
+        found = files.get(f"{folder}/players" if "players" in name else folder)
         if found is None:
             return httpx.Response(404)
         return httpx.Response(200, content=found)

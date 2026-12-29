@@ -19,6 +19,13 @@ from src.adapters.db.dataset_import import (
     refuse_pending_calendars,
 )
 from src.adapters.db.result_import import ResultReport, Results, import_results
+from src.adapters.db.sheet_import import (
+    SEASONS,
+    FootyData,
+    SheetReport,
+    import_sheets,
+    unlink_player,
+)
 from src.adapters.db.silver_store import PostgresSilverStore
 from src.adapters.providers.api_football_fixtures import (
     ApiFootballDateFixtureParser,
@@ -37,6 +44,7 @@ from src.adapters.providers.dataset_files import (
 from src.adapters.providers.eleven_footy import (
     read_matches,
     read_players,
+    read_sheet_details,
     read_sheets,
 )
 from src.adapters.providers.open_matchday import read_results
@@ -64,6 +72,7 @@ from src.pipelines.datasets.player_links import (
     SAMPLE_DIR,
     FootySources,
     report_links,
+    stored_links,
 )
 
 # Far above the pinned files: they only stop a runaway answer.
@@ -99,6 +108,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     links.add_argument("--seed", type=int, default=1)
     links.add_argument("--output", type=Path, help="Archivo de la muestra.")
+    sheets = commands.add_parser(
+        "import-players", help="Simula la importación de jugadores y planillas."
+    )
+    sheets.add_argument("--apply", action="store_true", help="Escribe en la base.")
+    unlink = commands.add_parser(
+        "unlink-player", help="Simula deshacer el vínculo de un jugador."
+    )
+    unlink.add_argument("--player-id", type=_at_least_one, required=True)
+    unlink.add_argument("--apply", action="store_true", help="Escribe en la base.")
     return parser
 
 
@@ -157,14 +175,13 @@ def _refresh(
         directory = root / _DAILY / commit
         recorded = {e["name"]: e["sha256"] for e in manifest_entries(directory)}
         arrived: dict[str, str] = {}
-        for folder in source.folders:
-            name = f"{folder}.csv"
+        for name, url in source.files(commit).items():
             expected = recorded.get(name)
             if expected is not None and is_intact(directory / name, expected):
                 continue
             try:
                 arrived[name] = download(
-                    source.url(commit, folder),
+                    url,
                     directory / name,
                     expected,
                     _MAX_DOWNLOAD,
@@ -387,6 +404,75 @@ def _link_players(
     return EXIT_OK
 
 
+def _footy_data(datasets: Datasets, root: Path) -> tuple[FootyData, FootySources]:
+    """What is imported, and what the link rule reads (earlier seasons too)."""
+    footy = datasets.eleven_footy
+    if footy.players is None:
+        raise DatasetError("falta players en configs/datasets.yaml")
+    _verify(footy, footy.downloads, root)
+    matches: dict = {}
+    sheets = []
+    details: dict = {}
+    for file in footy.files:
+        with _unpacked(footy, file, root) as path:
+            found = read_matches(path)
+            matches |= found
+            sheets += read_sheets(path, {str(season) for _, season in found})
+            details |= read_sheet_details(path, SEASONS)
+    with _unpacked(footy, footy.players, root) as path:
+        wanted = {s.player_id for s in sheets}
+        wanted |= {p["player_id"] for rows in details.values() for p in rows}
+        names, merges = read_players(path, wanted)
+    full = {player_id: name for player_id, (name, _) in names.items()}
+    return (
+        FootyData(matches, details, full, merges, str(footy.version)),
+        FootySources(matches, sheets, names, merges),
+    )
+
+
+def _print_sheets(report: SheetReport, apply: bool) -> None:
+    if not apply:
+        print("Simulación: no se escribió nada. Usa --apply para importar.")
+    for (competition, season), tally in report.tallies.items():
+        rules = ", ".join(f"{k}: {n}" for k, n in sorted(tally.quarantined.items()))
+        print(
+            f"{competition} {season}: {tally.matches} partidos con "
+            f"planilla; jugadores vinculados {len(tally.linked)}, nuevos "
+            f"{len(tally.new)}, dudosos {len(tally.doubtful)}; filas de "
+            f"estadística {tally.statistics}; goles que no cuadran: "
+            f"{tally.goal_mismatches}; cuarentena: {rules or 'ninguna'}."
+        )
+
+
+def _import_players(engine: Engine, datasets: Datasets, root: Path, apply: bool) -> int:
+    try:
+        footy, sources = _footy_data(datasets, root)
+        report = import_sheets(
+            engine,
+            footy,
+            datasets.leagues,
+            lambda connection: stored_links(connection, sources, datasets.leagues),
+            datetime.now(UTC),
+            apply=apply,
+        )
+    except DatasetError as error:
+        print_error(f"No se importó: {error}.")
+        return EXIT_FAILED
+    _print_sheets(report, apply)
+    return EXIT_OK
+
+
+def _unlink(engine: Engine, player_id: int, apply: bool) -> int:
+    new, moved = unlink_player(engine, player_id, apply=apply)
+    if not moved:
+        print(f"El jugador {player_id} no tiene vínculos que deshacer.")
+    elif apply:
+        print(f"Separados {moved} identificadores en el jugador nuevo {new}.")
+    else:
+        print(f"Simulación: se separarían {moved} identificadores. Usa --apply.")
+    return EXIT_OK
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -423,7 +509,15 @@ def main(
             settings,
             lambda engine: _link_players(engine, datasets, external, args),
         )
-    action = _import if args.command == "import" else _import_results
+    if args.command == "unlink-player":
+        return run_with_engine(
+            settings, lambda engine: _unlink(engine, args.player_id, args.apply)
+        )
+    action = {
+        "import": _import,
+        "import-results": _import_results,
+        "import-players": _import_players,
+    }[args.command]
     return run_with_engine(
         settings, lambda engine: action(engine, datasets, external, args.apply)
     )

@@ -177,6 +177,38 @@ Archivos de resultados del commit `78c68c6`, comparados con la base principal en
 ### Carga de C1 en la base principal (2026-12-29)
 Con respaldo restaurado y comparado antes: 326 resultados nuevos, 644 ya iguales, ninguna discrepancia y 12 filas repetidas de copas en cuarentena. Las temporadas 2022/23 a 2025/26, las features y las predicciones quedaron idénticas. Sin partidos duplicados ni pendientes anteriores a ese día.
 
+### Ensayo de la entrega B2, datos (2026-12-29)
+`import-players` en una copia nueva de la base principal (`football_players_rehearsal_test`), con los archivos fijados de 11footy. La base principal no se cargó.
+
+Alcance de esta parte: sólo 11footy. Los jugadores de Open Matchday quedan para una entrega aparte, para no superar el tamaño de revisión; `refresh` ya baja y fija sus archivos. El equipo actual y las pantallas tampoco están incluidos.
+
+| Medida | Resultado |
+|---|---|
+| Partidos con planilla | 3.116 (2.303 de 2025/26 y 813 de 2026/27) |
+| Jugadores de API-Football vinculados | 2.440 de 2.723 |
+| Jugadores nuevos | 6.337 |
+| Vinculados que pasan de inicial a nombre completo | 2.171 |
+| Revisiones de jugadores abiertas por duda | 30 |
+| Cuarentena | 3: `DQ_FIXTURE_MATCH` 1 y `DQ_UNPLAYED` 1 en Ligue 1, `DQ_BOTH_TEAMS` 1 en Serie A |
+| Partidos con dos proveedores, jugadores repetidos o en dos equipos | 0 |
+| Resultados, partidos, features, métricas y predicciones | Idénticos a los de antes de importar |
+| Segunda importación | Ningún cambio en ninguna tabla |
+| Participantes por equipo y partido | De 11 a 17; 135 con 17 (seis cambios) |
+| Goles de jugadores más autogoles contra el marcador | 7 no cuadran de 2.960 partidos con dato de goles; 156 sin dato (140 de clasificación europea 2025 con goles en el marcador) |
+| Tiempo | Unos 2 minutos la simulación y la carga; 40 segundos la repetición |
+| Lista de jugadores sin búsqueda | Unos 2,4 s en la copia; antes de importar no se midió |
+
+Ceros que no son datos:
+- `shots_faced` vale 0 en todos los partidos: la fuente no lo recoge y no se importa.
+- Si un equipo suma 0 tiros, 0 faltas cometidas y 0 recibidas en un partido, quedan desconocidos sus tiros, tiros a puerta, faltas, pases clave, fueras de juego y paradas. Pasa en 196 equipos-partido de clasificación europea 2026. Sus goles, asistencias, autogoles, goles encajados y tarjetas sí se conservan: en los 98 partidos el máximo de goles encajados coincide con el marcador, y los goles cuadran en 87 de los 89 con goles.
+- En las copas europeas `key_passes` viene vacío: no tiene filas.
+- No hay otra estadística en 0 en toda una competición y temporada.
+
+Nombres y cobertura:
+- Un jugador vinculado cuyo nombre guardado lleva inicial se muestra con el nombre completo de 11footy; se puede buscar por los dos y `unlink-player` lo revierte. También cambia en las respuestas de 2022-2024.
+- Los 7 partidos que no cuadran se dejan como los trae la fuente; el comando informa cuántos son.
+- Sólo quienes jugaron tienen estadísticas. En las copas europeas 11footy trae suplentes que entraron sin fila de estadística: quedan sin datos, no en cero.
+
 ## Pruebas
 - Lectores con archivos sintéticos: columnas faltantes, vacíos, prórroga, penales, partido suspendido y archivo alterado.
 - Emparejamiento: homónimos, cambio de club a mitad de temporada, partido aplazado y dos cruces iguales en una copa.

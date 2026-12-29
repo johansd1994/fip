@@ -151,6 +151,92 @@ def read_sheets(path: Path, seasons: Collection[str]) -> list[SheetEntry]:
             raise DatasetError(f"{path.name}: planillas con valores raros") from None
 
 
+_DETAIL_COLUMNS = {
+    **_SHEET_COLUMNS,
+    "match_players": (
+        *_SHEET_COLUMNS["match_players"],
+        "position_code",
+        "shirt_number",
+    ),
+    "player_match_statistics": (
+        "match_id",
+        "team_id",
+        "player_id",
+        "minutes_played",
+        "goals",
+        "assists",
+        "own_goals",
+        "shots",
+        "shots_on_target",
+        "key_passes",
+        "fouls_committed",
+        "fouls_suffered",
+        "yellow_cards",
+        "red_cards",
+        "saves",
+        "goals_conceded",
+        "offsides",
+        "appeared",
+        "came_on",
+    ),
+    "match_team_sheets": ("match_id", "team_id", "formation"),
+}
+# The statistics kept. xG, big chances and event counts are never read.
+_COUNTS = _DETAIL_COLUMNS["player_match_statistics"][4:-2]
+_DETAILS = (
+    "SELECT p.match_id, s.season, p.team_id, p.player_id, p.started, p.minute_on, "
+    "p.position_code, p.shirt_number, p.minutes_played AS sheet_minutes, "
+    "t.minutes_played, t.appeared, t.came_on, f.formation, "
+    f"{', '.join(f't.{c}' for c in _COUNTS)} "
+    "FROM match_players p JOIN matches m USING (match_id) "
+    "JOIN seasons s USING (season_id) "
+    "LEFT JOIN player_match_statistics t USING (match_id, team_id, player_id) "
+    "LEFT JOIN match_team_sheets f USING (match_id, team_id) "
+    "ORDER BY p.match_id, p.team_id, p.player_id"
+)
+
+
+def _count(value: Any) -> int | None:
+    if value is None or (type(value) is int and value >= 0):
+        return value
+    raise ValueError("not a count")
+
+
+def _detail(row: sqlite3.Row) -> dict[str, Any]:
+    minutes = row["minutes_played"]
+    if minutes is None:
+        minutes = row["sheet_minutes"]
+    position = row["position_code"]
+    return {
+        "team_id": int(row["team_id"]),
+        "player_id": int(row["player_id"]),
+        "started": row["started"] == 1,
+        # "SUB" says they were on the bench, not where they play.
+        "position": None if position in (None, "SUB") else str(position),
+        "shirt_number": _count(row["shirt_number"]),
+        "formation": None if row["formation"] is None else str(row["formation"]),
+        "appeared": 1 in (row["started"], row["appeared"], row["came_on"])
+        or row["minute_on"] is not None,
+        "minutes": _count(minutes),
+        **{name: _count(row[name]) for name in _COUNTS},
+    }
+
+
+def read_sheet_details(
+    path: Path, seasons: Collection[str]
+) -> dict[int, list[dict[str, Any]]]:
+    """Every player of each team sheet of these seasons, by match id."""
+    with _database(path, _DETAIL_COLUMNS) as database:
+        found: dict[int, list[dict[str, Any]]] = {}
+        try:
+            for row in database.execute(_DETAILS):
+                if str(row["season"]) in seasons:
+                    found.setdefault(int(row["match_id"]), []).append(_detail(row))
+        except (TypeError, ValueError):
+            raise DatasetError(f"{path.name}: planillas con valores raros") from None
+        return found
+
+
 _PLAYER_COLUMNS = {
     "players": ("player_id", "name", "short_name"),
     "player_merges": ("retired_id", "kept_id"),

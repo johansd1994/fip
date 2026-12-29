@@ -24,6 +24,7 @@ openfootball:
 # Rebuilt daily, so nothing is pinned: `refresh` records the commit and hashes.
 open_matchday:
   url: https://raw.githubusercontent.com/oladeeayo/open-matchday/{commit}/data/{folder}/results_2627.csv
+  players: https://raw.githubusercontent.com/oladeeayo/open-matchday/{commit}/data/{folder}/players_2627.csv
   latest: https://api.github.com/repos/oladeeayo/open-matchday/commits/master
   season: 2026
   # Folder of the source to API-Football league id.

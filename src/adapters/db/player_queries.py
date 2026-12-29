@@ -21,8 +21,8 @@ _FOUND = """
 # Events are left out: every match with events has lineups, and the team of an
 # own goal is not necessarily the team of its player.
 _SOURCES = (
-    "silver.current_player_statistics",
-    "silver.current_fixture_lineups",
+    "silver.preferred_player_statistics",
+    "silver.preferred_fixture_lineups",
     "silver.current_injury_observations",
 )
 
@@ -61,7 +61,7 @@ ORDER BY s.player_id, t.name, t.team_id
 
 _MATCHES = """
 SELECT player_id, count(DISTINCT fixture_id)
-FROM silver.current_player_statistics
+FROM silver.preferred_player_statistics
 WHERE player_id = ANY(:players)
 GROUP BY player_id
 """

@@ -1,7 +1,7 @@
 """Stored match detail and player statistics from silver."""
 
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 
 from sqlalchemy import Connection, Engine, RowMapping, text
@@ -130,23 +130,24 @@ _OF_MATCH = """
 
 _WITH_PLAYER = f"""
     {_OF_MATCH} AND f.fixture_id IN (
-        SELECT fixture_id FROM silver.current_player_statistics
+        SELECT fixture_id FROM silver.preferred_player_statistics
         WHERE player_id = :player)
 """
 
 _PLAYER_STATS = f"""
-SELECT o.fixture_id, o.stat_code, o.value, o.unit
+SELECT o.fixture_id, o.stat_code, o.value, o.unit, o.provider
 FROM {FIXTURE_ROWS}
-JOIN silver.current_player_statistics o ON o.fixture_id = f.fixture_id
+JOIN silver.preferred_player_statistics o ON o.fixture_id = f.fixture_id
 WHERE o.player_id = :player AND {_OF_MATCH}
 ORDER BY o.fixture_id, o.stat_code
 """
 
 _COLLECTED = f"""
 SELECT count(*) FROM {FIXTURE_ROWS}
-JOIN silver.current_snapshots c
-    ON c.fixture_id = f.fixture_id AND c.kind = 'players'
-WHERE {_OF_MATCH}
+WHERE EXISTS (
+        SELECT 1 FROM silver.current_snapshots c
+        WHERE c.fixture_id = f.fixture_id AND c.kind = 'players')
+    AND {_OF_MATCH}
 """
 
 
@@ -213,11 +214,14 @@ class PostgresMatchQueries:
             rows = connection.execute(text(_PLAYER_STATS), params).all()
             collected = connection.execute(text(_COLLECTED), params).scalar_one()
             scope = read_scope(connection, _WITH_PLAYER, params)
+        # A match and its statistics may come from different providers.
+        sources = {*scope.sources, *(row.provider for row in rows)}
+        scope = replace(scope, sources=tuple(sorted(sources)))
         return PlayerStats(
             Ref(player_id, name),
             tuple(
-                PlayerStat(fixture_id, code, _number(value), unit)
-                for fixture_id, code, value, unit in rows
+                PlayerStat(row.fixture_id, row.stat_code, _number(row.value), row.unit)
+                for row in rows
             ),
             collected,
             scope,

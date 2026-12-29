@@ -378,12 +378,22 @@ class PostgresSnapshotStore(PayloadStore):
             "team_id",
             *table.columns,
         )
-        execute_many(
+        self._insert_rows(
             connection,
-            insert(table.name, columns),
+            table.name,
+            columns,
             [{**record, "snapshot_id": snapshot_id} for record in records],
         )
         return len(records)
+
+    def _insert_rows(
+        self,
+        connection: Connection,
+        table: str,
+        columns: tuple[str, ...],
+        records: list[dict[str, Any]],
+    ) -> None:
+        execute_many(connection, insert(table, columns), records)
 
     def _publish_coverage(
         self,

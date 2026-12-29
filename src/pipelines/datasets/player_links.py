@@ -3,7 +3,7 @@
 import random
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -196,6 +196,17 @@ def _print(result: LinkResult) -> None:
     print(f"Sin vínculo por motivo: {_listed(reasons)}.")
     print(f"Vinculados sin ninguna baja que comprobar: {unchecked}.")
     print(f"Equipos vinculados sólo en memoria: {result.calendar_teams}.")
+
+
+def stored_links(
+    connection: Connection, sources: FootySources, codes: Mapping[str, int]
+) -> list[Decision]:
+    """The reviewed link rule over the stored players, with the sheets of the
+    seasons they were seen in."""
+    players = existing_players(connection)
+    seasons = _seasons(players)
+    seen = [s for s in sources.sheets if s.season in seasons]
+    return _link(connection, players, replace(sources, sheets=seen), codes).decisions
 
 
 def report_links(

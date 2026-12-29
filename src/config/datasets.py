@@ -52,9 +52,22 @@ class DailyDataset:
     latest_url: str
     season: int
     folders: dict[str, int]  # folder of the source to API-Football league id
+    players_template: str | None = None
 
     def url(self, commit: str, folder: str) -> str:
         return self.url_template.format(commit=commit, folder=folder)
+
+    def files(self, commit: str) -> dict[str, str]:
+        """Name of each file of a commit to its URL."""
+        found = {f"{f}.csv": self.url(commit, f) for f in self.folders}
+        if self.players_template is not None:
+            found |= {
+                f"{f}_players.csv": self.players_template.format(
+                    commit=commit, folder=f
+                )
+                for f in self.folders
+            }
+        return found
 
 
 @dataclass(frozen=True)
@@ -85,7 +98,13 @@ def _daily(entry: dict[str, Any]) -> DailyDataset:
     # They name local files and parts of a URL.
     if not all(re.fullmatch(r"[A-Za-z0-9_-]+", name) for name in folders):
         raise ValueError("folder name")
-    return DailyDataset(entry["url"], entry["latest"], int(entry["season"]), folders)
+    return DailyDataset(
+        entry["url"],
+        entry["latest"],
+        int(entry["season"]),
+        folders,
+        entry.get("players"),
+    )
 
 
 def load_datasets(path: Path = DATASETS_PATH) -> Datasets:
