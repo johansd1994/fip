@@ -1,0 +1,25 @@
+# Pinned files of the season datasets (ADR 013). Nothing else is accepted.
+eleven_footy:
+  version: 11footy-2026-11-10
+  url: https://github.com/fm-devlab/11footy-dataset/releases/download/{version}/{name}
+  files:
+    england.premier-league.db.xz: {sha256: a74e735c01a0f6da9b871ade0031573e212ba7f8be0698b29d240921aea0485f}
+    spain.la-liga.db.xz: {sha256: 37337e1195a178c6732775551eefa9ef9f875ceb7fd8fa91ac31174655501d49}
+    italy.serie-a.db.xz: {sha256: bf9179e4ecb44afeea7c434c938730cf5aa714d17286996bafb4ddbe2fcfb09a}
+    germany.bundesliga.db.xz: {sha256: 0ad4307cf2e143ac47347fd3544f6b1384d7db78f4ad725828b6e4e4c7f037f0}
+    france.ligue-1.db.xz: {sha256: d468fb2366677bf48fbbb7e223d84eb7efb0608cb68a6676b641459befb0027a}
+    european-cups.champions-league.db.xz: {sha256: 6656b60db1548730a751eb9aa21de7950ed2d8822b6b1d0efb2c223e85b044d3}
+    european-cups.europa-league.db.xz: {sha256: 5f7cd8dd5e2b6da919b9b0bdecd25b523851a84ad0850f5c3ca02daa4aeea9c0}
+openfootball:
+  version: d2e7f3a19cc33c927bc094a6206e6251475cfa20  # commit
+  url: https://raw.githubusercontent.com/openfootball/football.json/{version}/2025-26/{name}
+  files:
+    en.1.json: {sha256: d6070bdf731546ccf97767f062e8af4bd26dd309dee69f6092025bf9c78f43c1, competition: PL}
+    es.1.json: {sha256: b40397d8e62c640138548d57a1a9f76150549213d2a07fcbbb90ed0eabc6ccea, competition: LL}
+    it.1.json: {sha256: 28f7773dea86345aeb0cbb4aff2f90231033f7ed855219e70fdd1cf45d4d7e7f, competition: SA}
+    de.1.json: {sha256: 17d0999db6281e6365823acdbce41a4f01dd469eac63e1f897e4e47c02906672, competition: BL}
+    fr.1.json: {sha256: 3e9403445dd96f4bb7f740de22d4ea7e3ea7d640777a12eab621ae4d4dbf3bc7, competition: L1}
+# Reviewed by hand (11footy id: API-Football id): too few shared matches.
+teams: {10: 175, 758: 1660, 35: 2273}
+# 11footy competition code to API-Football league id.
+leagues: {PL: 39, LL: 140, SA: 135, BL: 78, L1: 61, CL: 2, CLQ: 2, EL: 3, ELQ: 3}
