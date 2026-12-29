@@ -16,7 +16,10 @@ from src.adapters.providers.api_football_details import (
     DETAIL_PARSERS,
     ApiFootballInjuryParser,
 )
-from src.adapters.providers.api_football_fixtures import ApiFootballFixtureParser
+from src.adapters.providers.api_football_fixtures import (
+    ApiFootballDateFixtureParser,
+    ApiFootballFixtureParser,
+)
 from src.application.ports import RowParserPort, SilverStorePort
 from src.application.transform import TransformPayloads
 from src.config.settings import Settings, get_settings
@@ -47,7 +50,7 @@ def _steps() -> dict[str, _Step]:
             "Publica en silver los calendarios.",
             "Calendarios",
             PostgresSilverStore,
-            (ApiFootballFixtureParser(),),
+            (ApiFootballFixtureParser(), ApiFootballDateFixtureParser()),
             "Partidos creados",
             "Revisiones agregadas",
         ),

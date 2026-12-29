@@ -57,6 +57,21 @@ unset DATABASE_URL
 
 `--speed` son los segundos simulados por segundo real: con 60, las cinco horas de la jornada duran unos cinco minutos. Cada ejecución simula una fecha posterior a la anterior, sin mezclarlas.
 
+## Conjuntos de datos de temporadas (ADR 013)
+
+Requiere la migración 0015. Las versiones y los SHA-256 están en `configs/datasets.yaml`, incluido el commit de openfootball.
+
+```bash
+uv run python -m src.pipelines.datasets.cli download          # a data/external/, con manifiesto
+uv run python -m src.pipelines.datasets.cli import            # simulación: no escribe
+uv run python -m src.pipelines.datasets.cli import --apply
+uv run python -m src.pipelines.transformation.cli metrics
+```
+
+`teams` en ese archivo son parejas revisadas a mano (ID de 11footy: ID de API-Football) para equipos con pocos partidos comunes. Antes de aplicar, revisa «Posibles duplicados» en la simulación; sólo detecta nombres iguales.
+
+La importación se niega si hay calendarios de API-Football pendientes (`transformation.cli fixtures`) o si un archivo falta o está alterado. Es una sola transacción. Haz un respaldo y ensaya en una copia antes de la base principal. Las filas en cuarentena por equipo, partido o liga se reintentan al volver a publicar los calendarios una vez creados los vínculos.
+
 ## Backup antes de migración (Git Bash)
 Los backups pueden incluir datos con restricciones. Verifica permisos, destino privado, espacio y retención; no subir al Git.
 ```bash
