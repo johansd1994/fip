@@ -1,13 +1,14 @@
 """The calculation over synthetic data: no database."""
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 
 from src.application.model_registry import RegistryError
 from src.ml.evaluation.walk import default_models
 from src.pipelines.models import upcoming
+from src.pipelines.models.upcoming_report import describe_upcoming
 from tests.upcoming_rows import (
     CHAMPION,
     GOALS,
@@ -111,6 +112,46 @@ def test_matches_that_must_not_be_predicted_are_reported():
         (third.fixture_id, "has_result"),
     }
     assert {r.fixture_id for r in result.rows} == {c.fixture_id for c in rest}
+
+
+def test_a_match_outside_the_fitted_data_is_reported():
+    found = inputs()
+    missing, *rest = found.candidates
+    requests = tuple(r for r in found.requests if r.fixture_id != missing.fixture_id)
+    result = computed(replace(found, requests=requests))
+    assert [(s.fixture_id, s.reason) for s in result.skipped] == [
+        (missing.fixture_id, "not_in_fit_data")
+    ]
+    assert {r.fixture_id for r in result.rows} == {c.fixture_id for c in rest}
+    assert set(result.matches) == {c.fixture_id for c in rest}
+
+
+def test_no_match_in_the_fitted_data_is_an_empty_result():
+    found = inputs()
+    ahead = {c.fixture_id for c in found.candidates}
+    requests = tuple(r for r in found.requests if r.fixture_id not in ahead)
+    result = computed(replace(found, requests=requests))
+    assert result.rows == () and result.matches == {}
+    assert {s.fixture_id for s in result.skipped} == ahead
+
+
+def test_the_report_does_not_say_there_are_no_matches_when_all_are_refused():
+    result = computed()
+    refused = {r.fixture_id: "rescheduled" for r in result.rows}
+    printed = describe_upcoming(
+        result, refused, write=True, zone=UTC, source_sha256="0" * 64
+    )
+    assert "No hay partidos" not in printed
+    assert "No se guardó ninguno de los partidos calculados." in printed
+    assert "Guardados: 0 partidos (0 filas)." in printed
+    empty = describe_upcoming(
+        computed(replace(inputs(), candidates=())),
+        {},
+        write=True,
+        zone=UTC,
+        source_sha256="0" * 64,
+    )
+    assert "No hay partidos que predecir en los próximos 7 días." in empty
 
 
 def test_a_new_team_is_predicted_with_a_warning():

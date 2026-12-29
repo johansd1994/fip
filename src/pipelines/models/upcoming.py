@@ -268,17 +268,19 @@ def _sorted_out(
             predicted[found.fixture_id] = found
         else:
             detail = found.status if reason == "not_scheduled" else ""
-            skipped.append(
-                Skipped(
-                    found.fixture_id,
-                    found.home_name,
-                    found.away_name,
-                    found.kickoff,
-                    reason,
-                    detail,
-                )
-            )
+            skipped.append(_skipped(found, reason, detail))
     return predicted, skipped
+
+
+def _skipped(match: UpcomingCandidate, reason: str, detail: str = "") -> Skipped:
+    return Skipped(
+        match.fixture_id,
+        match.home_name,
+        match.away_name,
+        match.kickoff,
+        reason,
+        detail,
+    )
 
 
 def compute(inputs: UpcomingInputs, *, code_revision: str | None) -> Computed:
@@ -288,6 +290,14 @@ def compute(inputs: UpcomingInputs, *, code_revision: str | None) -> Computed:
     if matches:
         data = assemble(inputs)
         block = tuple(m for m in data.matches if m.fixture_id in matches)
+        fitted = {m.fixture_id for m in block}
+        skipped += [
+            _skipped(found, "not_in_fit_data")
+            for fixture_id, found in matches.items()
+            if fixture_id not in fitted
+        ]
+        matches = {k: v for k, v in matches.items() if k in fitted}
+    if matches:
         fit = _Fit(inputs, data, block)
         for version in versions:
             found, baseline = predict_block(

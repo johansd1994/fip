@@ -15,6 +15,8 @@ from sqlalchemy.exc import DBAPIError
 
 from football_api import dependencies
 from football_api.main import app
+from src.adapters.db import upcoming_store
+from src.adapters.db.eda_queries import read_only
 from src.adapters.db.model_registry import PostgresModelRegistry
 from src.adapters.db.read_engine import create_read_engine
 from src.adapters.db.upcoming_store import (
@@ -43,6 +45,9 @@ PAIRS = ((1, 2), (3, 4), (1, 3), (4, 2), (4, 1), (2, 3))
 PAST = 80  # two matches a week for forty weeks
 # External ids: three league matches ahead, a postponed, a started and a cup one.
 AHEAD, SECOND, THIRD, POSTPONED, STARTED, CUP = 900, 901, 902, 903, 904, 905
+# One season for every seeded match, whatever the day the suite runs: a kickoff
+# moved across 30 June keeps its season.
+SEASON = season_of(datetime.now(UTC))
 
 
 def clock(engine):  # noqa: F811
@@ -62,15 +67,10 @@ def row(external, kickoff, *, status="NS", score=None, home=1, away=2):
     )
 
 
-def load(engine, *rows, league=39):  # noqa: F811
+def load(engine, *rows, league=39, season=SEASON):  # noqa: F811
     """Stored as observed now: a later load replaces an earlier one."""
-    by_season: dict[int, list] = {}
-    for found in rows:
-        kickoff = datetime.fromisoformat(found["fixture"]["date"])
-        by_season.setdefault(season_of(kickoff), []).append(found)
     days = (clock(engine) - NOW) / timedelta(days=1)
-    for season, found in by_season.items():
-        calendar(engine, *found, days=days, league=league, season=season)
+    calendar(engine, *rows, days=days, league=league, season=season)
 
 
 def history(now):
@@ -358,6 +358,43 @@ def test_performance_uses_the_last_prediction_of_each_kickoff(seeded, api):
     moved = kickoff_of(seeded, SECOND) + timedelta(hours=1)
     load(seeded, row(SECOND, moved, status="FT", score=(0, 0), home=3, away=4))
     assert api.get(path).json()["matches"] == 1
+
+
+@pytest.mark.parametrize("day", [28, 30])
+def test_the_next_season_is_fitted_when_the_week_reaches_it(seeded, day):
+    year = SEASON + 2  # far enough for everything seeded to be known by then
+    instant = datetime(year, 6, day, 12, 0, tzinfo=UTC)
+    load(
+        seeded,
+        row(960, datetime(year, 7, 2, 18, 0, tzinfo=UTC), home=1, away=2),
+        season=year,
+    )
+    with read_only(seeded) as connection:
+        inputs = upcoming_store._read(connection, instant)
+    found = upcoming.compute(inputs, code_revision=None)
+    assert {r.fixture_id for r in found.rows} == {ids(seeded)[960]}
+    assert found.skipped == ()
+
+
+def test_following_the_cursor_returns_every_match_once_in_order(seeded, api):
+    path = "/api/v1/predictions/upcoming"
+    load(seeded, row(906, kickoff_of(seeded, AHEAD), home=3, away=2))
+    whole = api.get(path).json()["items"]
+    kickoffs = [i["kickoff_at"] for i in whole]
+    assert len(set(kickoffs)) < len(kickoffs) == 4
+    walked, params = [], {"limit": 1}
+    while True:
+        body = api.get(path, params=params).json()
+        walked += [i["id"] for i in body["items"]]
+        if body["next_cursor"] is None:
+            break
+        assert len(walked) <= len(whole)
+        params["cursor"] = body["next_cursor"]
+    assert walked == [i["id"] for i in whole]
+    assert len(set(walked)) == len(walked)
+    assert walked == [
+        i["id"] for i in sorted(whole, key=lambda i: (i["kickoff_at"], i["id"]))
+    ]
 
 
 def test_the_command_shows_first_and_writes_only_when_asked(seeded, capsys):

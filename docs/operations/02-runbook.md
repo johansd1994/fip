@@ -94,7 +94,7 @@ uv run python -m src.pipelines.transformation.cli metrics
 uv run python -m src.pipelines.models.cli upcoming --write
 ```
 
-Sin `--write`, `upcoming` sólo muestra el resultado; conviene mirarlo antes. Cada línea tiene la hora de Bogotá, los equipos, las probabilidades del campeón (local/empate/visitante), los goles esperados y tres marcadores de M3 y los avisos; al final, los partidos omitidos y el motivo (`already_started`, `not_scheduled`, `has_result`, `not_regular_season`, `rescheduled`).
+Sin `--write`, `upcoming` sólo muestra el resultado; conviene mirarlo antes. Cada línea tiene la hora de Bogotá, los equipos, las probabilidades del campeón (local/empate/visitante), los goles esperados y tres marcadores de M3 y los avisos; al final, los partidos omitidos y el motivo (`already_started`, `not_scheduled`, `has_result`, `not_regular_season`, `rescheduled`, `not_in_fit_data`).
 
 - Con `stale_results`, actualiza resultados antes de guardar: la fuerza de los equipos está atrasada.
 - Repetir agrega filas nuevas; para medir cuenta la última anterior al inicio. Tras un cambio de horario, vuelve a calcular.

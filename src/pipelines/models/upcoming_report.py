@@ -77,7 +77,12 @@ def describe_upcoming(
     if any(v.model_source_sha256 != source_sha256 for v in found.versions):
         lines.append("Aviso: el código de los modelos no es el registrado.")
     matches, count = _lines(found, refused, zone)
-    lines += matches or ["No hay partidos que predecir en los próximos 7 días."]
+    nothing = (
+        "No se guardó ninguno de los partidos calculados."
+        if found.rows
+        else "No hay partidos que predecir en los próximos 7 días."
+    )
+    lines += matches or [nothing]
     lines += _skipped(found, refused, zone)
     if write:
         stored = sum(r.fixture_id not in refused for r in found.rows)

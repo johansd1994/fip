@@ -105,7 +105,8 @@ class PostgresUpcomingSource:
 
 
 def _read(connection: Connection, instant: datetime) -> UpcomingInputs:
-    cohort = fitting_cohort(FIRST_SEASON, season_of(instant))
+    # The week ahead may already belong to the season that starts on 1 July.
+    cohort = fitting_cohort(FIRST_SEASON, season_of(instant + HORIZON))
     inputs = read_inputs(connection, cohort=cohort)
     params = {
         "provider": cohort.provider,
