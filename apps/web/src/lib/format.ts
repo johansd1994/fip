@@ -102,6 +102,7 @@ export function initials(name: string): string {
 
 const SOURCES: Record<string, string> = {
   api_football: 'API-Football',
+  eleven_footy: '11footy',
   statsbomb_open: 'StatsBomb Open Data',
 };
 
