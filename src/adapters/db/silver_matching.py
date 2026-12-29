@@ -105,7 +105,7 @@ def _teams(
         season: _unlinked_teams(connection, provider, *season)
         for season in set().union(*seasons.values())
     }
-    votes, banned = _settled_votes(
+    votes, banned, voted = _settled_votes(
         connection, provider, fixtures, leagues, teams, unlinked
     )
     links: dict[str, EntityLink] = {}
@@ -132,7 +132,7 @@ def _teams(
                 blocked[external] = InvalidFixture(
                     "DQ_TEAM_MATCH", "the calendar does not confirm the namesake"
                 )
-            elif cast:
+            elif external in voted:
                 blocked[external] = InvalidFixture(
                     "DQ_TEAM_MATCH", "the calendar rows disagree"
                 )
@@ -167,24 +167,31 @@ def _settled_votes(
     leagues: dict[str, int],
     teams: dict[str, int],
     unlinked: dict[tuple[int, str], dict[int, set[str]]],
-) -> tuple[dict[str, list[int]], set[str]]:
+) -> tuple[dict[str, list[int]], set[str], set[str]]:
     """Votes once the teams they name have voted for their opponents in turn,
-    and the teams that can no longer be linked by them: split, or two on one.
+    the teams that can no longer be linked by them (split, or two on one), and
+    all that had a vote at some point, even through a team refused later.
     """
     pairs = {season: _candidates(connection, provider, *season) for season in unlinked}
     named: dict[str, int] = {}
     banned: set[str] = set()
+    voted: set[str] = set()
     while True:
         votes = _calendar_votes(fixtures, leagues, teams, named, unlinked, pairs)
         agreed = {e: cast[0] for e, cast in votes.items() if len(set(cast)) == 1}
         claims = Counter(agreed.values())
         refused = set(votes) - set(agreed)
         refused |= {e for e, team_id in agreed.items() if claims[team_id] > 1}
-        found = {e: t for e, t in agreed.items() if e not in banned | refused}
-        # Ends: every round names a team or bans one, and a ban is for good.
-        if found == named and refused <= banned:
-            return votes, banned
-        named, banned = found, banned | refused
+        voted |= set(votes)
+        if not refused <= banned:
+            # What a refused team named is no longer known: start over without it.
+            named, banned = {}, banned | refused
+            continue
+        found = {e: t for e, t in agreed.items() if e not in banned}
+        # Ends: between bans, which are for good, names are only added.
+        if found == named:
+            return votes, banned, voted
+        named = found
 
 
 def _calendar_votes(

@@ -577,6 +577,26 @@ def test_claims_stay_one_to_one_across_rounds(engine):
     assert quarantined(engine) == ["DQ_TEAM_MATCH"] * 4
 
 
+def test_teams_named_through_a_refused_one_settle_in_quarantine(engine):
+    api = ((11, 3), (3, 12), (13, 12), (14, 11), (15, 14))
+    rows = [row(1000 + i, home=h, away=a) for i, (h, a) in enumerate(api)]
+    publish(engine, API_FOOTBALL, *rows)
+    link(engine, ("league", "39", "39"), ("team", "903", "3"))
+    # 901 is team 11 until 912 is named, and then also team 13. By then it has
+    # named 914, which with 915 could go on naming each other in turns.
+    pairs = ((901, 903), (903, 912), (901, 912), (914, 901), (915, 914))
+    made = []
+    for i, (home, away) in enumerate(pairs):
+        names = {"home_name": f"Nuevo {home}", "away_name": f"Nuevo {away}"}
+        made.append(other(f"e{i + 1}", home=home, away=away, **names))
+    report = publish(engine, ELEVEN_FOOTY, *made, days=1)
+    assert (report.created, report.quarantined) == (0, 4)
+    assert quarantined(engine) == ["DQ_TEAM_MATCH"] * 4
+    assert entity_id(engine, "team", "912", ELEVEN_FOOTY) == entity_id(
+        engine, "team", "12"
+    )
+
+
 def test_conflicting_votes_quarantine_a_lower_team_without_namesake(engine):
     publish(engine, API_FOOTBALL, row(home=11, away=3), row(1001, home=3, away=12))
     link(engine, ("league", "39", "39"), ("team", "903", "3"))
