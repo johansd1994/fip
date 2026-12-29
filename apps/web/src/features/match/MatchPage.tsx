@@ -21,9 +21,12 @@ function Back() {
   const { state } = useLocation();
   const list: unknown = state?.list;
   const query = typeof list === 'string' && list.startsWith('?') ? list : '';
+  const predictions = state?.from === 'predictions';
   return (
     <p>
-      <Link to={`/dashboard${query}`}>Volver a los partidos</Link>
+      <Link to={`${predictions ? '/predictions' : '/dashboard'}${query}`}>
+        {predictions ? 'Volver a las predicciones' : 'Volver a los partidos'}
+      </Link>
     </p>
   );
 }

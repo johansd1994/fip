@@ -22,6 +22,12 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            path: 'predictions',
+            lazy: async () => ({
+              Component: (await import('../features/predictions/PredictionsPage')).PredictionsPage,
+            }),
+          },
+          {
             path: 'fixtures/:id',
             lazy: async () => ({
               Component: (await import('../features/match/MatchPage')).MatchPage,

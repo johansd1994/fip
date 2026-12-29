@@ -14,6 +14,31 @@ const dateTime = new Intl.DateTimeFormat('es-CO', {
 
 export const formatDateTime = (instant: string) => dateTime.format(new Date(instant));
 
+const clock = new Intl.DateTimeFormat('es-CO', {
+  timeZone: ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const longDay = new Intl.DateTimeFormat('es-CO', {
+  timeZone: ZONE,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+export const formatTime = (instant: string) => clock.format(new Date(instant));
+
+/** The Bogota day of an instant: from 19:00 there, UTC is already on the next one. */
+export const bogotaDay = (instant: string) =>
+  new Date(Date.parse(instant) - 5 * 3_600_000).toISOString().slice(0, 10);
+
+export function formatDay(instant: string): string {
+  const text = longDay.format(new Date(instant));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export const formatNumber = (value: number, digits = 0) =>
   new Intl.NumberFormat('es-CO', {
     minimumFractionDigits: digits,

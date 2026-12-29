@@ -1,6 +1,7 @@
 import { Loaded } from '../../components/states';
 import type { Schemas } from '../../lib/api';
 import { formatDateTime, formatPercent, isFinished, sourceLabel } from '../../lib/format';
+import { Caveat, Forecast } from '../predictions/Forecast';
 import { familyLabel, noPrediction, SPLITS, warningLabel } from './labels';
 import { useModels, usePrediction } from './queries';
 import { ScoreMatrix } from './ScoreMatrix';
@@ -139,6 +140,16 @@ export function Prediction({ fixture }: { fixture: Fixture }) {
           {(data) =>
             data.prediction ? (
               <Probabilities fixture={fixture} found={data.prediction} />
+            ) : data.upcoming ? (
+              <>
+                <Forecast
+                  home={fixture.home}
+                  away={fixture.away}
+                  kickoff={fixture.revision?.kickoff_at}
+                  found={data.upcoming}
+                />
+                <Caveat />
+              </>
             ) : (
               <p className="state">{noPrediction(data.unavailable_reason)}</p>
             )

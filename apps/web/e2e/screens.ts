@@ -24,6 +24,14 @@ export const SCREENS: { name: string; path: string; ready: (page: Page) => Promi
     },
   },
   {
+    name: 'predicciones',
+    path: '/predictions',
+    ready: async (page) => {
+      await expect(page.getByRole('article')).toHaveCount(4);
+      await table(page, 'Aciertos y errores de las predicciones');
+    },
+  },
+  {
     name: 'equipos',
     path: '/teams?team=10&vs=11',
     ready: async (page) => {

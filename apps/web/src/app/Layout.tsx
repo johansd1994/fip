@@ -4,6 +4,7 @@ import { applyTheme, initialTheme, store, stored } from '../lib/theme';
 
 const LINKS = [
   ['/dashboard', '◫', 'Inicio'],
+  ['/predictions', '◷', 'Predicciones'],
   ['/teams', '▥', 'Equipos'],
   ['/players', '♙', 'Jugadores'],
   ['/models', '◈', 'Modelos'],
@@ -83,7 +84,7 @@ export function Layout() {
           >
             {collapsed ? '»' : '«'}
           </button>
-          <span className="meta">Datos locales · análisis histórico</span>
+          <span className="meta">Datos locales</span>
           <button
             type="button"
             onClick={() => {

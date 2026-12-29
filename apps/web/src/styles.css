@@ -200,6 +200,18 @@ caption { text-align: left; padding: 8px 0; color: var(--secondary); }
 code { overflow-wrap: anywhere; }
 .facts + .facts { margin-top: 12px; }
 
+.upcoming { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
+.upcoming li { min-width: 0; }
+.upcoming article { height: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; overflow-wrap: anywhere; }
+.upcoming article > .meta:first-child { margin: 0; }
+.upcoming h3 { font-size: 16px; font-weight: 600; color: var(--text); margin: 0 0 8px; }
+.upcoming h3 a { display: inline-block; min-height: 24px; }
+.upcoming .notice { padding: 8px 12px; }
+.estimates { margin: 0 0 8px; }
+.estimates div { margin-bottom: 4px; }
+.estimates dt { color: var(--secondary); font-size: 12px; }
+.estimates dd { margin: 0; font-variant-numeric: tabular-nums; }
+
 @media (max-width: 1100px) {
   .card { grid-column: span 6; }
 }

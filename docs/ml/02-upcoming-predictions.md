@@ -62,6 +62,16 @@ Partido ya empezado, aplazado o recalculado; ningún resultado posterior al cál
 | 1 | Migración 0016, cálculo, comando y API |
 | 2 | Página Predicciones, página del partido y medición en pantalla |
 
+## Estado de la entrega 2
+Implementada el 2026-12-29: página `/predictions` («Predicciones» en el menú) y la misma predicción en `/fixtures/:id`. Sin cambios de backend ni dependencias.
+
+| Tema | Decisión | Motivo |
+|---|---|---|
+| Lista | Se leen todas las páginas de la semana | Ningún día queda cortado |
+| Partido empezado | La lista se vuelve a pedir cada minuto, al volver a la pestaña y al abrir; lo que ya empezó se rotula mientras tanto | No debe parecer pendiente |
+| Filtro | `?league=` en la dirección; no cambia «Cómo va» | La medición no se filtra por liga |
+| Página del partido | Sólo cuando la API añade `upcoming`; sin matriz de marcadores | Los partidos evaluados no cambian |
+
 ## Límites
 No usa lesiones, alineaciones ni noticias. Depende de actualizar los resultados con `refresh` e `import-results` antes de calcular.
 
