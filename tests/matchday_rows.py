@@ -1,0 +1,77 @@
+"""Synthetic Open Matchday files and their download. Invented names only."""
+
+import csv
+import io
+
+import httpx
+
+# The columns in use, the one only checked and two that must never be stored.
+COLUMNS = (
+    "gw",
+    "date",
+    "time",
+    "home",
+    "away",
+    "ft_home",
+    "ft_away",
+    "ft_result",
+    "home_xg",
+    "odds_home",
+    "source",
+)
+FOLDERS = {"ENG_1_premier-league": 39, "UEFA_1_champions-league": 2}
+COMMIT = "a" * 40
+BASE = "https://raw.githubusercontent.com/o/r/{commit}/data/{folder}/results_2627.csv"
+LATEST = "https://api.github.com/repos/o/r/commits/master"
+
+
+def result(home, away, day, score, time="15:00", **values):
+    goals_home, goals_away = score
+    winner = "D"
+    if goals_home != goals_away:
+        winner = "H" if goals_home > goals_away else "A"
+    return {
+        "gw": 1,
+        "date": day,
+        "time": time,
+        "home": home,
+        "away": away,
+        "ft_home": goals_home,
+        "ft_away": goals_away,
+        "ft_result": winner,
+        "home_xg": "1.7",
+        "odds_home": "2.5",
+        "source": "fixturedl",
+    } | values
+
+
+def csv_bytes(rows, columns=COLUMNS):
+    out = io.StringIO()
+    writer = csv.DictWriter(out, columns, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(rows)
+    return out.getvalue().encode("utf-8")
+
+
+def config_text():
+    folders = ", ".join(f"{name}: {league}" for name, league in FOLDERS.items())
+    return (
+        f"open_matchday: {{url: '{BASE}', latest: '{LATEST}', season: 2026, "
+        f"folders: {{{folders}}}}}\n"
+    )
+
+
+def server(files, commit=COMMIT, requests=None):
+    """A transport that answers as the two hosts; files maps folder to bytes."""
+
+    def handler(request):
+        if requests is not None:
+            requests.append(request)
+        if request.url.host == "api.github.com":
+            return httpx.Response(200, json={"sha": commit})
+        found = files.get(request.url.path.split("/")[-2])
+        if found is None:
+            return httpx.Response(404)
+        return httpx.Response(200, content=found)
+
+    return httpx.MockTransport(handler)

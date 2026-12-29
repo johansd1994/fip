@@ -40,7 +40,7 @@ Comprobado el 2026-12-22 (ver [cobertura](06-coverage.md)): 100/día, cabeceras 
 ## Estado
 - StatsBomb: revisado; uso local, no comercial y sin redistribución.
 - API-Football: términos revisados; uso local, sin publicación de datos. Las llamadas reales requieren clave y autorización del usuario.
-- Aceptadas en el [ADR 013](../adr/013-season-datasets.md), revisadas el 2026-12-28 y sin usar todavía:
+- Aceptadas en el [ADR 013](../adr/013-season-datasets.md), revisadas el 2026-12-28:
   - 11footy: CC BY-NC 4.0; uso no comercial con atribución. No declara el origen de sus datos.
-  - Open Matchday: uso no comercial con atribución; se aplican además los términos de cada fuente que reúne.
+  - Open Matchday: uso no comercial con atribución; se aplican además los términos de cada fuente que reúne. En uso desde la entrega C1 para resultados de 2026/27, sólo en local; la pantalla lo nombra como fuente.
   - openfootball: CC0, dominio público.

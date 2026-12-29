@@ -3,6 +3,8 @@
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol, TypeVar
 
 from sqlalchemy import Connection, text
 
@@ -31,6 +33,23 @@ from src.domain.providers import (
     may_write,
     priority_rank,
 )
+
+Seen = TypeVar("Seen", bound="Judged")
+
+
+class Judged(Protocol):
+    """What the write rules need to know of an incoming match."""
+
+    @property
+    def external_id(self) -> str: ...
+    @property
+    def season_label(self) -> str: ...
+    @property
+    def status(self) -> str: ...
+    @property
+    def kickoff_at(self) -> datetime: ...
+    @property
+    def regulation(self) -> Score: ...
 
 
 @dataclass(frozen=True)
@@ -64,7 +83,7 @@ def plan_fixtures(
         connection, provider, fixtures, leagues, teams, rejected
     )
     accepted = tuple(f for f in fixtures if f.external_id not in rejected)
-    written, discrepancies = _writable(connection, provider, payload, accepted, ids)
+    written, discrepancies = writable(connection, provider, payload, accepted, ids)
     used = {t.external_id for f in accepted for t in (f.home, f.away)}
     links = [link for link in team_links if link.external_id in used]
     links += [link for link in fixture_links if link.external_id not in rejected]
@@ -367,16 +386,16 @@ def _as_of(
     }
 
 
-def _writable(
+def writable(
     connection: Connection,
     provider: str,
     payload: StoredPayload,
-    fixtures: Sequence[NormalisedFixture],
+    fixtures: Sequence[Seen],
     ids: dict[str, int],
-) -> tuple[tuple[NormalisedFixture, ...], tuple[Discrepancy, ...]]:
+) -> tuple[tuple[Seen, ...], tuple[Discrepancy, ...]]:
     """Those that may add a revision, and what the others disagree on."""
     current = _as_of(connection, list(ids.values()), payload)
-    written: list[NormalisedFixture] = []
+    written: list[Seen] = []
     discrepancies: list[Discrepancy] = []
     for f in fixtures:
         fixture_id = ids.get(f.external_id)

@@ -72,6 +72,17 @@ uv run python -m src.pipelines.transformation.cli metrics
 
 La importación se niega si hay calendarios de API-Football pendientes (`transformation.cli fixtures`) o si un archivo falta o está alterado. Es una sola transacción. Haz un respaldo y ensaya en una copia antes de la base principal. Las filas en cuarentena por equipo, partido o liga se reintentan al volver a publicar los calendarios una vez creados los vínculos.
 
+### Resultados diarios (Open Matchday)
+
+```bash
+uv run python -m src.pipelines.datasets.cli refresh                 # último commit, los siete archivos
+uv run python -m src.pipelines.datasets.cli import-results          # simulación: no escribe
+uv run python -m src.pipelines.datasets.cli import-results --apply
+uv run python -m src.pipelines.transformation.cli metrics
+```
+
+Sólo termina partidos ya guardados: antes publica los calendarios pendientes. Usa la última descarga completa y toma su hora como `observed_at`. Las eliminatorias no se publican y los nombres que no puede vincular quedan en cuarentena; revisa la simulación.
+
 ## Backup antes de migración (Git Bash)
 Los backups pueden incluir datos con restricciones. Verifica permisos, destino privado, espacio y retención; no subir al Git.
 ```bash

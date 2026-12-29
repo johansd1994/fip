@@ -50,6 +50,7 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Aprobar el diseño de S09 (2026-12-27).
 - [x] Autorizar la medición real de S09 (2026-12-28, hasta 12 solicitudes; 3 usadas). Falta observar partidos en vivo.
 - [x] Aprobar el [ADR 013](adr/013-season-datasets.md) y el [diseño de importación](data/07-season-import.md) de 2025/26, 2026/27 y jugadores (aprobados el 2026-12-28).
+- [x] Importación, entrega A: migración 0015 y partidos de 2025/26 y 2026/27 en la base principal (2026-12-29, autorizadas), con respaldo restaurado y ensayo previos. Faltan las entregas B (jugadores), C (actualización de 2026/27), D (pantallas) y E (apertura de 2025/26).
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |

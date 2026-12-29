@@ -39,6 +39,7 @@ test('formats numbers and labels', () => {
   expect(initials('Sintético')).toBe('SI');
   expect(sourceLabel(['api_football'])).toBe('API-Football');
   expect(sourceLabel(['api_football', 'eleven_footy'])).toBe('API-Football, 11footy');
+  expect(sourceLabel(['open_matchday'])).toBe('Open Matchday');
   expect(sourceLabel([])).toBe('sin fuente');
 });
 

@@ -17,6 +17,7 @@ from src.adapters.db.dataset_import import (
     import_matches,
     refuse_pending_calendars,
 )
+from src.adapters.db.result_import import ResultReport, Results, import_results
 from src.adapters.db.silver_store import PostgresSilverStore
 from src.adapters.providers.api_football_fixtures import (
     ApiFootballDateFixtureParser,
@@ -28,13 +29,17 @@ from src.adapters.providers.dataset_files import (
     download,
     is_intact,
     is_recorded,
+    latest_commit,
+    manifest_entries,
     record_manifest,
 )
 from src.adapters.providers.eleven_footy import read_matches
+from src.adapters.providers.open_matchday import read_results
 from src.adapters.providers.openfootball import denied_results, read_control
 from src.config.datasets import (
     DATASETS_PATH,
     EXTERNAL_DIR,
+    DailyDataset,
     Dataset,
     DatasetConfigError,
     DatasetFile,
@@ -66,6 +71,9 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("download", help="Descarga y verifica los archivos fijados.")
     load = commands.add_parser("import", help="Simula la importación.")
     load.add_argument("--apply", action="store_true", help="Escribe en la base.")
+    commands.add_parser("refresh", help="Descarga los últimos resultados diarios.")
+    results = commands.add_parser("import-results", help="Simula su importación.")
+    results.add_argument("--apply", action="store_true", help="Escribe en la base.")
     return parser
 
 
@@ -109,6 +117,121 @@ def _fetch(
     download(dataset.url(file), target, file.sha256, _MAX_DOWNLOAD, transport=transport)
     record_manifest(directory, dataset.name, version, file.name, file.sha256)
     print(f"{file.name}: descargado y verificado.")
+
+
+_DAILY = "open_matchday"
+
+
+def _refresh(
+    source: DailyDataset, root: Path, transport: httpx.BaseTransport | None
+) -> int:
+    """All the files of the latest commit. None is recorded unless all arrive, and
+    only a recorded download is ever imported."""
+    try:
+        commit = latest_commit(source.latest_url, transport=transport)
+        directory = root / _DAILY / commit
+        recorded = {e["name"]: e["sha256"] for e in manifest_entries(directory)}
+        arrived: dict[str, str] = {}
+        for folder in source.folders:
+            name = f"{folder}.csv"
+            expected = recorded.get(name)
+            if expected is not None and is_intact(directory / name, expected):
+                continue
+            try:
+                arrived[name] = download(
+                    source.url(commit, folder),
+                    directory / name,
+                    expected,
+                    _MAX_DOWNLOAD,
+                    transport=transport,
+                )
+            except DatasetError as error:
+                raise DatasetError(f"{name}: {error}") from None
+        for name, sha256 in arrived.items():
+            if name not in recorded:  # a file fetched again keeps its time
+                record_manifest(directory, _DAILY, commit, name, sha256)
+    except (DatasetError, OSError) as error:
+        cause = error if isinstance(error, DatasetError) else type(error).__name__
+        print_error(f"No se actualizó: {cause}.")
+        return EXIT_FAILED
+    if arrived:
+        print(f"Descargado el commit {commit}: {len(arrived)} archivos.")
+    else:
+        print(f"El commit {commit} ya estaba descargado y verificado.")
+    return EXIT_OK
+
+
+def _newest_download(source: DailyDataset, root: Path) -> tuple[Results, str, datetime]:
+    """The complete download made last: its rows, commit and time."""
+    wanted = {f"{folder}.csv" for folder in source.folders}
+    found = []
+    for directory in (root / _DAILY).glob("*"):
+        entries = {e["name"]: e for e in manifest_entries(directory)}
+        if wanted <= set(entries):
+            at = max(
+                datetime.fromisoformat(entries[n]["downloaded_at"]) for n in wanted
+            )
+            found.append((at, directory, entries))
+    if not found:
+        raise DatasetError(
+            "no hay una descarga completa; ejecuta "
+            "uv run python -m src.pipelines.datasets.cli refresh"
+        )
+    observed_at, directory, entries = max(found, key=lambda f: f[0])
+    results = {}
+    for folder, league in source.folders.items():
+        name = f"{folder}.csv"
+        if not is_intact(directory / name, entries[name]["sha256"]):
+            raise DatasetError(
+                f"{name} falta o está alterado; ejecuta "
+                "uv run python -m src.pipelines.datasets.cli refresh"
+            )
+        results[league] = read_results(directory / name)
+    return results, directory.name, observed_at
+
+
+def _print_results(report: ResultReport, apply: bool) -> None:
+    def listed(values: dict[str, int]) -> str:
+        return ", ".join(f"{k}: {n}" for k, n in values.items() if n) or "ninguno"
+
+    if not apply:
+        print("Simulación: no se escribió nada. Usa --apply para importar.")
+    new = {c.name: c.new for c in report.competitions}
+    print(f"Nombres vinculados: {report.links}.")
+    print(f"Resultados nuevos: {listed(new)}.")
+    print(f"Ya iguales: {report.equal}. Repetidas: {report.repeated}.")
+    print(f"Correcciones propias: {report.corrected}.")
+    print(f"Discrepancias: {report.discrepancies}.")
+    print(f"En cuarentena: {listed(report.quarantined)}.")
+    print(f"Eliminatorias sin publicar: {report.unpublished}.")
+    print(f"Nombres sin vincular: {', '.join(report.unlinked) or 'ninguno'}.")
+    for c in report.competitions:
+        print(
+            f"{c.name}: último resultado {c.last_result or 'ninguno'}; "
+            f"pendientes anteriores a la descarga: {c.pending}."
+        )
+
+
+def _import_results(engine: Engine, datasets: Datasets, root: Path, apply: bool) -> int:
+    source = datasets.open_matchday
+    assert source is not None
+    try:
+        results, commit, observed_at = _newest_download(source, root)
+        calendars = (ApiFootballFixtureParser(), ApiFootballDateFixtureParser())
+        report = import_results(
+            engine,
+            results,
+            source.season,
+            commit,
+            observed_at,
+            calendars=calendars,
+            apply=apply,
+        )
+    except DatasetError as error:
+        print_error(f"No se importó: {error}.")
+        return EXIT_FAILED
+    _print_results(report, apply)
+    return EXIT_OK
 
 
 def _verified(datasets: Datasets, root: Path) -> None:
@@ -203,7 +326,10 @@ def main(
         sys.stdout.reconfigure(errors="replace")
     try:
         datasets = load_datasets(config)
-        if args.command != "download":
+        daily = args.command in ("refresh", "import-results")
+        if daily and datasets.open_matchday is None:
+            raise DatasetConfigError("no daily source")
+        if args.command not in ("download", "refresh"):
             settings = settings or get_settings()
     except DatasetConfigError:
         print_error("No se puede leer configs/datasets.yaml.")
@@ -213,9 +339,13 @@ def main(
         return EXIT_CONFIG
     if args.command == "download":
         return _download(datasets, external, transport)
+    if args.command == "refresh":
+        assert datasets.open_matchday is not None
+        return _refresh(datasets.open_matchday, external, transport)
     assert settings is not None
+    action = _import if args.command == "import" else _import_results
     return run_with_engine(
-        settings, lambda engine: _import(engine, datasets, external, args.apply)
+        settings, lambda engine: action(engine, datasets, external, args.apply)
     )
 
 

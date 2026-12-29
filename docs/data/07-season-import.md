@@ -84,7 +84,11 @@ Cada vínculo guarda método, evidencia y fecha, y se puede deshacer.
 ## Reglas de lectura
 - **Marcador:** se usa el resultado en cancha, no el otorgado después. Los goles totales de 11footy incluyen la prórroga. En las copas se usa el marcador a los 90 minutos; si falta en un partido con prórroga, cuarentena.
 - **Open Matchday en eliminatorias:** no separa la prórroga. Esos resultados no se publican hasta tener el marcador a 90 minutos de otra fuente.
-- **Hora de Open Matchday:** usa una convención fija que puede desviarse una hora. No reemplaza una hora conocida.
+- **Hora de Open Matchday:** usa una convención fija que puede desviarse una hora. Si difiere hasta 2 horas de la guardada, se conserva la guardada. Si difiere más, el partido se movió y vale la suya.
+- **Open Matchday sólo termina partidos que ya existen:** no crea partidos, equipos ni competiciones, y conserva la jornada, la fase y el estadio guardados. Una fila que no corresponde a un único partido queda en cuarentena.
+- **Marcador antes del inicio:** si el partido no había empezado al descargar, la fila va a cuarentena (`DQ_NOT_STARTED`).
+- **Cambio de fecha sin hora:** a más de un día de la guardada y sin ninguna fila con hora, va a cuarentena (`DQ_MOVED_NO_TIME`); no se inventa la hora.
+- **Nombres de Open Matchday:** no trae IDs. Cada nombre se vincula por competición con el calendario y los marcadores comunes. Un mismo equipo puede venir escrito de dos formas, según la fuente de la fila; se vincula una sola y la fila repetida con la otra queda en cuarentena. Dos filas de un mismo partido con el mismo marcador son un resultado; si difieren, no se publica ninguna.
 - **Minutos jugados:** las dos fuentes difieren a menudo. No se combinan en un mismo total sin indicarlo.
 - **Vacío:** desconocido, nunca cero. Un partido sin jugar no publica marcador aunque el archivo lo traiga (ocurre en uno de marzo de 2027). Si openfootball contradice un resultado de 2025/26, el partido va a cuarentena (Nantes–Toulouse, 2026-05-17).
 - **Tiros por equipo:** 11footy tiene dos conteos. Se usa el del informe oficial en ligas y el del seguimiento en copas, con la definición guardada.
@@ -121,7 +125,8 @@ La evaluación en vivo del Sprint 09 mantiene sus reglas: ajuste con 2022/23 y v
 |---|---|---|
 | A | Lectores de 11footy y openfootball, migración 0015, equipos y resultados de 2025/26 y 2026/27 | — |
 | B | Jugadores, alineaciones, eventos y estadísticas desde 2022/23 | A |
-| C | Actualización de 2026/27 con Open Matchday | B |
+| C1 | Resultados de 2026/27 con Open Matchday: comando que baja la última versión y anota su commit y SHA-256 | A |
+| C2 | Jugadores de 2026/27 con Open Matchday | B |
 | D | Pantallas, temporada en curso y atribución | B |
 | E | Apertura única de 2025/26 | A y autorización aparte |
 
@@ -140,9 +145,21 @@ En una copia de la base principal, con los archivos descargados por el comando:
 
 Un primer ensayo creó cuatro equipos repetidos (Hull City, Hamburgo, Elversberg y Levadia) y un partido duplicado. Hull City se reconoce ahora por el calendario de la temporada en curso; los otros tres están fijados en `configs/datasets.yaml`. La simulación avisa de equipos nuevos con el mismo nombre que uno existente, pero no de los que se escriben distinto.
 
+### Carga de la entrega A en la base principal (2026-12-29)
+Respaldo completo restaurado antes en una copia idéntica. Mismos conteos que en el ensayo: 4.510 partidos nuevos, 272 vínculos y 1 partido en cuarentena. Las métricas suman 6.234 filas.
+
+- 2022/23 a 2024/25: partidos, revisiones, métricas, features, predicciones y nombres de equipos idénticos a los del respaldo.
+- Sin partidos duplicados ni equipos con el mismo nombre.
+- 2026/27 tiene 2.210 partidos, 814 de ellos terminados. El último resultado es del 2026-11-08 en las ligas, del 2026-11-04 en la Champions League y del 2026-11-05 en la Europa League.
+
 Cada entrega se ensaya en una copia de la base. Cargar la base principal requiere respaldo y autorización aparte. No se carga 2026/27 en la principal antes de que la pantalla la rotule «En curso».
 
 A se hace antes de la entrega 3 del Sprint 09, porque actualiza la fuerza de los equipos que usa la predicción.
+
+El 2026-12-29 el usuario adelantó C1 y las predicciones de próximos partidos a la entrega B: sin los resultados posteriores al 8 de noviembre, la fuerza de los equipos queda atrasada.
+
+### Comprobación previa a C1 (2026-12-29)
+Archivos de resultados del commit `78c68c6`, comparados con la base principal en modo de sólo lectura: 644 partidos comunes con el mismo marcador y ninguno distinto. Con 326 resultados nuevos no queda pendiente ningún partido anterior a ese día. Los dos archivos de copas repiten seis partidos cada uno, con otros nombres de equipo y fuente `espn`.
 
 ## Pruebas
 - Lectores con archivos sintéticos: columnas faltantes, vacíos, prórroga, penales, partido suspendido y archivo alterado.

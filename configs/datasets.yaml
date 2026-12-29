@@ -19,6 +19,20 @@ openfootball:
     it.1.json: {sha256: 28f7773dea86345aeb0cbb4aff2f90231033f7ed855219e70fdd1cf45d4d7e7f, competition: SA}
     de.1.json: {sha256: 17d0999db6281e6365823acdbce41a4f01dd469eac63e1f897e4e47c02906672, competition: BL}
     fr.1.json: {sha256: 3e9403445dd96f4bb7f740de22d4ea7e3ea7d640777a12eab621ae4d4dbf3bc7, competition: L1}
+# Rebuilt daily, so nothing is pinned: `refresh` records the commit and hashes.
+open_matchday:
+  url: https://raw.githubusercontent.com/oladeeayo/open-matchday/{commit}/data/{folder}/results_2627.csv
+  latest: https://api.github.com/repos/oladeeayo/open-matchday/commits/master
+  season: 2026
+  # Folder of the source to API-Football league id.
+  folders:
+    ENG_1_premier-league: 39
+    ESP_1_la-liga: 140
+    ITA_1_serie-a: 135
+    GER_1_bundesliga: 78
+    FRA_1_ligue-1: 61
+    UEFA_1_champions-league: 2
+    UEFA_1_europa-league: 3
 # Reviewed by hand (11footy id: API-Football id): too few shared matches.
 teams: {10: 175, 758: 1660, 35: 2273}
 # 11footy competition code to API-Football league id.

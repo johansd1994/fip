@@ -414,14 +414,38 @@ class PostgresSilverStore(PayloadStore):
         fixture_ids: dict[str, int],
         venue_ids: dict[str, int],
     ) -> int:
+        contents = {
+            fixture_ids[f.external_id]: {
+                "kickoff_at": f.kickoff_at,
+                "status": f.status,
+                "round": f.round,
+                "stage": f.stage.value,
+                "venue_id": venue_ids[f.venue.external_id] if f.venue else None,
+                "ft_home": f.regulation.home,
+                "ft_away": f.regulation.away,
+                "et_home": f.extra_time.home,
+                "et_away": f.extra_time.away,
+                "pen_home": f.penalties.home,
+                "pen_away": f.penalties.away,
+            }
+            for f in fixtures
+        }
+        return self._append_revisions(connection, payload, contents)
+
+    def _append_revisions(
+        self,
+        connection: Connection,
+        payload: StoredPayload,
+        contents: dict[int, dict[str, Any]],
+    ) -> int:
         """Append a revision when the content differs from the one before it.
 
         "Before" means by (observed_at, payload_id), not by insertion, and the
         current revision is the greatest of (observed_at, payload_id,
         revision_no). So an older payload processed late is kept as history and
-        never becomes current.
+        never becomes current. contents: by fixture id.
         """
-        ids = [fixture_ids[f.external_id] for f in fixtures]
+        ids = list(contents)
         history: dict[int, list] = {}
         for row in connection.execute(
             text(
@@ -437,21 +461,7 @@ class PostgresSilverStore(PayloadStore):
         position = (observed_at, payload.payload_id)
         added: list[dict] = []
         observations: list[dict] = []
-        for f in fixtures:
-            fixture_id = fixture_ids[f.external_id]
-            content = {
-                "kickoff_at": f.kickoff_at,
-                "status": f.status,
-                "round": f.round,
-                "stage": f.stage.value,
-                "venue_id": venue_ids[f.venue.external_id] if f.venue else None,
-                "ft_home": f.regulation.home,
-                "ft_away": f.regulation.away,
-                "et_home": f.extra_time.home,
-                "et_away": f.extra_time.away,
-                "pen_home": f.penalties.home,
-                "pen_away": f.penalties.away,
-            }
+        for fixture_id, content in contents.items():
             revisions = history.get(fixture_id, [])
             previous = next(
                 (

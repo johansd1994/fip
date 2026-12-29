@@ -1,9 +1,11 @@
-"""Download, verify and unpack pinned files. Nothing unverified is kept."""
+"""Download, verify and unpack dataset files. Nothing unverified is kept."""
 
 import hashlib
+import io
 import json
 import lzma
 import os
+import re
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -14,6 +16,7 @@ import httpx
 
 _HOSTS = frozenset(
     {
+        "api.github.com",
         "github.com",
         "raw.githubusercontent.com",
         "release-assets.githubusercontent.com",
@@ -22,6 +25,9 @@ _HOSTS = frozenset(
 )
 _MAX_REDIRECTS = 5
 _CHUNK = 1 << 20
+# Nothing about the user or the machine; GitHub requires one.
+_HEADERS = {"accept-encoding": "identity", "user-agent": "fip-datasets"}
+_MAX_ANSWER = 1 << 20
 
 
 class DatasetError(Exception):
@@ -61,14 +67,11 @@ def _redirected(current: httpx.URL, response: httpx.Response) -> httpx.URL:
         raise DatasetError("redirección inválida") from None
 
 
-def download(
-    url: str,
-    target: Path,
-    sha256: str,
-    max_bytes: int,
-    *,
-    transport: httpx.BaseTransport | None = None,
-) -> None:
+@contextmanager
+def _answer(
+    url: str, transport: httpx.BaseTransport | None
+) -> Iterator[httpx.Response]:
+    """The 200 answer of an allowed host, following redirects between them."""
     # trust_env off: no netrc credentials or proxy settings are picked up.
     with httpx.Client(timeout=60, trust_env=False, transport=transport) as client:
         current = httpx.URL(url)
@@ -76,22 +79,46 @@ def download(
             if current.scheme != "https" or current.host not in _HOSTS:
                 raise DatasetError("dirección no permitida")
             try:
-                with client.stream(
-                    "GET", current, headers={"accept-encoding": "identity"}
-                ) as response:
+                with client.stream("GET", current, headers=_HEADERS) as response:
                     if response.is_redirect:
                         current = _redirected(current, response)
                         continue
                     if response.status_code != 200:
                         raise DatasetError(f"HTTP {response.status_code}")
-                    with _atomic(target) as stream:
-                        found = _capped(stream, response.iter_bytes(), max_bytes)
-                        if found != sha256:
-                            raise DatasetError("el SHA-256 no coincide")
+                    yield response
                     return
             except httpx.HTTPError:  # includes an unusable Location
                 raise DatasetError("falló la descarga") from None
         raise DatasetError("demasiadas redirecciones")
+
+
+def download(
+    url: str,
+    target: Path,
+    sha256: str | None,
+    max_bytes: int,
+    *,
+    transport: httpx.BaseTransport | None = None,
+) -> str:
+    """Returns the SHA-256 of what was kept; None accepts any content."""
+    with _answer(url, transport) as response, _atomic(target) as stream:
+        found = _capped(stream, response.iter_bytes(), max_bytes)
+        if sha256 is not None and found != sha256:
+            raise DatasetError("el SHA-256 no coincide")
+    return found
+
+
+def latest_commit(url: str, *, transport: httpx.BaseTransport | None = None) -> str:
+    body = io.BytesIO()
+    with _answer(url, transport) as response:
+        _capped(body, response.iter_bytes(), _MAX_ANSWER)
+    try:
+        commit = json.loads(body.getvalue())["sha"]
+        if re.fullmatch(r"[0-9a-f]{40}", commit):
+            return commit
+    except (ValueError, KeyError, TypeError):
+        pass
+    raise DatasetError("la respuesta no trae un commit válido")
 
 
 def is_intact(path: Path, sha256: str) -> bool:
@@ -114,7 +141,7 @@ def decompress(source: Path, target: Path, max_bytes: int) -> None:
         raise DatasetError(f"{source.name} no es un archivo xz completo") from None
 
 
-def _entries(directory: Path) -> list[dict[str, str]]:
+def manifest_entries(directory: Path) -> list[dict[str, str]]:
     path = directory / "manifest.json"
     if not path.is_file():
         return []
@@ -128,13 +155,13 @@ def _entries(directory: Path) -> list[dict[str, str]]:
 
 
 def is_recorded(directory: Path, name: str) -> bool:
-    return any(entry["name"] == name for entry in _entries(directory))
+    return any(entry["name"] == name for entry in manifest_entries(directory))
 
 
 def record_manifest(
     directory: Path, source: str, version: str, name: str, sha256: str
 ) -> None:
-    files = _entries(directory)
+    files = manifest_entries(directory)
     entry = {
         "name": name,
         "source": source,
