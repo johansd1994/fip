@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from time import perf_counter
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import numpy as np
 from sqlalchemy import Engine
@@ -13,6 +14,10 @@ from sqlalchemy import Engine
 from src.adapters.db.model_registry import PostgresModelRegistry
 from src.adapters.db.prediction_store import PostgresPredictionStore
 from src.adapters.db.season_openings import PostgresOpeningLedger
+from src.adapters.db.upcoming_store import (
+    PostgresUpcomingSource,
+    PostgresUpcomingStore,
+)
 from src.adapters.tracking.mlflow_runs import MlflowRunStore
 from src.analytics.cohort import COHORT
 from src.application.model_registry import RegistryError, promote, rollback
@@ -58,6 +63,8 @@ from src.pipelines.models.tracking import (
     track_evaluation,
     tracked_runs,
 )
+from src.pipelines.models.upcoming import run as run_upcoming
+from src.pipelines.models.upcoming_report import describe_upcoming
 
 TOP_SCORES = 5
 LAST_CHANGES = 10
@@ -137,6 +144,11 @@ def _parser() -> argparse.ArgumentParser:
         help="Carpeta del manifest de la evaluación final.",
     )
     publish.add_argument("--artifacts", type=Path, default=ROOT / "artifacts" / "final")
+    upcoming = commands.add_parser(
+        "upcoming",
+        help="Predice los partidos de los próximos 7 días; sin --write sólo muestra.",
+    )
+    upcoming.add_argument("--write", action="store_true", help="Guarda en la base.")
     for command in (track, register):
         command.add_argument(
             "--mlflow", type=Path, default=ROOT / "artifacts" / "mlflow"
@@ -371,6 +383,29 @@ def _publish(engine: Engine, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _upcoming(engine: Engine, args: argparse.Namespace, settings: Settings) -> int:
+    git = git_state()
+    revision = git["commit"]
+    if revision and git["dirty"]:
+        revision += "-dirty"
+    found, refused = run_upcoming(
+        PostgresUpcomingSource(engine),
+        PostgresUpcomingStore(engine),
+        write=args.write,
+        code_revision=revision,
+    )
+    print(
+        describe_upcoming(
+            found,
+            refused,
+            write=args.write,
+            zone=ZoneInfo(settings.app_timezone),
+            source_sha256=model_source_sha256(),
+        )
+    )
+    return EXIT_OK
+
+
 def _runs_to_link(folder: Path) -> dict[str, str]:
     """A damaged index costs the MLflow links, never the registration."""
     try:
@@ -509,6 +544,8 @@ def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None)
                 return _final(engine, args)
             if args.command == "publish":
                 return _publish(engine, args)
+            if args.command == "upcoming":
+                return _upcoming(engine, args, settings)
             return _predict(engine, args)
         except MetricsOutOfDate:
             print_error(

@@ -1,6 +1,6 @@
 """The cohort and temporal split of the sprint 03 design, in one place."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 METRIC_VERSION = "team_match_metrics-1"
@@ -104,3 +104,13 @@ COHORT = Cohort(
         Season("2024", Role.TEST),
     ),
 )
+
+
+def fitting_cohort(first: int, current: int) -> Cohort:
+    """Every season since `first`, sealed ones included, to fit team strengths.
+
+    For the predictions of matches not played yet (docs/ml/02). It reads sealed
+    results only to fit: never score or choose anything with it.
+    """
+    seasons = tuple(Season(str(y), Role.TRAIN) for y in range(first, current + 1))
+    return replace(COHORT, seasons=seasons)

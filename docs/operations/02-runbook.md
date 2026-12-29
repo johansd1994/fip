@@ -83,6 +83,24 @@ uv run python -m src.pipelines.transformation.cli metrics
 
 Sólo termina partidos ya guardados: antes publica los calendarios pendientes. Usa la última descarga completa y toma su hora como `observed_at`. Las eliminatorias no se publican y los nombres que no puede vincular quedan en cuarentena; revisa la simulación.
 
+## Predicción de próximos partidos (ml/02)
+
+Requiere la migración 0016 (respaldo antes de aplicarla a una base con datos) y el campeón y el M3 registrados. En este orden:
+
+```bash
+uv run python -m src.pipelines.datasets.cli refresh
+uv run python -m src.pipelines.datasets.cli import-results --apply
+uv run python -m src.pipelines.transformation.cli metrics
+uv run python -m src.pipelines.models.cli upcoming --write
+```
+
+Sin `--write`, `upcoming` sólo muestra el resultado; conviene mirarlo antes. Cada línea tiene la hora de Bogotá, los equipos, las probabilidades del campeón (local/empate/visitante), los goles esperados y tres marcadores de M3 y los avisos; al final, los partidos omitidos y el motivo (`already_started`, `not_scheduled`, `has_result`, `not_regular_season`, `rescheduled`).
+
+- Con `stale_results`, actualiza resultados antes de guardar: la fuerza de los equipos está atrasada.
+- Repetir agrega filas nuevas; para medir cuenta la última anterior al inicio. Tras un cambio de horario, vuelve a calcular.
+- Las filas no se pueden modificar ni borrar. El downgrade de 0016 se niega mientras haya alguna.
+- El aviso «el código de los modelos no es el registrado» no detiene el comando: compara el hash de `src/ml`, `src/domain/features.py` y `src/pipelines/models/data.py` con el de la versión.
+
 ## Backup antes de migración (Git Bash)
 Los backups pueden incluir datos con restricciones. Verifica permisos, destino privado, espacio y retención; no subir al Git.
 ```bash

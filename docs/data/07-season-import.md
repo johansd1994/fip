@@ -161,6 +161,9 @@ El 2026-12-29 el usuario adelantó C1 y las predicciones de próximos partidos a
 ### Comprobación previa a C1 (2026-12-29)
 Archivos de resultados del commit `78c68c6`, comparados con la base principal en modo de sólo lectura: 644 partidos comunes con el mismo marcador y ninguno distinto. Con 326 resultados nuevos no queda pendiente ningún partido anterior a ese día. Los dos archivos de copas repiten seis partidos cada uno, con otros nombres de equipo y fuente `espn`.
 
+### Carga de C1 en la base principal (2026-12-29)
+Con respaldo restaurado y comparado antes: 326 resultados nuevos, 644 ya iguales, ninguna discrepancia y 12 filas repetidas de copas en cuarentena. Las temporadas 2022/23 a 2025/26, las features y las predicciones quedaron idénticas. Sin partidos duplicados ni pendientes anteriores a ese día.
+
 ## Pruebas
 - Lectores con archivos sintéticos: columnas faltantes, vacíos, prórroga, penales, partido suspendido y archivo alterado.
 - Emparejamiento: homónimos, cambio de club a mitad de temporada, partido aplazado y dos cruces iguales en una copa.

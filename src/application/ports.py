@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
+from src.domain.features import FeatureRequest, ResultRevision
 from src.domain.fixtures import NormalisedFixture
 from src.domain.live import LiveContent
 from src.domain.match_detail import MatchRow, SnapshotKind
@@ -448,4 +449,62 @@ class PredictionStorePort(Protocol):
         Raises RegistryError when a fixture is not that match, or a stored
         prediction of the same key holds something else.
         """
+        ...
+
+
+@dataclass(frozen=True)
+class UpcomingCandidate:
+    """A league match around the calculation instant, with its current revision."""
+
+    fixture_id: int
+    league: str  # the provider's id
+    stage: str
+    status: str
+    has_score: bool
+    kickoff: datetime
+    home: int
+    away: int
+    home_name: str
+    away_name: str
+
+
+@dataclass(frozen=True)
+class UpcomingInputs:
+    """Everything one calculation reads, from a single look at the database."""
+
+    instant: datetime  # the database clock, taken before reading
+    revisions: Sequence[ResultRevision]
+    calendar: Mapping[tuple[str, str], frozenset[int]]
+    requests: Sequence[FeatureRequest]  # every league match of the seasons fitted
+    candidates: Sequence[UpcomingCandidate]
+    overdue_leagues: frozenset[str]  # with a past match still without result
+    versions: Sequence[ModelVersion]
+
+
+@dataclass(frozen=True)
+class UpcomingPrediction:
+    fixture_id: int
+    version_id: str
+    computed_at: datetime
+    kickoff_at: datetime
+    probabilities: tuple[float, ...]  # home, draw, away
+    baseline: tuple[float, ...]  # league frequencies of the same fit
+    expected_goals: tuple[float, float] | None
+    rho: float | None  # only with a matrix
+    matrix: list[list[float]] | None
+    tail: float | None
+    trained_through: datetime | None  # last result used of the league
+    trained_matches: int
+    inputs_sha256: str
+    code_revision: str | None
+    warnings: tuple[str, ...]
+
+
+class UpcomingSourcePort(Protocol):
+    def read(self) -> UpcomingInputs: ...
+
+
+class UpcomingStorePort(Protocol):
+    def append(self, rows: Sequence[UpcomingPrediction]) -> dict[int, str]:
+        """Each fixture all or nothing. Returns why each refused one was not."""
         ...

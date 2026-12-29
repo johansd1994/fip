@@ -16,7 +16,7 @@ from sqlalchemy import Connection, Engine, text
 
 from src.adapters.db.gold_store import SOURCE_COLUMNS, SOURCE_SQL, source_params
 from src.adapters.db.silver_common import SILVER_LOCK_KEY, execute_many
-from src.analytics.cohort import COHORT, METRIC_VERSION, Group, Opening
+from src.analytics.cohort import COHORT, METRIC_VERSION, Cohort, Group, Opening
 from src.domain.features import FeatureRequest, FeatureRow, ResultRevision
 
 _READABLE = """
@@ -87,19 +87,25 @@ class Stored:
     requests: list[FeatureRequest]
 
 
-def _params(opening: Opening | None = None) -> dict:
+def _params(opening: Opening | None = None, cohort: Cohort = COHORT) -> dict:
     return source_params() | {
         "version": METRIC_VERSION,
-        "competitions": [c.external_id for c in COHORT.competitions],
-        "readable_seasons": list(COHORT.readable(opening)),
+        "competitions": [c.external_id for c in cohort.competitions],
+        "readable_seasons": list(cohort.readable(opening)),
     }
 
 
-def _group(row: Any) -> Group:
-    return COHORT.group(row["league"], row["stage"])
+def _group(row: Any, cohort: Cohort = COHORT) -> Group:
+    return cohort.group(row["league"], row["stage"])
 
 
-def read_inputs(connection: Connection, opening: Opening | None = None) -> Stored:
+def read_inputs(
+    connection: Connection,
+    opening: Opening | None = None,
+    *,
+    cohort: Cohort = COHORT,
+) -> Stored:
+    params = _params(opening, cohort)
     revisions = [
         ResultRevision(
             fixture_id=row["fixture_id"],
@@ -113,14 +119,14 @@ def read_inputs(connection: Connection, opening: Opening | None = None) -> Store
             goals_away=row["ft_away"],
             available_at=row["available_at"].astimezone(UTC),
             sequence=(str(row["payload_id"]), row["revision_no"]),
-            counts_for_form=_group(row) is Group.MAIN,
+            counts_for_form=_group(row, cohort) is Group.MAIN,
         )
-        for row in connection.execute(text(_REVISIONS), _params(opening)).mappings()
+        for row in connection.execute(text(_REVISIONS), params).mappings()
     ]
     teams: dict[tuple[str, str], set[int]] = {}
     requests = []
-    for row in connection.execute(text(_CURRENT), _params(opening)).mappings():
-        if _group(row) is not Group.MAIN:
+    for row in connection.execute(text(_CURRENT), params).mappings():
+        if _group(row, cohort) is not Group.MAIN:
             continue
         home, away = row["home_team_id"], row["away_team_id"]
         teams.setdefault((row["league"], row["season"]), set()).update((home, away))

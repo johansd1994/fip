@@ -80,6 +80,11 @@ def _champion(connection: Connection, target: str, phase: str) -> ModelVersion |
     return None if row is None else _version(row)
 
 
+def stored_versions(connection: Connection) -> list[ModelVersion]:
+    found = connection.execute(text(f"{_SELECT} ORDER BY created_at, version_id"))
+    return [_version(row) for row in found.mappings()]
+
+
 def _history(connection: Connection, target: str, phase: str) -> list[Promotion]:
     found = connection.execute(text(_HISTORY), {"target": target, "phase": phase})
     return [
@@ -190,10 +195,7 @@ class PostgresModelRegistry:
 
     def versions(self) -> list[ModelVersion]:
         with self._engine.connect() as connection:
-            found = connection.execute(
-                text(f"{_SELECT} ORDER BY created_at, version_id")
-            )
-            return [_version(row) for row in found.mappings()]
+            return stored_versions(connection)
 
     def history(self, target: str, phase: str) -> list[Promotion]:
         with self._engine.connect() as connection:
