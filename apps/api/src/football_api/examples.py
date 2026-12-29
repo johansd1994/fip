@@ -203,6 +203,70 @@ PREDICTION = {
     "unavailable_reason": None,
 }
 
+_UPCOMING = {
+    "computed_at": _OBSERVED,
+    "published_at": _OBSERVED,
+    "trained_through": "2025-01-12T15:00:00Z",
+    "warnings": ["low_history"],
+    "champion": {
+        "model_version": "m1-sintetico",
+        "family": "m1",
+        "probabilities": {"home": 0.5, "draw": 0.3, "away": 0.2},
+    },
+    "goals_model": {
+        "model_version": "m3-sintetico",
+        "family": "m3",
+        "probabilities": {"home": 0.45, "draw": 0.3, "away": 0.25},
+        "expected_goals": {"home": 1.5, "away": 1.0},
+        "likeliest_scores": [
+            {"home": 1, "away": 1, "probability": 0.13},
+            {"home": 1, "away": 0, "probability": 0.12},
+            {"home": 2, "away": 1, "probability": 0.09},
+        ],
+        "over_2_5": 0.46,
+    },
+    "clear_favourite": True,
+    "models_agree": True,
+}
+
+UPCOMING = {
+    "items": [
+        {
+            "id": 101,
+            "kickoff_at": "2025-01-18T15:00:00Z",
+            "league": _LEAGUE,
+            "season": "2024",
+            "home": _HOME,
+            "away": _AWAY,
+            "prediction": _UPCOMING,
+            "unavailable_reason": None,
+        },
+        {
+            "id": 102,
+            "kickoff_at": "2025-01-19T15:00:00Z",
+            "league": _LEAGUE,
+            "season": "2024",
+            "home": _AWAY,
+            "away": _HOME,
+            "prediction": None,
+            "unavailable_reason": "not_computed",
+        },
+    ],
+    "next_cursor": None,
+    **_META,
+}
+
+_SCORES = {"hits": 1, "log_loss": 0.7, "brier": 0.4}
+
+PERFORMANCE = {
+    "matches": 2,
+    "enough_sample": False,
+    "champion": {**_SCORES, "model_version": "m1-sintetico", "family": "m1"},
+    "goals_model": {**_SCORES, "model_version": "m3-sintetico", "family": "m3"},
+    "league_frequencies": {"hits": 1, "log_loss": 1.1, "brier": 0.66},
+    **_META,
+}
+
 _LOG_LOSS = {
     "split": "validation",
     "segment": "all",

@@ -22,6 +22,7 @@ from football_api.routers import (
     leagues,
     models,
     players,
+    predictions,
     teams,
 )
 from src.application.ports import ReadinessPort
@@ -68,7 +69,7 @@ app.add_middleware(
 )
 app.add_middleware(HostGuard, allowed=settings.allowed_hosts)
 app.add_middleware(RequestContext)
-for area in (leagues, fixtures, teams, players, models, data, jobs):
+for area in (leagues, fixtures, teams, players, models, predictions, data, jobs):
     app.include_router(area.router, prefix="/api/v1")
 
 

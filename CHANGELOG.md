@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Predicción de próximos partidos, entrega 1 (backend): `models cli upcoming [--write]` con el campeón y el M3 registrados, migración 0016 (`ml.upcoming_predictions`, sólo inserción), `GET /predictions/upcoming` y `/predictions/performance`, y campo `upcoming` en la predicción de un partido. Sin dependencias nuevas; la web aún no lo muestra.
 - ADR 013, entrega C1: `datasets.cli refresh` baja los resultados diarios de Open Matchday (commit y SHA-256 en el manifiesto) e `import-results` termina partidos de 2026/27 ya guardados (simulación por defecto; sin migración ni dependencias).
 - ADR 013: la temporada en curso se rotula «En curso» e Inicio y Equipos avisan hasta qué fecha hay resultados guardados (`last_result_at` en `/leagues`).
 - ADR 013: un resultado final de mayor prioridad procesado tarde vuelve a ser el vigente y registra la discrepancia; un manifiesto dañado se informa sin traza; el worker en vivo libera su bloqueo antes de cerrar la conexión.

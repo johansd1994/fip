@@ -132,6 +132,29 @@
         "title": "CalibrationCounts",
         "type": "object"
       },
+      "ChampionNumbers": {
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "probabilities": {
+            "$ref": "#/components/schemas/Outcomes",
+            "description": "A 90 minutos, sin calibrar."
+          }
+        },
+        "required": [
+          "model_version",
+          "family",
+          "probabilities"
+        ],
+        "title": "ChampionNumbers",
+        "type": "object"
+      },
       "Coverage": {
         "properties": {
           "coverage": {
@@ -730,6 +753,17 @@
             ],
             "description": "competition_not_modelled, no_champion, outside_published_period o not_published.",
             "title": "Unavailable Reason"
+          },
+          "upcoming": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpcomingPrediction"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Guardada antes del inicio, para partidos sin evaluación; sólo sin model_version."
           }
         },
         "required": [
@@ -851,6 +885,69 @@
           "away"
         ],
         "title": "Goals",
+        "type": "object"
+      },
+      "GoalsNumbers": {
+        "properties": {
+          "expected_goals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Goals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "likeliest_scores": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Scoreline"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Los tres más probables; null sin matriz de marcadores.",
+            "title": "Likeliest Scores"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "over_2_5": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Probabilidad de 3 goles o más.",
+            "title": "Over 2 5"
+          },
+          "probabilities": {
+            "$ref": "#/components/schemas/Outcomes",
+            "description": "A 90 minutos, sin calibrar."
+          }
+        },
+        "required": [
+          "model_version",
+          "family",
+          "probabilities",
+          "expected_goals",
+          "likeliest_scores",
+          "over_2_5"
+        ],
+        "title": "GoalsNumbers",
         "type": "object"
       },
       "Injury": {
@@ -1829,6 +1926,61 @@
         "title": "ModelMetrics",
         "type": "object"
       },
+      "ModelScores": {
+        "properties": {
+          "brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "hits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Aciertos del resultado más probable.",
+            "title": "Hits"
+          },
+          "log_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Loss"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hits",
+          "log_loss",
+          "brier",
+          "model_version",
+          "family"
+        ],
+        "title": "ModelScores",
+        "type": "object"
+      },
       "ObservedQuota": {
         "properties": {
           "at": {
@@ -1952,6 +2104,79 @@
           "minutes"
         ],
         "title": "Per90",
+        "type": "object"
+      },
+      "Performance": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "champion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelScores"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null sin campeón."
+          },
+          "enough_sample": {
+            "description": "false con menos de 100 partidos.",
+            "title": "Enough Sample",
+            "type": "boolean"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "goals_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelScores"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "league_frequencies": {
+            "$ref": "#/components/schemas/Scores",
+            "description": "Frecuencias de la liga (M0) guardadas con cada predicción."
+          },
+          "matches": {
+            "description": "Partidos terminados con predicción previa.",
+            "title": "Matches",
+            "type": "integer"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches",
+          "enough_sample",
+          "champion",
+          "goals_model",
+          "league_frequencies",
+          "as_of",
+          "source",
+          "freshness"
+        ],
+        "title": "Performance",
         "type": "object"
       },
       "Player": {
@@ -2637,6 +2862,74 @@
         "title": "Score",
         "type": "object"
       },
+      "Scoreline": {
+        "properties": {
+          "away": {
+            "title": "Away",
+            "type": "integer"
+          },
+          "home": {
+            "title": "Home",
+            "type": "integer"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "home",
+          "away",
+          "probability"
+        ],
+        "title": "Scoreline",
+        "type": "object"
+      },
+      "Scores": {
+        "properties": {
+          "brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier"
+          },
+          "hits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Aciertos del resultado más probable.",
+            "title": "Hits"
+          },
+          "log_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Loss"
+          }
+        },
+        "required": [
+          "hits",
+          "log_loss",
+          "brier"
+        ],
+        "title": "Scores",
+        "type": "object"
+      },
       "SeasonCoverage": {
         "properties": {
           "coverage": {
@@ -2919,6 +3212,198 @@
           "coverage"
         ],
         "title": "TeamMetrics",
+        "type": "object"
+      },
+      "UpcomingCollection": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UpcomingFixture"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "items",
+          "next_cursor"
+        ],
+        "title": "UpcomingCollection",
+        "type": "object"
+      },
+      "UpcomingFixture": {
+        "properties": {
+          "away": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "home": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kickoff_at": {
+            "format": "date-time",
+            "title": "Kickoff At",
+            "type": "string"
+          },
+          "league": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpcomingPrediction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "season": {
+            "title": "Season",
+            "type": "string"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "competition_not_modelled, not_computed o kickoff_changed.",
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "id",
+          "kickoff_at",
+          "league",
+          "season",
+          "home",
+          "away",
+          "prediction",
+          "unavailable_reason"
+        ],
+        "title": "UpcomingFixture",
+        "type": "object"
+      },
+      "UpcomingPrediction": {
+        "properties": {
+          "champion": {
+            "$ref": "#/components/schemas/ChampionNumbers"
+          },
+          "clear_favourite": {
+            "description": "Las dos opciones más altas del campeón difieren 0,10 o más.",
+            "title": "Clear Favourite",
+            "type": "boolean"
+          },
+          "computed_at": {
+            "description": "Instante del cálculo.",
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "goals_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalsNumbers"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "models_agree": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "false sólo si cada modelo da más opciones a un equipo distinto; el empate no cuenta. null sin modelo de goles.",
+            "title": "Models Agree"
+          },
+          "published_at": {
+            "description": "Instante en que se guardó.",
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "trained_through": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inicio del último resultado de la liga usado en el ajuste.",
+            "title": "Trained Through"
+          },
+          "warnings": {
+            "description": "stale_results, low_history, rho_clipped o fallback_m0.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "computed_at",
+          "published_at",
+          "trained_through",
+          "warnings",
+          "champion",
+          "goals_model",
+          "clear_favourite",
+          "models_agree"
+        ],
+        "title": "UpcomingPrediction",
         "type": "object"
       },
       "Venue": {
@@ -7103,6 +7588,432 @@
         "summary": "Indicadores de un jugador",
         "tags": [
           "Jugadores"
+        ]
+      }
+    },
+    "/api/v1/predictions/performance": {
+      "get": {
+        "description": "Sobre los partidos terminados, con la última predicción publicada antes de su inicio. Con menos de 100 partidos no permite concluir.",
+        "operationId": "getPredictionPerformance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "champion": {
+                        "brier": 0.4,
+                        "family": "m1",
+                        "hits": 1,
+                        "log_loss": 0.7,
+                        "model_version": "m1-sintetico"
+                      },
+                      "enough_sample": false,
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "goals_model": {
+                        "brier": 0.4,
+                        "family": "m3",
+                        "hits": 1,
+                        "log_loss": 0.7,
+                        "model_version": "m3-sintetico"
+                      },
+                      "league_frequencies": {
+                        "brier": 0.66,
+                        "hits": 1,
+                        "log_loss": 1.1
+                      },
+                      "matches": 2,
+                      "source": [
+                        "api_football"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Performance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Cómo van las predicciones guardadas",
+        "tags": [
+          "Predicciones"
+        ]
+      }
+    },
+    "/api/v1/predictions/upcoming": {
+      "get": {
+        "description": "Partidos programados de los próximos 7 días, copas incluidas, con la predicción guardada antes del inicio. La API no calcula modelos: la guarda `models cli upcoming --write`. Un partido empezado deja la lista.",
+        "operationId": "listUpcomingPredictions",
+        "parameters": [
+          {
+            "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Elementos por página.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Elementos por página.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Id de la competición.",
+            "in": "query",
+            "name": "league",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id de la competición.",
+              "title": "League"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "items": [
+                        {
+                          "away": {
+                            "id": 11,
+                            "name": "Club Sintético B"
+                          },
+                          "home": {
+                            "id": 10,
+                            "name": "Club Sintético A"
+                          },
+                          "id": 101,
+                          "kickoff_at": "2025-01-18T15:00:00Z",
+                          "league": {
+                            "id": 1,
+                            "name": "Liga Sintética"
+                          },
+                          "prediction": {
+                            "champion": {
+                              "family": "m1",
+                              "model_version": "m1-sintetico",
+                              "probabilities": {
+                                "away": 0.2,
+                                "draw": 0.3,
+                                "home": 0.5
+                              }
+                            },
+                            "clear_favourite": true,
+                            "computed_at": "2025-01-15T12:00:00Z",
+                            "goals_model": {
+                              "expected_goals": {
+                                "away": 1.0,
+                                "home": 1.5
+                              },
+                              "family": "m3",
+                              "likeliest_scores": [
+                                {
+                                  "away": 1,
+                                  "home": 1,
+                                  "probability": 0.13
+                                },
+                                {
+                                  "away": 0,
+                                  "home": 1,
+                                  "probability": 0.12
+                                },
+                                {
+                                  "away": 1,
+                                  "home": 2,
+                                  "probability": 0.09
+                                }
+                              ],
+                              "model_version": "m3-sintetico",
+                              "over_2_5": 0.46,
+                              "probabilities": {
+                                "away": 0.25,
+                                "draw": 0.3,
+                                "home": 0.45
+                              }
+                            },
+                            "models_agree": true,
+                            "published_at": "2025-01-15T12:00:00Z",
+                            "trained_through": "2025-01-12T15:00:00Z",
+                            "warnings": [
+                              "low_history"
+                            ]
+                          },
+                          "season": "2024",
+                          "unavailable_reason": null
+                        },
+                        {
+                          "away": {
+                            "id": 10,
+                            "name": "Club Sintético A"
+                          },
+                          "home": {
+                            "id": 11,
+                            "name": "Club Sintético B"
+                          },
+                          "id": 102,
+                          "kickoff_at": "2025-01-19T15:00:00Z",
+                          "league": {
+                            "id": 1,
+                            "name": "Liga Sintética"
+                          },
+                          "prediction": null,
+                          "season": "2024",
+                          "unavailable_reason": "not_computed"
+                        }
+                      ],
+                      "next_cursor": null,
+                      "source": [
+                        "api_football"
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/UpcomingCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_cursor": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_cursor",
+                        "details": {},
+                        "message": "El cursor no es válido o no corresponde a los filtros.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Próximos partidos y sus predicciones",
+        "tags": [
+          "Predicciones"
         ]
       }
     },

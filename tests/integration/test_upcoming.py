@@ -3,15 +3,20 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from math import log
 from threading import Barrier
 from time import sleep
 
 import pytest
 from alembic import command
+from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import DBAPIError
 
+from football_api import dependencies
+from football_api.main import app
 from src.adapters.db.model_registry import PostgresModelRegistry
+from src.adapters.db.read_engine import create_read_engine
 from src.adapters.db.upcoming_store import (
     PostgresUpcomingSource,
     PostgresUpcomingStore,
@@ -152,6 +157,15 @@ def kickoff_of(engine, external):  # noqa: F811
         ).scalar_one()
 
 
+@pytest.fixture
+def api(seeded):
+    read = create_read_engine(seeded.url.render_as_string(hide_password=False))
+    app.dependency_overrides[dependencies.get_engine] = lambda: read
+    yield TestClient(app, base_url="http://127.0.0.1")
+    app.dependency_overrides.clear()
+    read.dispose()
+
+
 def test_only_scheduled_league_matches_of_the_week_are_computed(seeded):
     found = computed(seeded)
     external = ids(seeded)
@@ -280,6 +294,70 @@ def test_two_writers_at_once_both_add_their_rows(seeded):
     with ThreadPoolExecutor(2) as pool:
         assert list(pool.map(append, found)) == [{}, {}]
     assert len(stored(seeded)) == 8
+
+
+def item(client, fixture_id):
+    items = client.get("/api/v1/predictions/upcoming").json()["items"]
+    return {i["id"]: i for i in items}.get(fixture_id)
+
+
+def test_the_list_and_what_counts_after_a_recalculation(seeded, api):
+    external = ids(seeded)
+    items = api.get("/api/v1/predictions/upcoming").json()["items"]
+    assert {i["id"]: i["unavailable_reason"] for i in items} == {
+        external[AHEAD]: "not_computed",
+        external[SECOND]: "not_computed",
+        external[CUP]: "competition_not_modelled",
+    }
+    write(seeded)
+    first = item(api, external[AHEAD])["prediction"]
+    write(seeded)
+    second = item(api, external[AHEAD])["prediction"]
+    assert second["computed_at"] > first["computed_at"]
+    assert second["champion"]["model_version"] == "m1-a"
+    assert second["goals_model"]["model_version"] == "m3-a"
+    assert len(second["goals_model"]["likeliest_scores"]) == 3
+    league = item(api, external[AHEAD])["league"]["id"]
+    body = api.get("/api/v1/predictions/upcoming", params={"league": league}).json()
+    assert {i["id"] for i in body["items"]} == {external[AHEAD], external[SECOND]}
+    assert body["freshness"]["status"] in ("fresh", "stale")
+
+
+def test_a_postponed_match_keeps_history_and_is_predicted_again(seeded, api):
+    external = ids(seeded)
+    write(seeded)
+    later = kickoff_of(seeded, AHEAD) + timedelta(days=1)
+    load(seeded, row(AHEAD, later))
+    found = item(api, external[AHEAD])
+    assert found["prediction"] is None
+    assert found["unavailable_reason"] == "kickoff_changed"
+    path = f"/api/v1/fixtures/{external[AHEAD]}/predictions"
+    assert "upcoming" not in api.get(path).json()
+    write(seeded)
+    assert item(api, external[AHEAD])["prediction"]
+    assert len(stored(seeded)) == 8
+    assert api.get(path).json()["upcoming"]["champion"]["model_version"] == "m1-a"
+
+
+def test_performance_uses_the_last_prediction_of_each_kickoff(seeded, api):
+    path = "/api/v1/predictions/performance"
+    empty = api.get(path).json()
+    assert empty["matches"] == 0 and empty["league_frequencies"]["log_loss"] is None
+    write(seeded)
+    write(seeded)
+    assert api.get(path).json()["matches"] == 0
+    load(seeded, row(AHEAD, kickoff_of(seeded, AHEAD), status="FT", score=(2, 0)))
+    body = api.get(path).json()
+    assert body["matches"] == 1 and body["enough_sample"] is False
+    saved = [r for r in stored(seeded) if r["fixture_id"] == ids(seeded)[AHEAD]]
+    champion = [r for r in saved if r["version_id"] == "m1-a"][-1]
+    assert body["champion"]["log_loss"] == pytest.approx(-log(champion["p_home"]))
+    assert body["goals_model"]["brier"] is not None
+    assert body["source"] == ["api_football"]
+    # Finished with another kickoff than the predicted one: it does not count.
+    moved = kickoff_of(seeded, SECOND) + timedelta(hours=1)
+    load(seeded, row(SECOND, moved, status="FT", score=(0, 0), home=3, away=4))
+    assert api.get(path).json()["matches"] == 1
 
 
 def test_the_command_shows_first_and_writes_only_when_asked(seeded, capsys):

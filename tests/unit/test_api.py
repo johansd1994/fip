@@ -22,6 +22,7 @@ COLLECTIONS = (
     "/api/v1/teams",
     "/api/v1/models",
     "/api/v1/players",
+    "/api/v1/predictions/upcoming",
 )
 ROUTES = (
     *COLLECTIONS,
@@ -35,6 +36,7 @@ ROUTES = (
     "/api/v1/fixtures/5/events",
     "/api/v1/fixtures/5/statistics",
     "/api/v1/players/100/metrics",
+    "/api/v1/predictions/performance",
     "/api/v1/data/runs",
     "/api/v1/data/coverage",
     "/api/v1/data/quota",
@@ -51,6 +53,7 @@ def fake():
         dependencies.get_fixture_queries,
         dependencies.get_team_queries,
         dependencies.get_prediction_queries,
+        dependencies.get_upcoming_queries,
         dependencies.get_model_queries,
         dependencies.get_match_queries,
         dependencies.get_player_search_queries,

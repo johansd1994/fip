@@ -14,6 +14,8 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /fixtures/{id}/events | as_of,cursor,limit | eventos y availability | 07/09 |
 | GET /fixtures/{id}/statistics | as_of | stats, unidades, source | 07 |
 | GET /fixtures/{id}/predictions | model_version | predicción publicada o motivo | 07 |
+| GET /predictions/upcoming | league,cursor,limit | próximos 7 días con su predicción o motivo | ml/02 |
+| GET /predictions/performance | — | aciertos, LogLoss y Brier de lo predicho | ml/02 |
 | GET /teams | search,league_id,season,cursor,limit | equipos | 07 |
 | GET /teams/{id}/metrics | season,from,to | KPIs, series y coverage | 07 |
 | GET /players | search,cursor,limit | jugadores, equipos vistos y partidos con estadísticas | 08 |
@@ -99,7 +101,7 @@ El rechazo de un preflight CORS lo responde el middleware con texto plano; no us
 - No hay filtros por equipo ni por «con estadísticas»: la pantalla no los necesita.
 
 ## Predicciones y modelos (Sprint 07, entrega 2)
-**Son una evaluación retrospectiva, no pronósticos en vivo.** Son las probabilidades que la evaluación walk-forward calculó para 2023/24 (`validation`) y 2024/25 (`test`) con lo disponible en `cutoff_at`, publicadas después con `models publish`. No hay predicciones de partidos futuros. Ninguna petición entrena, calcula un modelo ni carga las librerías de ML. Ejemplos sintéticos en [openapi.json](openapi.json).
+**Son una evaluación retrospectiva, no pronósticos en vivo.** Son las probabilidades que la evaluación walk-forward calculó para 2023/24 (`validation`) y 2024/25 (`test`) con lo disponible en `cutoff_at`, publicadas después con `models publish`. Aquí no hay predicciones de partidos futuros. Ninguna petición entrena, calcula un modelo ni carga las librerías de ML. Ejemplos sintéticos en [openapi.json](openapi.json). Los partidos sin jugar tienen su propia sección, [Próximos partidos](#próximos-partidos-ml02).
 
 `GET /fixtures/{id}/predictions` responde `{fixture_id, prediction, unavailable_reason}`. Sin `model_version` sirve la versión campeona. No admite `as_of` ni `phase`.
 
@@ -127,6 +129,48 @@ El rechazo de un preflight CORS lo responde el middleware con texto plano; no us
 
 - `GET /models`: colección ordenada por id (`limit`, `cursor`), con `state`, `chosen_by_rule` y `log_loss` sobre todas las ligas por split. `as_of` es el último registro; `source`, el proveedor de los datos de entrenamiento.
 - `GET /models/{id}/metrics`: `{model, metrics}` sin paginar; filtros `split` y `segment` (`all`, `new_teams` o id de liga del proveedor). Con `n = 0`, `value`, `low` y `high` son null. 404 si la versión no existe.
+
+## Próximos partidos (ml/02)
+Diseño: [predicción de próximos partidos](../ml/02-upcoming-predictions.md). Sólo lectura, con la migración 0016. La API **no calcula**: sirve lo que guardó `models cli upcoming --write`.
+
+**Predicción que cuenta:** por versión, la última publicada antes del inicio vigente y calculada para ese mismo inicio. Se sirven el campeón previo al partido y el M3 de su misma evaluación. Si cambia el campeón, los partidos quedan sin predicción hasta el siguiente cálculo y el rendimiento se cuenta desde cero.
+
+### `GET /predictions/upcoming`
+`league` (id interno de la competición), `cursor`, `limit`. Colección con las reglas comunes, ordenada por inicio e id: partidos `NS` con inicio posterior a ahora y no más de 7 días después, **copas incluidas**. Un partido empezado, aplazado o anulado no aparece.
+
+Cada elemento: `id` (del partido), `kickoff_at`, `league`, `season`, `home`, `away`, `prediction` y `unavailable_reason`.
+
+| `unavailable_reason` | Cuándo |
+|---|---|
+| `competition_not_modelled` | Copas |
+| `not_computed` | Nada guardado de la versión campeona (también las fases que no son regulares) |
+| `kickoff_changed` | Se predijo para otro inicio: hay que volver a calcular |
+
+| Campo de `prediction` | Contenido |
+|---|---|
+| `computed_at`, `published_at` | Instante del cálculo y de guardado |
+| `trained_through` | Inicio del último resultado de la liga usado |
+| `champion` | `model_version`, `family`, `probabilities` |
+| `goals_model` | M3: `model_version`, `family`, `probabilities`, `expected_goals`, `likeliest_scores` (tres), `over_2_5`. null si no hay fila de M3; marcadores y `over_2_5` null sin matriz (M3 reemplazado por M0) |
+| `clear_favourite` | Las dos probabilidades más altas del campeón difieren 0,10 o más |
+| `models_agree` | El «equipo más probable» de un modelo es el de mayor probabilidad entre local y visitante; el empate no es un equipo. Es false sólo si cada modelo favorece a un equipo distinto; si uno no separa a ninguno, true. null sin M3 |
+| `warnings` | Códigos: `stale_results` (la liga tiene un partido de fase regular con inicio anterior en más de un día al cálculo y sin resultado; aplazados y anulados no cuentan), `low_history` (un equipo con menos de 20 partidos guardados), `rho_clipped`, `fallback_m0` |
+
+`freshness` sale de todos los partidos de la ventana y el filtro.
+
+### `GET /predictions/performance`
+Sin parámetros. Sobre los partidos `FT`, `AET` o `PEN` con marcador a 90 minutos que tienen predicción que cuenta del campeón y de M3, para medir a ambos sobre la misma muestra.
+
+| Campo | Contenido |
+|---|---|
+| `matches`, `enough_sample` | `enough_sample` es false con menos de 100 |
+| `champion`, `goals_model` | `model_version`, `family`, `hits`, `log_loss`, `brier`; null si no hay campeón (o M3) |
+| `league_frequencies` | Los mismos tres valores para M0 |
+
+`hits` cuenta los aciertos del resultado más probable (local, empate o visitante; en un empate de probabilidades, en ese orden). Las frecuencias de liga son el M0 del mismo ajuste, con su `strength` registrado, y **se guardan con cada predicción**: una corrección posterior de resultados impediría reconstruirlas. Sin partidos, `matches` es 0, los tres valores son null (nunca 0) y la frescura es `unknown`.
+
+### `upcoming` en `GET /fixtures/{id}/predictions`
+Campo opcional añadido, con la forma de `prediction` de arriba; si no aplica, la clave no aparece y la respuesta es la de antes. Sólo cuando `prediction` es null, sin `model_version`, en una liga y con predicción que cuenta; incluye partidos ya empezados o terminados. `prediction` y `unavailable_reason` no cambian.
 
 ## Calibración (Sprint 08, entrega 4)
 `GET /models/{id}/calibration?split=validation|test` (`split` obligatorio). Sólo lectura, sin migración: agrega las predicciones ya publicadas contra el resultado a 90 minutos de la revisión vigente. No calcula ningún modelo ni carga librerías de ML.

@@ -381,6 +381,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/predictions/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cómo van las predicciones guardadas
+         * @description Sobre los partidos terminados, con la última predicción publicada antes de su inicio. Con menos de 100 partidos no permite concluir.
+         */
+        get: operations["getPredictionPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/predictions/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Próximos partidos y sus predicciones
+         * @description Partidos programados de los próximos 7 días, copas incluidas, con la predicción guardada antes del inicio. La API no calcula modelos: la guarda `models cli upcoming --write`. Un partido empezado deja la lista.
+         */
+        get: operations["listUpcomingPredictions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ready": {
         parameters: {
             query?: never;
@@ -517,6 +557,15 @@ export interface components {
              * @description Terminados sin marcador a 90 minutos.
              */
             without_result: number;
+        };
+        /** ChampionNumbers */
+        ChampionNumbers: {
+            /** Family */
+            family: string;
+            /** Model Version */
+            model_version: string;
+            /** @description A 90 minutos, sin calibrar. */
+            probabilities: components["schemas"]["Outcomes"];
         };
         /** Coverage */
         Coverage: {
@@ -702,6 +751,8 @@ export interface components {
              * @description competition_not_modelled, no_champion, outside_published_period o not_published.
              */
             unavailable_reason: string | null;
+            /** @description Guardada antes del inicio, para partidos sin evaluación; sólo sin model_version. */
+            upcoming?: components["schemas"]["UpcomingPrediction"] | null;
         };
         /** FixtureStatistics */
         FixtureStatistics: {
@@ -738,6 +789,26 @@ export interface components {
             away: number;
             /** Home */
             home: number;
+        };
+        /** GoalsNumbers */
+        GoalsNumbers: {
+            expected_goals: components["schemas"]["Goals"] | null;
+            /** Family */
+            family: string;
+            /**
+             * Likeliest Scores
+             * @description Los tres más probables; null sin matriz de marcadores.
+             */
+            likeliest_scores: components["schemas"]["Scoreline"][] | null;
+            /** Model Version */
+            model_version: string;
+            /**
+             * Over 2 5
+             * @description Probabilidad de 3 goles o más.
+             */
+            over_2_5: number | null;
+            /** @description A 90 minutos, sin calibrar. */
+            probabilities: components["schemas"]["Outcomes"];
         };
         /** Injury */
         Injury: {
@@ -1071,6 +1142,22 @@ export interface components {
             metrics: components["schemas"]["Metric"][];
             model: components["schemas"]["Model"];
         };
+        /** ModelScores */
+        ModelScores: {
+            /** Brier */
+            brier: number | null;
+            /** Family */
+            family: string;
+            /**
+             * Hits
+             * @description Aciertos del resultado más probable.
+             */
+            hits: number | null;
+            /** Log Loss */
+            log_loss: number | null;
+            /** Model Version */
+            model_version: string;
+        };
         /** ObservedQuota */
         ObservedQuota: {
             /**
@@ -1113,6 +1200,29 @@ export interface components {
             n: number;
             /** Value */
             value: number | null;
+        };
+        /** Performance */
+        Performance: {
+            /** As Of */
+            as_of: string | null;
+            /** @description null sin campeón. */
+            champion: components["schemas"]["ModelScores"] | null;
+            /**
+             * Enough Sample
+             * @description false con menos de 100 partidos.
+             */
+            enough_sample: boolean;
+            freshness: components["schemas"]["Freshness"];
+            goals_model: components["schemas"]["ModelScores"] | null;
+            /** @description Frecuencias de la liga (M0) guardadas con cada predicción. */
+            league_frequencies: components["schemas"]["Scores"];
+            /**
+             * Matches
+             * @description Partidos terminados con predicción previa.
+             */
+            matches: number;
+            /** Source */
+            source: string[];
         };
         /** Player */
         Player: {
@@ -1378,6 +1488,27 @@ export interface components {
             /** Home */
             home: number;
         };
+        /** Scoreline */
+        Scoreline: {
+            /** Away */
+            away: number;
+            /** Home */
+            home: number;
+            /** Probability */
+            probability: number;
+        };
+        /** Scores */
+        Scores: {
+            /** Brier */
+            brier: number | null;
+            /**
+             * Hits
+             * @description Aciertos del resultado más probable.
+             */
+            hits: number | null;
+            /** Log Loss */
+            log_loss: number | null;
+        };
         /** SeasonCoverage */
         SeasonCoverage: {
             /**
@@ -1459,6 +1590,76 @@ export interface components {
             /** Source */
             source: string[];
             team: components["schemas"]["Ref"];
+        };
+        /** UpcomingCollection */
+        UpcomingCollection: {
+            /** As Of */
+            as_of: string | null;
+            freshness: components["schemas"]["Freshness"];
+            /** Items */
+            items: components["schemas"]["UpcomingFixture"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Source */
+            source: string[];
+        };
+        /** UpcomingFixture */
+        UpcomingFixture: {
+            away: components["schemas"]["Ref"];
+            home: components["schemas"]["Ref"];
+            /** Id */
+            id: number;
+            /**
+             * Kickoff At
+             * Format: date-time
+             */
+            kickoff_at: string;
+            league: components["schemas"]["Ref"];
+            prediction: components["schemas"]["UpcomingPrediction"] | null;
+            /** Season */
+            season: string;
+            /**
+             * Unavailable Reason
+             * @description competition_not_modelled, not_computed o kickoff_changed.
+             */
+            unavailable_reason: string | null;
+        };
+        /** UpcomingPrediction */
+        UpcomingPrediction: {
+            champion: components["schemas"]["ChampionNumbers"];
+            /**
+             * Clear Favourite
+             * @description Las dos opciones más altas del campeón difieren 0,10 o más.
+             */
+            clear_favourite: boolean;
+            /**
+             * Computed At
+             * Format: date-time
+             * @description Instante del cálculo.
+             */
+            computed_at: string;
+            goals_model: components["schemas"]["GoalsNumbers"] | null;
+            /**
+             * Models Agree
+             * @description false sólo si cada modelo da más opciones a un equipo distinto; el empate no cuenta. null sin modelo de goles.
+             */
+            models_agree: boolean | null;
+            /**
+             * Published At
+             * Format: date-time
+             * @description Instante en que se guardó.
+             */
+            published_at: string;
+            /**
+             * Trained Through
+             * @description Inicio del último resultado de la liga usado en el ajuste.
+             */
+            trained_through: string | null;
+            /**
+             * Warnings
+             * @description stale_results, low_history, rho_clipped o fallback_m0.
+             */
+            warnings: string[];
         };
         /** Venue */
         Venue: {
@@ -2708,6 +2909,125 @@ export interface operations {
             };
             /** @description El recurso solicitado no existe. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La solicitud tiene parámetros no válidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ocurrió un error interno. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La base de datos no está disponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getPredictionPerformance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Performance"];
+                };
+            };
+            /** @description El encabezado Host no está permitido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La solicitud tiene parámetros no válidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ocurrió un error interno. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La base de datos no está disponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listUpcomingPredictions: {
+        parameters: {
+            query?: {
+                /** @description `next_cursor` de la página anterior, con los mismos filtros. */
+                cursor?: string | null;
+                /** @description Elementos por página. */
+                limit?: number;
+                /** @description Id de la competición. */
+                league?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingCollection"];
+                };
+            };
+            /** @description El encabezado Host no está permitido. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -9,7 +9,9 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    SerializerFunctionWrapHandler,
     StringConstraints,
+    model_serializer,
     model_validator,
 )
 from pydantic_core import PydanticCustomError
@@ -126,6 +128,10 @@ class PredictionQuery(Query):
     model_version: VersionId | None = Field(
         None, description="Versión registrada; por defecto, el campeón."
     )
+
+
+class UpcomingQuery(PageQuery):
+    league: Id | None = Field(None, description="Id de la competición.")
 
 
 class ModelMetricsQuery(Query):
@@ -421,6 +427,91 @@ class Prediction(Response):
     published_at: datetime
 
 
+class ChampionNumbers(Response):
+    model_version: str
+    family: str
+    probabilities: Outcomes = Field(description="A 90 minutos, sin calibrar.")
+
+
+class Scoreline(Response):
+    home: int
+    away: int
+    probability: float
+
+
+class GoalsNumbers(Response):
+    model_version: str
+    family: str
+    probabilities: Outcomes = Field(description="A 90 minutos, sin calibrar.")
+    expected_goals: Goals | None
+    likeliest_scores: list[Scoreline] | None = Field(
+        description="Los tres más probables; null sin matriz de marcadores."
+    )
+    over_2_5: float | None = Field(description="Probabilidad de 3 goles o más.")
+
+
+class UpcomingPrediction(Response):
+    computed_at: datetime = Field(description="Instante del cálculo.")
+    published_at: datetime = Field(description="Instante en que se guardó.")
+    trained_through: datetime | None = Field(
+        description="Inicio del último resultado de la liga usado en el ajuste."
+    )
+    warnings: list[str] = Field(
+        description="stale_results, low_history, rho_clipped o fallback_m0."
+    )
+    champion: ChampionNumbers
+    goals_model: GoalsNumbers | None
+    clear_favourite: bool = Field(
+        description="Las dos opciones más altas del campeón difieren 0,10 o más."
+    )
+    models_agree: bool | None = Field(
+        description="false sólo si cada modelo da más opciones a un equipo distinto; "
+        "el empate no cuenta. null sin modelo de goles."
+    )
+
+
+class UpcomingFixture(Response):
+    id: int
+    kickoff_at: datetime
+    league: Ref
+    season: str
+    home: Ref
+    away: Ref
+    prediction: UpcomingPrediction | None
+    unavailable_reason: str | None = Field(
+        description="competition_not_modelled, not_computed o kickoff_changed."
+    )
+
+
+class UpcomingCollection(Meta):
+    items: list[UpcomingFixture]
+    next_cursor: str | None
+
+
+class Scores(Response):
+    hits: int | None = Field(description="Aciertos del resultado más probable.")
+    log_loss: float | None
+    brier: float | None
+
+
+class ModelScores(Scores):
+    model_version: str
+    family: str
+
+
+class Performance(Response):
+    matches: int = Field(description="Partidos terminados con predicción previa.")
+    enough_sample: bool = Field(description="false con menos de 100 partidos.")
+    champion: ModelScores | None = Field(description="null sin campeón.")
+    goals_model: ModelScores | None
+    league_frequencies: Scores = Field(
+        description="Frecuencias de la liga (M0) guardadas con cada predicción."
+    )
+    as_of: datetime | None
+    source: list[str]
+    freshness: Freshness
+
+
 class FixturePredictions(Response):
     fixture_id: int
     prediction: Prediction | None
@@ -428,6 +519,19 @@ class FixturePredictions(Response):
         description="competition_not_modelled, no_champion, outside_published_period "
         "o not_published."
     )
+    upcoming: UpcomingPrediction | None = Field(
+        None,
+        description="Guardada antes del inicio, para partidos sin evaluación; sólo "
+        "sin model_version.",
+    )
+
+    # Without one the answer keeps its previous shape, key for key.
+    @model_serializer(mode="wrap")
+    def _omit_absent_upcoming(self, serialize: SerializerFunctionWrapHandler):
+        found = serialize(self)
+        if self.upcoming is None:
+            del found["upcoming"]
+        return found
 
 
 class Metric(Response):

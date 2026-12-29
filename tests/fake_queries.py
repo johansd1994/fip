@@ -34,6 +34,13 @@ from src.application.queries.models import MetricRow, ModelRow
 from src.application.queries.players import PlayerRow, PlayerStat, PlayerStats
 from src.application.queries.predictions import PredictionLookup, StoredPrediction
 from src.application.queries.teams import MatchMetrics, TeamMatches, TeamRow
+from src.application.queries.upcoming import (
+    CountingRows,
+    ModelRef,
+    PerformanceSource,
+    StoredUpcoming,
+    UpcomingRow,
+)
 from src.domain.match_detail import SnapshotKind
 
 NOW = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
@@ -201,6 +208,51 @@ def run_row(run_id, **changes):
     return replace(row, **changes)
 
 
+def stored_upcoming(version_id="m1-sintetico", family="m1", **changes):
+    row = StoredUpcoming(
+        version_id=version_id,
+        family=family,
+        computed_at=NOW,
+        published_at=NOW,
+        probabilities=(0.5, 0.2, 0.3),
+        expected_goals=None,
+        matrix=None,
+        trained_through=NOW - timedelta(days=2),
+        warnings=("stale_results",),
+    )
+    return replace(row, **changes)
+
+
+def counting_rows():
+    matrix = ((0.15, 0.1), (0.3, 0.1), (0.05, 0.2), (0.1, 0.0))
+    goals = stored_upcoming(
+        "m3-sintetico",
+        "m3",
+        probabilities=(0.45, 0.25, 0.3),
+        expected_goals=(1.5, 1.0),
+        matrix=matrix,
+        warnings=("stale_results", "rho_clipped"),
+    )
+    return CountingRows(stored_upcoming(), goals)
+
+
+_COUNTING = object()
+
+
+def upcoming_row(fixture_id, *, competition="39", stored=_COUNTING, **changes):
+    row = UpcomingRow(
+        fixture_id,
+        NOW + timedelta(days=1),
+        competition,
+        LEAGUE,
+        "2025",
+        HOME,
+        AWAY,
+        counting_rows() if stored is _COUNTING else stored,
+    )
+    return replace(row, **changes)
+
+
 class FakeQueries:
     """One object implements every port; calls records what was asked."""
 
@@ -273,6 +325,12 @@ class FakeQueries:
         self.runs = [run_row(RUN_B), run_row(RUN_A)]
         self.usage = QuotaUsage(3, 2, 1, None, OBSERVED, OBSERVED, 97, 9)
         self.jobs = {}  # by idempotency key
+        # The same kickoff on purpose: the id breaks the tie.
+        self.upcoming = [upcoming_row(n) for n in (1, 2, 3)]
+        self.counting = None
+        self.champion_ref = ModelRef("m1-sintetico", "m1")
+        self.goals_ref = ModelRef("m3-sintetico", "m3")
+        self.measured = []
         self.calls = []
         self.error = None
 
@@ -340,7 +398,30 @@ class FakeQueries:
         known = asked is not None and asked in [m.id for m in self.models]
         found = self.predictions.get(asked)
         return PredictionLookup(
-            self.competition, self.champion, known, found, KICKOFF, self.published
+            self.competition,
+            self.champion,
+            known,
+            found,
+            KICKOFF,
+            self.published,
+            self.counting,
+        )
+
+    def upcoming_fixtures(self, after, until, league_id, key, limit):
+        self._called("upcoming_fixtures", league_id, key, limit)
+        order = lambda row: (row.kickoff_at.isoformat(), row.id)  # noqa: E731
+        rows = [
+            row
+            for row in sorted(self.upcoming, key=order)
+            if after < row.kickoff_at <= until and league_id in (None, row.league.id)
+        ]
+        return after_key(rows, order, key, limit), self.scope
+
+    def performance(self):
+        self._called("performance")
+        scope = self.scope if self.measured else Scope(0, 0, None, None, ())
+        return PerformanceSource(
+            self.champion_ref, self.goals_ref, tuple(self.measured), scope
         )
 
     def fixture_rows(self, fixture_id, kind, as_of, after, limit):

@@ -3,6 +3,7 @@
 from sqlalchemy import Engine, RowMapping, text
 
 from src.adapters.db.read_engine import snapshot
+from src.adapters.db.upcoming_queries import counting_rows
 from src.analytics.cohort import COHORT
 from src.application.ports import PHASE, TARGET
 from src.application.queries.predictions import PredictionLookup, StoredPrediction
@@ -84,8 +85,9 @@ class PostgresPredictionQueries:
                 return None
             asked = params | {"version": version_id or found["champion"]}
             row = connection.execute(text(_PREDICTION), asked).mappings().first()
-            published = None
+            published = upcoming = None
             if row is None:
+                upcoming = counting_rows(connection, [fixture_id]).get(fixture_id)
                 first, last = connection.execute(text(_PUBLISHED), asked).one()
                 published = None if first is None else (first, last)
         return PredictionLookup(
@@ -95,4 +97,5 @@ class PostgresPredictionQueries:
             None if row is None else _stored(row),
             found["kickoff_at"],
             published,
+            upcoming,
         )

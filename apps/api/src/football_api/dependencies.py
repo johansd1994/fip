@@ -15,6 +15,7 @@ from src.adapters.db.player_queries import PostgresPlayerQueries
 from src.adapters.db.prediction_queries import PostgresPredictionQueries
 from src.adapters.db.read_engine import create_read_engine
 from src.adapters.db.team_queries import PostgresTeamQueries
+from src.adapters.db.upcoming_queries import PostgresUpcomingQueries
 from src.application.jobs import JobQueue, JobReader
 from src.application.queries.common import Clock, utc_now
 from src.application.queries.data import DataQueries
@@ -24,6 +25,7 @@ from src.application.queries.models import ModelQueries
 from src.application.queries.players import PlayerSearchQueries
 from src.application.queries.predictions import PredictionQueries
 from src.application.queries.teams import TeamQueries
+from src.application.queries.upcoming import UpcomingQueries
 from src.config.settings import get_settings
 from src.domain.quota import QuotaPolicy
 
@@ -100,6 +102,10 @@ def get_player_search_queries(
 
 def get_prediction_queries(engine: Engine = Depends(get_engine)) -> PredictionQueries:
     return PostgresPredictionQueries(engine)
+
+
+def get_upcoming_queries(engine: Engine = Depends(get_engine)) -> UpcomingQueries:
+    return PostgresUpcomingQueries(engine)
 
 
 def get_model_queries(engine: Engine = Depends(get_engine)) -> ModelQueries:

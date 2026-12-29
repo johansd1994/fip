@@ -7,6 +7,11 @@ from typing import Protocol
 
 from src.analytics.cohort import COHORT
 from src.application.errors import ResourceNotFound
+from src.application.queries.upcoming import (
+    CountingRows,
+    UpcomingPrediction,
+    describe,
+)
 
 # Cups have no model.
 _MODELLED = frozenset(c.external_id for c in COHORT.competitions if not c.cup)
@@ -48,6 +53,8 @@ class PredictionLookup:
     # First and last kickoff the version has predictions for, when it has none
     # for this fixture.
     published: tuple[datetime, datetime] | None = None
+    # Predicted before kickoff, for a match without an evaluated prediction.
+    upcoming: CountingRows | None = None
 
 
 class PredictionQueries(Protocol):
@@ -115,6 +122,7 @@ class FixturePredictions:
     fixture_id: int
     prediction: Prediction | None
     unavailable_reason: str | None
+    upcoming: UpcomingPrediction | None = None
 
 
 def _prediction(found: StoredPrediction, champion: str | None) -> Prediction:
@@ -182,4 +190,7 @@ class GetPrediction:
             reason = "outside_published_period"
         else:
             reason = "not_published"
-        return FixturePredictions(fixture_id, None, reason)
+        upcoming = None
+        if version_id is None and found.upcoming and found.competition in _MODELLED:
+            upcoming = describe(found.upcoming)
+        return FixturePredictions(fixture_id, None, reason, upcoming)
