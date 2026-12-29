@@ -13,6 +13,8 @@ from src.adapters.db.silver_common import (
     insert,
     known_ids,
 )
+from src.adapters.db.silver_links import link_entities, record_discrepancies
+from src.adapters.db.silver_matching import Plan, plan_fixtures
 from src.application.ports import (
     FixtureBatch,
     RejectedRow,
@@ -20,6 +22,7 @@ from src.application.ports import (
     StoredPayload,
 )
 from src.domain.fixtures import NormalisedFixture, normalise_name
+from src.domain.providers import higher_than
 
 # What makes two observations of a fixture different.
 _CONTENT = (
@@ -55,9 +58,18 @@ def _resolve_named(
     """Leagues and venues: the latest match gives the name and the attribute.
 
     An unknown attribute never erases a known one, and an older match may only
-    fill it in.
+    fill it in. So may a provider below another that knows the entity.
     """
     ids = known_ids(connection, entity, provider, list(seen))
+    outranked = set(
+        connection.execute(
+            text(
+                f"SELECT {entity}_id FROM silver.{entity}_external_ids "
+                f"WHERE {entity}_id = ANY(:ids) AND provider = ANY(:higher)"
+            ),
+            {"ids": list(ids.values()), "higher": list(higher_than(provider))},
+        ).scalars()
+    )
     newer = (
         "(name_kickoff_at, name_observed_at) < " "(:name_kickoff_at, :name_observed_at)"
     )
@@ -74,13 +86,22 @@ def _resolve_named(
         f"{attribute} = CASE WHEN {newer} THEN coalesce(:{attribute}, {attribute}) "
         f"ELSE coalesce({attribute}, :{attribute}) END"
     )
+    known = [{"id": ids[key], **row} for key, row in seen.items() if key in ids]
     execute_many(
         connection,
         text(
             f"UPDATE silver.{entity}s SET {', '.join(changes)} "
             f"WHERE {entity}_id = :id"
         ),
-        [{"id": ids[key], **row} for key, row in seen.items() if key in ids],
+        [row for row in known if row["id"] not in outranked],
+    )
+    execute_many(
+        connection,
+        text(
+            f"UPDATE silver.{entity}s SET {attribute} = "
+            f"coalesce({attribute}, :{attribute}) WHERE {entity}_id = :id"
+        ),
+        [row for row in known if row["id"] in outranked],
     )
     new = {key: row for key, row in seen.items() if key not in ids}
     return ids | create_entities(connection, entity, provider, new)
@@ -151,8 +172,13 @@ class PostgresSilverStore(PayloadStore):
                 for key in conflicts
             ),
         )
+        plan = plan_fixtures(connection, provider, fixtures)
+        rejected += tuple(
+            RejectedRow(batch.row_indexes[key], error.rule_id, error.reason)
+            for key, error in plan.rejected.items()
+        )
         created, revisions, reviews = self._publish_fixtures(
-            connection, provider, payload, fixtures
+            connection, provider, payload, plan
         )
         return created, revisions, reviews, rejected
 
@@ -200,15 +226,16 @@ class PostgresSilverStore(PayloadStore):
         connection: Connection,
         provider: str,
         payload: StoredPayload,
-        fixtures: Sequence[NormalisedFixture],
+        plan: Plan,
     ) -> tuple[int, int, int]:
         """Returns fixtures created, revisions added and mapping reviews opened."""
-        if not fixtures:
+        if not plan.accepted:
             return 0, 0, 0
+        fixtures = plan.written
         observed_at = payload.observed_at
         leagues: dict[str, dict] = {}
         venues: dict[str, dict] = {}
-        for f in fixtures:
+        for f in plan.accepted:
             when = (f.kickoff_at, observed_at)
             league = f.league
             _named(
@@ -219,6 +246,8 @@ class PostgresSilverStore(PayloadStore):
                 league.country,
                 when,
             )
+        # No venue comes from a row that is not written.
+        for f in fixtures:
             if f.venue:
                 _named(
                     venues,
@@ -226,12 +255,13 @@ class PostgresSilverStore(PayloadStore):
                     f.venue.name,
                     "city",
                     f.venue.city,
-                    when,
+                    (f.kickoff_at, observed_at),
                 )
         league_ids = _resolve_named(connection, "league", "country", provider, leagues)
         venue_ids = _resolve_named(connection, "venue", "city", provider, venues)
+        link_entities(connection, provider, plan.links)
         sightings: dict[tuple[str, str], Any] = {}
-        for f in fixtures:
+        for f in plan.accepted:
             for team in (f.home, f.away):
                 key = (team.external_id, team.name)
                 sightings[key] = max(sightings.get(key, f.kickoff_at), f.kickoff_at)
@@ -265,6 +295,9 @@ class PostgresSilverStore(PayloadStore):
                 ("venue", venue_ids),
             )
         )
+        record_discrepancies(
+            connection, provider, payload.payload_id, plan.discrepancies
+        )
         return len(new), revisions, reviews
 
     def _publish_seasons(
@@ -274,6 +307,8 @@ class PostgresSilverStore(PayloadStore):
         fixtures: Sequence[NormalisedFixture],
     ) -> dict[tuple[int, str], int]:
         wanted = {(league_ids[f.league.external_id], f.season_label) for f in fixtures}
+        if not wanted:  # every row of this payload was refused a write
+            return {}
         connection.execute(
             insert(
                 "silver.seasons",

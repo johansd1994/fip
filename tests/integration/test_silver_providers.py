@@ -1,0 +1,489 @@
+"""Silver with several providers. All data is synthetic.
+
+The API-Football parser reads the rows of the other providers too: only the
+provider name they are stored under matters here.
+"""
+
+from datetime import timedelta
+
+import pytest
+from alembic import command
+from sqlalchemy import inspect, text
+
+from src.adapters.db.raw_payload_store import PostgresRawPayloadStore
+from src.adapters.db.silver_links import EntityLink, link_entities
+from src.adapters.db.silver_store import PostgresSilverStore
+from src.adapters.providers.api_football_fixtures import ApiFootballFixtureParser
+from src.application.ports import PayloadSource, RawPayload
+from src.application.transform import TransformPayloads
+from src.domain.providers import API_FOOTBALL, ELEVEN_FOOTY, OPEN_MATCHDAY
+from tests.fixture_rows import fixture_row
+from tests.integration.test_quota_ledger import (
+    database,  # noqa: F401  (fixture: guarded, migrated test database)
+)
+from tests.integration.test_silver_store import CURRENT, NOW, counts, query
+from tests.integration.test_silver_store import engine as silver_engine  # noqa: F401
+
+pytestmark = pytest.mark.integration
+
+LATER = "2025-10-20T14:00:00+00:00"
+KNOCKOUT = "Round of 16"
+
+
+@pytest.fixture
+def engine(silver_engine):  # noqa: F811
+    def clean():
+        with silver_engine.begin() as connection:
+            connection.execute(text("TRUNCATE metadata.entity_links"))
+
+    clean()
+    yield silver_engine
+    clean()
+
+
+def row(fixture_id=1000, *, season=2025, kickoff="2025-08-17T14:00:00+00:00", **kw):
+    return fixture_row(fixture_id, season=season, kickoff=kickoff, **kw)
+
+
+def pending(fixture_id=1000, **kw):
+    return row(fixture_id, status="NS", goals=(None, None), fulltime=(None, None), **kw)
+
+
+def other(fixture_id="e1", **kw):
+    """A row of another provider, with its own ids."""
+    values = {"home": 901, "away": 902, "home_name": "Club 1", "away_name": "Club 2"}
+    made = row(9000, **values | kw)
+    made["fixture"]["id"] = 9000 + int(fixture_id[1:])
+    made["fixture"]["venue"]["id"] = None
+    return made
+
+
+def publish(engine, provider, *rows, days=0):  # noqa: F811
+    """Stores one payload and transforms it."""
+    season = rows[0]["league"]["season"]
+    store = PostgresRawPayloadStore(engine)
+    store.save(
+        store.start_run(provider, "synthetic"),
+        RawPayload(
+            provider,
+            "fixtures",
+            {"league": 39, "season": season},
+            NOW + timedelta(days=days),
+            PayloadSource.LOCAL_IMPORT,
+            len(rows),
+            list(rows),
+        ),
+    )
+    return TransformPayloads(
+        store, PostgresSilverStore(engine), (ApiFootballFixtureParser(),)
+    ).execute(provider, "synthetic")
+
+
+def entity_id(engine, entity, external, provider=API_FOOTBALL):  # noqa: F811
+    [found] = query(
+        engine,
+        f"SELECT {entity}_id AS id FROM silver.{entity}_external_ids "
+        f"WHERE provider = '{provider}' AND external_id = '{external}'",
+    )
+    return found["id"]
+
+
+def link(engine, *links, provider=ELEVEN_FOOTY):  # noqa: F811
+    """What the import of another provider does before publishing its rows."""
+    wanted = [
+        EntityLink(
+            entity,
+            external,
+            entity_id(engine, entity, known),
+            "synthetic",
+            {"matches": 3},
+        )
+        for entity, external, known in links
+    ]
+    with engine.begin() as connection:
+        link_entities(connection, provider, wanted)
+
+
+def link_all(engine, provider=ELEVEN_FOOTY):  # noqa: F811
+    link(
+        engine,
+        ("league", "39", "39"),
+        ("team", "901", "1"),
+        ("team", "902", "2"),
+        provider=provider,
+    )
+
+
+def current(engine):  # noqa: F811
+    return query(engine, f"{CURRENT} ORDER BY fixture_id")
+
+
+def quarantined(engine):  # noqa: F811
+    found = query(engine, "SELECT rule_id FROM bronze.quarantine")
+    return sorted(r["rule_id"] for r in found)
+
+
+def discrepancies(engine):  # noqa: F811
+    return query(
+        engine,
+        "SELECT provider, field, stored_value, incoming_value "
+        "FROM metadata.source_discrepancies ORDER BY field",
+    )
+
+
+def links(engine, entity):  # noqa: F811
+    return query(
+        engine,
+        "SELECT * FROM metadata.entity_links "
+        f"WHERE entity_type = '{entity}' ORDER BY provider, external_id",
+    )
+
+
+def test_a_lower_provider_finishes_a_match_that_the_higher_shows_unfinished(engine):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    report = publish(engine, ELEVEN_FOOTY, other(fulltime=(3, 2)), days=1)
+    assert (report.created, report.added, report.quarantined) == (0, 1, 0)
+    [match] = current(engine)
+    assert (match["status"], match["ft_home"]) == ("FT", 3)
+    [made] = links(engine, "fixture")
+    assert (made["provider"], made["external_id"]) == (ELEVEN_FOOTY, "9001")
+    assert made["entity_id"] == match["fixture_id"]
+    assert made["method"] == "season_and_teams"
+    assert made["evidence"]["candidates"] == 1
+    assert discrepancies(engine) == []
+
+
+@pytest.mark.parametrize("status", ["NS", "PST"])
+def test_an_unfinished_status_never_replaces_a_result_of_another_source(engine, status):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    publish(engine, ELEVEN_FOOTY, other(), days=1)
+    report = publish(
+        engine,
+        API_FOOTBALL,
+        # Another venue, so that the answer is stored as new content.
+        row(status=status, venue_id=501, goals=(None, None), fulltime=(None, None)),
+        days=2,
+    )
+    assert (report.added, report.quarantined) == (0, 0)
+    assert current(engine)[0]["status"] == "FT"
+    assert [(d["provider"], d["field"]) for d in discrepancies(engine)] == [
+        (API_FOOTBALL, "score_90"),
+        (API_FOOTBALL, "status"),
+    ]
+
+
+def test_a_lower_result_is_a_discrepancy_and_the_higher_one_stays(engine):
+    publish(engine, API_FOOTBALL, row(fulltime=(2, 1)))
+    link_all(engine)
+    report = publish(
+        engine,
+        ELEVEN_FOOTY,
+        other(fulltime=(0, 2), kickoff="2025-08-18T14:00:00+00:00"),
+        days=1,
+    )
+    assert report.added == 0 and current(engine)[0]["ft_home"] == 2
+    assert [
+        (d["field"], d["stored_value"], d["incoming_value"])
+        for d in discrepancies(engine)
+    ] == [
+        (
+            "kickoff_at",
+            "2025-08-17T14:00:00+00:00",
+            "2025-08-18T14:00:00+00:00",
+        ),
+        ("score_90", "2-1", "0-2"),
+    ]
+    # Neither a venue nor an observation comes from what was not written.
+    assert counts(engine)["silver.venues"] == 1
+    assert counts(engine)["silver.fixture_observations"] == 1
+
+
+def test_reprocessing_repeats_no_discrepancy_or_link(engine):
+    publish(engine, API_FOOTBALL, row())
+    link_all(engine)
+    publish(engine, ELEVEN_FOOTY, other(fulltime=(0, 2)), days=1)
+    before = (discrepancies(engine), links(engine, "fixture"), counts(engine))
+    parser = ApiFootballFixtureParser()
+    parser.version = "synthetic-next"
+    TransformPayloads(
+        PostgresRawPayloadStore(engine), PostgresSilverStore(engine), (parser,)
+    ).execute(ELEVEN_FOOTY, "synthetic")
+    assert (discrepancies(engine), links(engine, "fixture"), counts(engine)) == before
+
+
+@pytest.mark.parametrize("season", [2022, 2023, 2024])
+def test_the_evaluated_seasons_stay_api_football_only(engine, season):
+    publish(engine, API_FOOTBALL, pending(season=season))
+    link(engine, ("league", "39", "39"), ("team", "901", "1"), ("team", "902", "2"))
+    report = publish(
+        engine,
+        ELEVEN_FOOTY,
+        other(season=season),
+        other("e2", season=season, home=902, away=901),
+        days=1,
+    )
+    assert (report.created, report.added, report.quarantined) == (0, 0, 1)
+    assert current(engine)[0]["status"] == "NS"
+    assert quarantined(engine) == ["DQ_SEASON"]
+    # The match is still recognised: its detail will be needed.
+    assert len(links(engine, "fixture")) == 1
+    assert [d["field"] for d in discrepancies(engine)] == ["score_90", "status"]
+    [failed] = query(
+        engine,
+        "SELECT failed FROM metadata.data_quality_results WHERE rule_id = 'DQ_SEASON'",
+    )
+    assert failed["failed"] == 1
+
+
+def test_a_new_provider_creates_no_league(engine):
+    report = publish(engine, ELEVEN_FOOTY, other())
+    assert (report.created, report.quarantined) == (0, 1)
+    assert quarantined(engine) == ["DQ_LEAGUE"]
+    assert set(v for k, v in counts(engine).items() if k.startswith("silver.")) == {0}
+
+
+def test_a_league_season_match_is_recognised_on_any_date(engine):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    publish(engine, ELEVEN_FOOTY, other(kickoff=LATER), days=1)
+    assert counts(engine)["silver.fixtures"] == 1
+    assert current(engine)[0]["status"] == "FT"
+
+
+def test_a_cup_match_outside_the_window_is_quarantined(engine):
+    publish(engine, API_FOOTBALL, pending(round_name=KNOCKOUT))
+    link_all(engine)
+    report = publish(
+        engine, ELEVEN_FOOTY, other(round_name=KNOCKOUT, kickoff=LATER), days=1
+    )
+    assert (report.created, report.quarantined) == (0, 1)
+    assert quarantined(engine) == ["DQ_FIXTURE_MATCH"]
+    assert counts(engine)["silver.fixtures"] == 1
+
+
+def test_two_cup_candidates_are_ambiguous(engine):
+    publish(
+        engine,
+        API_FOOTBALL,
+        pending(round_name=KNOCKOUT),
+        pending(1001, round_name=KNOCKOUT, kickoff="2025-08-19T14:00:00+00:00"),
+    )
+    link_all(engine)
+    report = publish(engine, ELEVEN_FOOTY, other(round_name=KNOCKOUT), days=1)
+    assert (report.added, report.quarantined) == (0, 1)
+    assert links(engine, "fixture") == []
+
+
+def test_two_rows_never_take_the_same_fixture(engine):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    report = publish(engine, ELEVEN_FOOTY, other(), other("e2"), days=1)
+    assert (report.created, report.added, report.quarantined) == (0, 0, 2)
+    assert quarantined(engine) == ["DQ_FIXTURE_MATCH"] * 2
+    assert links(engine, "fixture") == []
+
+
+def test_api_football_reuses_what_another_source_created(engine):
+    publish(engine, API_FOOTBALL, row(home=3, away=4))
+    link(engine, ("league", "39", "39"))
+    publish(
+        engine,
+        ELEVEN_FOOTY,
+        other(home_name="Atlético Nuevo", away_name="Union Nueva"),
+        days=1,
+    )
+    before = counts(engine)
+    report = publish(
+        engine,
+        API_FOOTBALL,
+        row(
+            2000,
+            home=11,
+            away=12,
+            home_name="ATLETICO NUEVO",
+            away_name="union nueva",
+        ),
+        days=2,
+    )
+    assert (report.created, report.quarantined, report.mapping_reviews) == (0, 0, 0)
+    after = counts(engine)
+    assert after["silver.teams"] == before["silver.teams"]
+    assert after["silver.fixtures"] == before["silver.fixtures"] == 2
+    home = entity_id(engine, "team", "11")
+    assert home == entity_id(engine, "team", "901", ELEVEN_FOOTY)
+    [made] = [r for r in links(engine, "team") if r["external_id"] == "11"]
+    assert (made["method"], made["entity_id"]) == ("name_in_season", home)
+    assert made["evidence"]["candidates"] == 2
+    # The higher provider names it from now on.
+    [team] = query(engine, f"SELECT name FROM silver.teams WHERE team_id = {home}")
+    assert team["name"] == "ATLETICO NUEVO"
+
+
+@pytest.mark.parametrize("name", ["Unrelated", "Union Nueva"])
+def test_an_unknown_team_never_duplicates_an_unlinked_one(engine, name):
+    publish(engine, API_FOOTBALL, row(home=3, away=4))
+    link(engine, ("league", "39", "39"))
+    publish(
+        engine,
+        ELEVEN_FOOTY,
+        other(home_name="Union Nueva", away_name="Union Nueva"),
+        days=1,
+    )
+    before = counts(engine)
+    report = publish(
+        engine, API_FOOTBALL, row(2000, home=11, away=3, home_name=name), days=2
+    )
+    assert (report.created, report.quarantined) == (0, 1)
+    assert quarantined(engine) == ["DQ_TEAM_MATCH"]
+    assert counts(engine)["silver.teams"] == before["silver.teams"]
+
+
+def test_a_lower_provider_renames_nothing(engine):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    before = query(engine, "SELECT name, country FROM silver.leagues")
+    made = other(home_name="Otro Nombre", kickoff=LATER)
+    made["league"] |= {"name": "Another League", "country": "Elsewhere"}
+    publish(engine, ELEVEN_FOOTY, made, days=1)
+    assert query(engine, "SELECT name, country FROM silver.leagues") == before
+    [team] = query(engine, "SELECT name FROM silver.teams WHERE team_id = 1")
+    assert team["name"] == "Club 1"
+    names = query(engine, "SELECT name FROM silver.team_names WHERE team_id = 1")
+    assert {r["name"] for r in names} == {"Club 1", "Otro Nombre"}
+
+
+def test_the_third_provider_ranks_below_the_second(engine):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    link_all(engine, OPEN_MATCHDAY)
+    publish(engine, ELEVEN_FOOTY, other(fulltime=(1, 0)), days=1)
+    publish(engine, OPEN_MATCHDAY, other(fulltime=(5, 0)), days=2)
+    assert current(engine)[0]["ft_home"] == 1
+    assert [d["provider"] for d in discrepancies(engine)] == [OPEN_MATCHDAY]
+
+
+def test_downgrade_refuses_while_there_are_links(database, engine):  # noqa: F811
+    config = database[1]
+    publish(engine, API_FOOTBALL, row())
+    link_all(engine)
+    with pytest.raises(RuntimeError):
+        command.downgrade(config, "0014")
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE metadata.entity_links"))
+    command.downgrade(config, "0014")
+    assert not inspect(engine).has_table("entity_links", schema="metadata")
+    command.upgrade(config, "head")
+    assert inspect(engine).has_table("source_discrepancies", schema="metadata")
+
+
+def test_a_higher_result_over_a_different_lower_one_is_saved(engine):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    publish(engine, ELEVEN_FOOTY, other(fulltime=(3, 2)), days=1)
+    publish(engine, API_FOOTBALL, row(fulltime=(2, 1)), days=2)
+    assert current(engine)[0]["ft_home"] == 2
+    [found] = discrepancies(engine)
+    assert (found["provider"], found["field"]) == (API_FOOTBALL, "score_90")
+    assert (found["stored_value"], found["incoming_value"]) == ("3-2", "2-1")
+
+
+def eleven_season(engine, *rows):  # noqa: F811
+    """API-Football knows teams 3 and 4; another source brought the rest."""
+    # Weeks apart, so that the calendar says nothing about the newcomers yet.
+    publish(engine, API_FOOTBALL, row(home=3, away=4, kickoff=LATER))
+    link(engine, ("league", "39", "39"), ("team", "903", "3"))
+    publish(engine, ELEVEN_FOOTY, *rows, days=1)
+
+
+def newcomer(fixture_id="e1", team=901, **kw):
+    values = {"home": team, "away": 903, "home_name": f"Nuevo {team}"}
+    return other(fixture_id, **values | {"away_name": "Club 3"} | kw)
+
+
+def test_the_calendar_names_an_unknown_team_before_its_name_does(engine):
+    eleven_season(engine, newcomer())
+    report = publish(
+        engine, API_FOOTBALL, row(2000, home=11, away=3, home_name="Otro"), days=2
+    )
+    assert (report.created, report.quarantined) == (0, 0)
+    [made] = [r for r in links(engine, "team") if r["external_id"] == "11"]
+    assert made["method"] == "calendar"
+    assert made["entity_id"] == entity_id(engine, "team", "901", ELEVEN_FOOTY)
+
+
+def test_disagreeing_calendar_votes_fall_back_to_the_name(engine):
+    second = newcomer("e2", team=905, home=903, away=905, away_name="Nuevo 905")
+    eleven_season(engine, newcomer(), second)
+    report = publish(
+        engine,
+        API_FOOTBALL,
+        row(2000, home=11, away=3, home_name="Otro"),
+        row(2001, home=3, away=11, away_name="Otro"),
+        days=2,
+    )
+    assert (report.created, report.quarantined) == (0, 2)
+    assert quarantined(engine) == ["DQ_TEAM_MATCH"] * 2
+
+
+def manual_links(engine, provider, *wanted):  # noqa: F811
+    with engine.begin() as connection:
+        link_entities(
+            connection,
+            provider,
+            [EntityLink(entity, ext, to, "manual", {}) for entity, ext, to in wanted],
+        )
+
+
+def test_a_quarantined_calendar_is_published_after_the_link_exists(engine):
+    publish(engine, API_FOOTBALL, row(home=3, away=4))
+    link(engine, ("league", "39", "39"))
+    publish(engine, ELEVEN_FOOTY, other(), days=1)
+    unknown = row(2000, home=11, away=12, home_name="Otro")
+    publish(engine, API_FOOTBALL, unknown, days=2)
+
+    def rerun():
+        return TransformPayloads(
+            PostgresRawPayloadStore(engine),
+            PostgresSilverStore(engine),
+            (ApiFootballFixtureParser(),),
+        ).execute(API_FOOTBALL, "synthetic")
+
+    assert rerun().payloads == 0  # nothing changed, so nothing to try again
+    rows = "SELECT rule_id, resolved_at FROM bronze.quarantine"
+    # An unrelated link: the row is tried again and still fails, as it was.
+    manual_links(engine, OPEN_MATCHDAY, ("league", "39", 1))
+    before = query(engine, rows)
+    assert rerun().quarantined == 1 and query(engine, rows) == before
+    teams = [
+        ("team", ext, entity_id(engine, "team", known, ELEVEN_FOOTY))
+        for ext, known in (("11", "901"), ("12", "902"))
+    ]
+    manual_links(engine, API_FOOTBALL, *teams)
+    report = rerun()
+    assert (report.payloads, report.quarantined, report.created) == (1, 0, 0)
+    assert query(engine, rows)[0]["resolved_at"] is not None
+    assert len(links(engine, "fixture")) == 1
+    assert rerun().payloads == 0
+
+
+@pytest.mark.parametrize("name, twin", [("Club 11", False), ("Nadie", True)])
+def test_a_lower_provider_needs_the_calendar_to_take_a_namesake(engine, name, twin):
+    publish(engine, API_FOOTBALL, pending(home=11, away=3))
+    link(engine, ("league", "39", "39"), ("team", "903", "3"))
+    far = newcomer(home_name=name, kickoff=LATER)
+    report = publish(engine, ELEVEN_FOOTY, far, days=1)
+    # A namesake the calendar does not confirm waits; another name is a new team.
+    assert (report.created, report.quarantined) == ((1, 0) if twin else (0, 1))
+    assert counts(engine)["silver.teams"] == (3 if twin else 2)
+
+
+def test_a_lower_provider_links_the_team_its_calendar_shows(engine):
+    publish(engine, API_FOOTBALL, pending(home=11, away=3))
+    link(engine, ("league", "39", "39"), ("team", "903", "3"))
+    report = publish(engine, ELEVEN_FOOTY, newcomer(home_name="Otro"), days=1)
+    assert (report.created, report.added, report.quarantined) == (0, 1, 0)
+    [made] = [r for r in links(engine, "team") if r["external_id"] == "901"]
+    assert made["method"] == "calendar"
+    assert made["entity_id"] == entity_id(engine, "team", "11")

@@ -17,6 +17,7 @@ from src.application.ports import (
     StoredPayload,
 )
 from src.domain.fixtures import normalise_name
+from src.domain.providers import priority_rank
 
 # One lock for every silver writer: they all create teams or players.
 SILVER_LOCK_KEY = int.from_bytes(
@@ -84,6 +85,21 @@ def create_entities(
     return created
 
 
+# Rows these rules rejected may pass once something else has been linked.
+_RECOVERABLE = ["DQ_TEAM_MATCH", "DQ_FIXTURE_MATCH", "DQ_LEAGUE"]
+# A transformed payload p is pending again while it holds such rows and links
+# have been made since.
+_RETRY = (
+    "EXISTS (SELECT 1 FROM metadata.payload_transforms t "
+    "JOIN bronze.quarantine q ON q.payload_id = t.payload_id "
+    "AND q.parser_version = t.parser_version "
+    "WHERE t.payload_id = p.payload_id AND t.parser_version = :version "
+    "AND q.resolved_at IS NULL AND q.rule_id = ANY(:recoverable) "
+    "AND EXISTS (SELECT 1 FROM metadata.entity_links l "
+    "WHERE l.created_at > t.processed_at))"
+)
+
+
 class PayloadStore:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
@@ -97,15 +113,17 @@ class PayloadStore:
                     text(
                         "SELECT payload_id FROM bronze.raw_payloads p "
                         "WHERE provider = :provider AND endpoint = :endpoint "
-                        "AND NOT EXISTS (SELECT 1 FROM metadata.payload_transforms t "
+                        "AND (NOT EXISTS (SELECT 1 FROM "
+                        "metadata.payload_transforms t "
                         "WHERE t.payload_id = p.payload_id "
-                        "AND t.parser_version = :version) "
+                        f"AND t.parser_version = :version) OR {_RETRY}) "
                         "ORDER BY observed_at, payload_id"
                     ),
                     {
                         "provider": provider,
                         "endpoint": endpoint,
                         "version": parser_version,
+                        "recoverable": _RECOVERABLE,
                     },
                 ).scalars()
             )
@@ -142,10 +160,15 @@ class PayloadStore:
             )
             done = connection.execute(
                 text(
-                    "SELECT 1 FROM metadata.payload_transforms "
-                    "WHERE payload_id = :id AND parser_version = :version"
+                    "SELECT 1 FROM metadata.payload_transforms p "
+                    "WHERE p.payload_id = :id AND p.parser_version = :version "
+                    f"AND NOT {_RETRY}"
                 ),
-                {"id": payload.payload_id, "version": parser.version},
+                {
+                    "id": payload.payload_id,
+                    "version": parser.version,
+                    "recoverable": _RECOVERABLE,
+                },
             ).first()
             if done:
                 return None
@@ -179,7 +202,8 @@ class PayloadStore:
         """Teams and players. sightings maps (external id, name) to a kickoff.
 
         Returns ids by external id and how many entities are new. The current
-        name is the one of the latest match.
+        name is the one of the latest match, among the names of the highest
+        priority provider that knows the entity.
         """
         first: dict[str, str] = {}
         for external, name in sightings:
@@ -188,6 +212,14 @@ class PayloadStore:
         new = {key: {"name": name} for key, name in first.items() if key not in ids}
         ids |= create_entities(connection, entity, provider, new)
         table = f"{entity}_names"
+        # A lower priority sighting of a name must not refresh a higher one.
+        dates = ", ".join(
+            f"{column} = CASE WHEN excluded.name_rank < {table}.name_rank "
+            f"THEN excluded.{column} WHEN excluded.name_rank = {table}.name_rank "
+            f"THEN greatest({table}.{column}, excluded.{column}) "
+            f"ELSE {table}.{column} END"
+            for column in ("latest_kickoff_at", "latest_observed_at")
+        )
         execute_many(
             connection,
             insert(
@@ -198,11 +230,10 @@ class PayloadStore:
                     "normalized_name",
                     "latest_kickoff_at",
                     "latest_observed_at",
+                    "name_rank",
                 ),
-                f"ON CONFLICT ({entity}_id, name) DO UPDATE SET latest_kickoff_at = "
-                f"greatest({table}.latest_kickoff_at, excluded.latest_kickoff_at), "
-                f"latest_observed_at = greatest({table}.latest_observed_at, "
-                "excluded.latest_observed_at)",
+                f"ON CONFLICT ({entity}_id, name) DO UPDATE SET {dates}, "
+                f"name_rank = least({table}.name_rank, excluded.name_rank)",
             ),
             [
                 {
@@ -211,6 +242,7 @@ class PayloadStore:
                     "normalized_name": normalise_name(name),
                     "latest_kickoff_at": kickoff,
                     "latest_observed_at": observed_at,
+                    "name_rank": priority_rank(provider),
                 }
                 for (external, name), kickoff in sightings.items()
             ],
@@ -220,7 +252,7 @@ class PayloadStore:
                 f"UPDATE silver.{entity}s e SET name = n.name FROM ("
                 f"SELECT DISTINCT ON ({entity}_id) {entity}_id, name "
                 f"FROM silver.{table} WHERE {entity}_id = ANY(:ids) "
-                f"ORDER BY {entity}_id, latest_kickoff_at DESC, "
+                f"ORDER BY {entity}_id, name_rank, latest_kickoff_at DESC, "
                 "latest_observed_at DESC, name) n "
                 f"WHERE e.{entity}_id = n.{entity}_id AND e.name <> n.name"
             ),
@@ -270,6 +302,24 @@ class PayloadStore:
         payload: StoredPayload,
         rejected: Sequence[RejectedRow],
     ) -> None:
+        # A retry keeps the rows that still fail and resolves the others.
+        found = connection.execute(
+            text(
+                "SELECT quarantine_id, row_index, rule_id FROM bronze.quarantine "
+                "WHERE payload_id = :id AND parser_version = :version "
+                "AND resolved_at IS NULL"
+            ),
+            {"id": payload.payload_id, "version": parser_version},
+        )
+        unresolved = {(row, rule): number for number, row, rule in found}
+        failing = {(r.row_index, r.rule_id) for r in rejected}
+        connection.execute(
+            text(
+                "UPDATE bronze.quarantine SET resolved_at = clock_timestamp() "
+                "WHERE quarantine_id = ANY(:ids)"
+            ),
+            {"ids": [n for key, n in unresolved.items() if key not in failing]},
+        )
         execute_many(
             connection,
             text(
@@ -286,6 +336,7 @@ class PayloadStore:
                     "parser_version": parser_version,
                 }
                 for r in rejected
+                if (r.row_index, r.rule_id) not in unresolved
             ],
         )
 
@@ -297,9 +348,14 @@ class PayloadStore:
         batch: RowBatch,
         rejected: Sequence[RejectedRow],
     ) -> None:
-        """One row per rule and run, accumulated payload by payload."""
+        """One row per rule and run, accumulated payload by payload.
+
+        A rule of the writer itself, unknown to the parser, only appears when it
+        fails.
+        """
         failures = [r.rule_id for r in rejected]
         failures += [w.rule_id for w in batch.warnings]
+        rules = {r.rule_id: "critical" for r in rejected} | dict(parser.rules)
         connection.execute(
             text(
                 "INSERT INTO metadata.data_quality_results AS q (run_id, rule_id, "
@@ -318,7 +374,7 @@ class PayloadStore:
                     "checked": batch.row_count,
                     "failed": failures.count(rule_id),
                 }
-                for rule_id, severity in parser.rules
+                for rule_id, severity in rules.items()
             ],
         )
 
@@ -333,7 +389,10 @@ class PayloadStore:
             text(
                 "INSERT INTO metadata.payload_transforms (payload_id, "
                 "parser_version, run_id, processed_at) "
-                "VALUES (:payload_id, :version, :run_id, now())"
+                # Later than the links this same transaction made.
+                "VALUES (:payload_id, :version, :run_id, clock_timestamp()) "
+                "ON CONFLICT (payload_id, parser_version) DO UPDATE SET "
+                "run_id = excluded.run_id, processed_at = excluded.processed_at"
             ),
             {
                 "payload_id": payload.payload_id,
