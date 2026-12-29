@@ -60,3 +60,28 @@ def database(path, *rows, drop=None):
     db.commit()
     db.close()
     return path
+
+
+def sheets_table(path, *rows):
+    """rows: (match, team, player, started, minutes, minute_on)."""
+    db = sqlite3.connect(path)
+    db.execute(
+        "CREATE TABLE match_players "
+        "(match_id, team_id, player_id, started, minutes_played, minute_on)"
+    )
+    db.executemany("INSERT INTO match_players VALUES (?, ?, ?, ?, ?, ?)", rows)
+    db.commit()
+    db.close()
+    return path
+
+
+def players_database(path, players, merges=()):
+    """players: (id, name, short name)."""
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE players (player_id, name, short_name)")
+    db.execute("CREATE TABLE player_merges (retired_id, kept_id)")
+    db.executemany("INSERT INTO players VALUES (?, ?, ?)", players)
+    db.executemany("INSERT INTO player_merges VALUES (?, ?)", merges)
+    db.commit()
+    db.close()
+    return path

@@ -1,8 +1,8 @@
-"""11footy match databases: read-only reader and parser of the stored rows."""
+"""11footy databases: read-only reader and parser of the stored rows."""
 
 import sqlite3
-from collections.abc import Collection, Mapping
-from contextlib import closing
+from collections.abc import Collection, Iterator, Mapping
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -17,6 +17,7 @@ from src.domain.fixtures import (
     Stage,
     Team,
 )
+from src.domain.player_links import SheetEntry
 from src.domain.providers import ELEVEN_FOOTY, may_create
 
 ENDPOINT = "matches"
@@ -64,14 +65,17 @@ _SOURCE_COUNT = (
 )
 
 
-def read_matches(path: Path) -> dict[tuple[str, int], list[dict[str, Any]]]:
-    """Rows by (competition code, season), with only the fields in use."""
+@contextmanager
+def _database(
+    path: Path, tables: Mapping[str, tuple[str, ...]]
+) -> Iterator[sqlite3.Connection]:
+    """A read-only connection to a file that has these columns."""
     # immutable: the verified file is never locked or journalled.
     uri = f"{path.resolve().as_uri()}?mode=ro&immutable=1"
     try:
         with closing(sqlite3.connect(uri, uri=True)) as database:
             database.row_factory = sqlite3.Row
-            for table, wanted in _COLUMNS.items():
+            for table, wanted in tables.items():
                 found = database.execute(
                     f"SELECT name FROM pragma_table_info('{table}')"
                 )
@@ -81,19 +85,95 @@ def read_matches(path: Path) -> dict[tuple[str, int], list[dict[str, Any]]]:
                     raise DatasetError(
                         f"{path.name}: faltan columnas en {table}: {names}"
                     )
-            grouped: dict[tuple[str, int], list[dict[str, Any]]] = {}
-            for row in database.execute(_QUERY, (FIRST_SEASON,)):
-                key = row["competition_code"], row["season"]
-                grouped.setdefault(key, []).append(dict(row))
-            [expected] = database.execute(_SOURCE_COUNT, (FIRST_SEASON,)).fetchone()
-            if expected != sum(map(len, grouped.values())):
-                raise DatasetError(
-                    f"{path.name}: los partidos no cuadran con sus temporadas, "
-                    "equipos y competiciones"
-                )
-            return grouped
+            yield database
     except sqlite3.Error:
         raise DatasetError(f"{path.name} no se puede leer") from None
+
+
+def read_matches(path: Path) -> dict[tuple[str, int], list[dict[str, Any]]]:
+    """Rows by (competition code, season), with only the fields in use."""
+    with _database(path, _COLUMNS) as database:
+        grouped: dict[tuple[str, int], list[dict[str, Any]]] = {}
+        for row in database.execute(_QUERY, (FIRST_SEASON,)):
+            key = row["competition_code"], row["season"]
+            grouped.setdefault(key, []).append(dict(row))
+        [expected] = database.execute(_SOURCE_COUNT, (FIRST_SEASON,)).fetchone()
+        if expected != sum(map(len, grouped.values())):
+            raise DatasetError(
+                f"{path.name}: los partidos no cuadran con sus temporadas, "
+                "equipos y competiciones"
+            )
+        return grouped
+
+
+_SHEET_COLUMNS = {
+    "matches": ("match_id", "season_id"),
+    "seasons": ("season_id", "season"),
+    "match_players": (
+        "match_id",
+        "team_id",
+        "player_id",
+        "started",
+        "minute_on",
+        "minutes_played",
+    ),
+}
+_SHEETS = (
+    "SELECT p.match_id, s.season, p.team_id, p.player_id, p.started, "
+    "p.minute_on, p.minutes_played FROM match_players p "
+    "JOIN matches m USING (match_id) JOIN seasons s USING (season_id)"
+)
+
+
+def _sheet(row: sqlite3.Row) -> SheetEntry:
+    match_id, season, team_id, player_id, started, minute_on, minutes = row
+    return SheetEntry(
+        int(match_id),
+        str(season),
+        int(team_id),
+        int(player_id),
+        started == 1,
+        None if minute_on is None else int(minute_on),
+        None if minutes is None else int(minutes),
+    )
+
+
+def read_sheets(path: Path, seasons: Collection[str]) -> list[SheetEntry]:
+    """Who was on each team sheet of these seasons."""
+    with _database(path, _SHEET_COLUMNS) as database:
+        try:
+            return [
+                _sheet(row)
+                for row in database.execute(_SHEETS)
+                if str(row["season"]) in seasons
+            ]
+        except (TypeError, ValueError):
+            raise DatasetError(f"{path.name}: planillas con valores raros") from None
+
+
+_PLAYER_COLUMNS = {
+    "players": ("player_id", "name", "short_name"),
+    "player_merges": ("retired_id", "kept_id"),
+}
+
+
+def read_players(
+    path: Path, ids: Collection[int]
+) -> tuple[dict[int, tuple[str, str | None]], dict[int, int]]:
+    """(name, short name) by kept id for these ids, and retired to kept ids."""
+    with _database(path, _PLAYER_COLUMNS) as database:
+        merges = dict(database.execute("SELECT retired_id, kept_id FROM player_merges"))
+        wanted = {merges.get(i, i) for i in ids}
+        found = database.execute("SELECT player_id, name, short_name FROM players")
+        names = {
+            player_id: (str(name), None if short is None else str(short))
+            for player_id, name, short in found
+            if player_id in wanted and str(name or "").strip()
+        }
+        # A teammate without a name could not cast doubt on anyone's link.
+        if unnamed := len(wanted - names.keys()):
+            raise DatasetError(f"{path.name}: {unnamed} jugador(es) sin nombre")
+        return names, merges
 
 
 _CUP_STAGES = {

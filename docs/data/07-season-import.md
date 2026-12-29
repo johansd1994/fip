@@ -81,6 +81,17 @@ En cualquier otro caso se crea un jugador aparte y se abre una revisión. Es pre
 
 Cada vínculo guarda método, evidencia y fecha, y se puede deshacer.
 
+**Jugadores de Open Matchday.** Se vinculan con los de 11footy por nombre completo dentro del mismo equipo y temporada. En los archivos del 2026-12-28, entre el 98 % y el 99 % de los nombres de cada liga coincide exactamente con un único jugador de 11footy, sin comprobar todavía el equipo. El resto se crea aparte con una revisión abierta.
+
+## Equipo actual de un jugador
+Hoy la lista de jugadores muestra todos los equipos vistos en cualquier dato, y casi todos salen de reportes de lesiones de 2024/25. Según las planillas de 11footy, de 3.322 jugadores de las cinco ligas en 2024/25, en 2026/27 (hasta el 8 de noviembre) 921 siguen en el mismo club, 668 están en otro club de esas ligas y 1.733 no aparecen en ellas.
+
+- El equipo actual es el de su **planilla más reciente de la temporada en curso**, titular o suplente, de liga o copa europea, y se muestra con la fecha de ese partido.
+- Un reporte de lesión nunca define el equipo actual.
+- Sin planillas en la temporada en curso: «Sin partidos esta temporada en las competiciones cargadas». Sus equipos anteriores aparecen como historial, con temporada.
+- La plantilla de un equipo son los jugadores cuyo equipo actual es ese.
+- Límites: un fichaje aparece cuando figura en su primera planilla; quien no fue convocado no aparece. Open Matchday sólo trae a quienes jugaron, no a los suplentes sin minutos. No hay una fuente de fichajes.
+
 ## Reglas de lectura
 - **Marcador:** se usa el resultado en cancha, no el otorgado después. Los goles totales de 11footy incluyen la prórroga. En las copas se usa el marcador a los 90 minutos; si falta en un partido con prórroga, cuarentena.
 - **Open Matchday en eliminatorias:** no separa la prórroga. Esos resultados no se publican hasta tener el marcador a 90 minutos de otra fuente.
@@ -124,10 +135,12 @@ La evaluación en vivo del Sprint 09 mantiene sus reglas: ajuste con 2022/23 y v
 | Entrega | Contenido | Depende de |
 |---|---|---|
 | A | Lectores de 11footy y openfootball, migración 0015, equipos y resultados de 2025/26 y 2026/27 | — |
-| B | Jugadores, alineaciones, eventos y estadísticas desde 2022/23 | A |
+| B1 | Regla de vínculo de jugadores y muestra de 100 para revisar, sin escribir en la base | A |
+| B2 | Jugadores, alineaciones y estadísticas de 2025/26 y 2026/27 con 11footy y, desde el 8 de noviembre, Open Matchday (incluye C2); equipo actual en la API y en las pantallas de jugadores y equipos | B1 |
+| B3 | Lo mismo para 2022/23 a 2024/25, y eventos de todas las temporadas | B2 |
 | C1 | Resultados de 2026/27 con Open Matchday: comando que baja la última versión y anota su commit y SHA-256 | A |
-| C2 | Jugadores de 2026/27 con Open Matchday | B |
-| D | Pantallas, temporada en curso y atribución | B |
+| D | Resto de las pantallas y atribución | B3 |
+| F | Prueba de variables de jugadores en los modelos, con 2022/23 y 2023/24 | B3 y diseño aparte |
 | E | Apertura única de 2025/26 | A y autorización aparte |
 
 ### Ensayo de la entrega A (2026-12-28)
@@ -188,3 +201,22 @@ Con respaldo restaurado y comparado antes: 326 resultados nuevos, 644 ya iguales
 3. 2025/26 como test sellado con una única apertura.
 4. 2026/27 como temporada por defecto, rotulada «En curso». Reemplaza la regla aprobada en el [diseño de S09](../sprints/09-real-time-analytics/DESIGN.md), que lo evitaba porque la temporada iba a quedar incompleta.
 5. Importar desde 2022/23 y no desde 2001.
+
+### Medición de la entrega B1 (2026-12-29)
+`python -m src.pipelines.datasets.cli link-players` sobre la base principal en modo de sólo lectura, sin escribir en ella. Tarda alrededor de 1 minuto. La muestra queda en `artifacts/player_links/`, ignorada por Git.
+
+| Medida | Resultado |
+|---|---|
+| Jugadores de API-Football | 2.723 |
+| Vinculados | 2.440: 2.156 por inicial y apellido, 284 por nombre completo |
+| Sin candidato | 256 |
+| Contradichos por una baja segura | 14 |
+| Varios candidatos | 10 |
+| Candidato reclamado por dos jugadores | 3 |
+| Vinculados sin ninguna baja que comprobar | 184 |
+
+Comprobaciones sobre las 2.440 uniones: de 168 que se podían cotejar con alineaciones de API-Football, ninguna la contradice; ningún otro jugador de las plantillas históricas de 11footy compite por el mismo nombre; en 21, el candidato no figura en las planillas de uno de los equipos reportados. Nada de esto prueba que una unión sea correcta: falta la revisión manual de la muestra.
+
+Los jugadores sin candidato no aparecen en ninguna planilla de su equipo en la temporada o se conocen por otro nombre (apodo, nombre de una sola palabra, segundo apellido). La regla no se relajó.
+
+Los nombres salen de `players.db.xz`, ahora fijado en `configs/datasets.yaml`.

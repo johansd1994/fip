@@ -25,7 +25,7 @@ from src.application.ports import (
     RunState,
 )
 from src.application.transform import TransformPayloads
-from src.domain.calendar_links import Played, link_teams
+from src.domain.calendar_links import Played, TeamMatch, link_teams
 from src.domain.fixtures import InvalidFixture, normalise_name
 from src.domain.providers import API_FOOTBALL, ELEVEN_FOOTY, may_create
 
@@ -140,10 +140,13 @@ def _link_reviewed(connection: Connection, pairs: Mapping[str, int]) -> list[str
     return unapplied
 
 
-def _link_teams(
+def calendar_team_links(
     connection: Connection, matches: Matches, leagues: Mapping[str, int]
-) -> None:
-    """From the seasons both sources have, which only API-Football writes."""
+) -> dict[str, TeamMatch]:
+    """Unlinked 11footy teams, by 11footy id. Reads only.
+
+    From the seasons both sources have, which only API-Football writes.
+    """
     source: list[Played] = []
     names: dict[str, str] = {}
     seasons = set()
@@ -194,6 +197,17 @@ def _link_teams(
             {"provider": ELEVEN_FOOTY},
         ).scalars()
     )
+    return {
+        external: found
+        for external, found in link_teams(source, stored, names, stored_names).items()
+        if external not in linked and found.team not in taken
+    }
+
+
+def _link_teams(
+    connection: Connection, matches: Matches, leagues: Mapping[str, int]
+) -> None:
+    found = calendar_team_links(connection, matches, leagues)
     link_entities(
         connection,
         ELEVEN_FOOTY,
@@ -201,14 +215,11 @@ def _link_teams(
             EntityLink(
                 "team",
                 external,
-                found.team,
+                link.team,
                 "calendar",
-                {"confirmed": found.confirmed, "matches": found.matches},
+                {"confirmed": link.confirmed, "matches": link.matches},
             )
-            for external, found in link_teams(
-                source, stored, names, stored_names
-            ).items()
-            if external not in linked and found.team not in taken
+            for external, link in found.items()
         ],
     )
 

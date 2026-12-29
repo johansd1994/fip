@@ -4,7 +4,8 @@ import argparse
 import io
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -33,7 +34,11 @@ from src.adapters.providers.dataset_files import (
     manifest_entries,
     record_manifest,
 )
-from src.adapters.providers.eleven_footy import read_matches
+from src.adapters.providers.eleven_footy import (
+    read_matches,
+    read_players,
+    read_sheets,
+)
 from src.adapters.providers.open_matchday import read_results
 from src.adapters.providers.openfootball import denied_results, read_control
 from src.config.datasets import (
@@ -55,11 +60,23 @@ from src.pipelines.cli_support import (
     print_error,
     run_with_engine,
 )
+from src.pipelines.datasets.player_links import (
+    SAMPLE_DIR,
+    FootySources,
+    report_links,
+)
 
 # Far above the pinned files: they only stop a runaway answer.
 _MAX_DOWNLOAD = 200 * 1024 * 1024
 _MAX_UNPACKED = 1024 * 1024 * 1024
 _UNPINNED = "Falta fijar la versión de {} en configs/datasets.yaml."
+
+
+def _at_least_one(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("debe ser 1 o más")
+    return number
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -74,6 +91,14 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("refresh", help="Descarga los últimos resultados diarios.")
     results = commands.add_parser("import-results", help="Simula su importación.")
     results.add_argument("--apply", action="store_true", help="Escribe en la base.")
+    links = commands.add_parser(
+        "link-players", help="Informa los vínculos de jugadores; no escribe."
+    )
+    links.add_argument(
+        "--sample", type=_at_least_one, default=100, help="Uniones a revisar."
+    )
+    links.add_argument("--seed", type=int, default=1)
+    links.add_argument("--output", type=Path, help="Archivo de la muestra.")
     return parser
 
 
@@ -86,7 +111,7 @@ def _download(
             print_error(_UNPINNED.format(dataset.name))
             code = EXIT_CONFIG
             continue
-        for file in dataset.files:
+        for file in dataset.downloads:
             try:
                 _fetch(dataset, file, root, transport)
                 continue
@@ -234,28 +259,37 @@ def _import_results(engine: Engine, datasets: Datasets, root: Path, apply: bool)
     return EXIT_OK
 
 
+def _verify(dataset: Dataset, files: Sequence[DatasetFile], root: Path) -> None:
+    if dataset.version is None:
+        raise DatasetError(_UNPINNED.format(dataset.name).rstrip("."))
+    for file in files:
+        if not is_intact(dataset.directory(root) / file.name, file.sha256):
+            raise DatasetError(
+                f"{file.name} falta o está alterado; ejecuta "
+                "uv run python -m src.pipelines.datasets.cli download"
+            )
+
+
 def _verified(datasets: Datasets, root: Path) -> None:
     for dataset in (datasets.eleven_footy, datasets.openfootball):
-        if dataset.version is None:
-            raise DatasetError(_UNPINNED.format(dataset.name).rstrip("."))
-        for file in dataset.files:
-            if not is_intact(dataset.directory(root) / file.name, file.sha256):
-                raise DatasetError(
-                    f"{file.name} falta o está alterado; ejecuta "
-                    "uv run python -m src.pipelines.datasets.cli download"
-                )
+        _verify(dataset, dataset.files, root)
+
+
+@contextmanager
+def _unpacked(dataset: Dataset, file: DatasetFile, root: Path) -> Iterator[Path]:
+    with tempfile.TemporaryDirectory() as scratch:
+        target = Path(scratch) / file.name.removesuffix(".xz")
+        decompress(dataset.directory(root) / file.name, target, _MAX_UNPACKED)
+        yield target
 
 
 def _read(datasets: Datasets, root: Path) -> tuple[Matches, set[str], int]:
     """11footy matches, those the control denies and those it cannot check."""
     matches: dict = {}
     footy = datasets.eleven_footy
-    with tempfile.TemporaryDirectory() as scratch:
-        for file in footy.files:
-            unpacked = Path(scratch) / file.name.removesuffix(".xz")
-            decompress(footy.directory(root) / file.name, unpacked, _MAX_UNPACKED)
-            matches |= read_matches(unpacked)
-            unpacked.unlink()
+    for file in footy.files:
+        with _unpacked(footy, file, root) as path:
+            matches |= read_matches(path)
     control = datasets.openfootball
     checks = [
         row
@@ -312,6 +346,47 @@ def _import(engine: Engine, datasets: Datasets, root: Path, apply: bool) -> int:
     return EXIT_OK
 
 
+def _sources(datasets: Datasets, root: Path, seasons: set[str]) -> FootySources:
+    footy = datasets.eleven_footy
+    if footy.players is None:
+        raise DatasetError("falta players en configs/datasets.yaml")
+    _verify(footy, footy.downloads, root)
+    matches: dict = {}
+    sheets = []
+    for file in footy.files:
+        with _unpacked(footy, file, root) as path:
+            matches |= read_matches(path)
+            sheets += read_sheets(path, seasons)
+    with _unpacked(footy, footy.players, root) as path:
+        names, merges = read_players(path, {s.player_id for s in sheets})
+    return FootySources(matches, sheets, names, merges)
+
+
+def _link_players(
+    engine: Engine, datasets: Datasets, root: Path, args: argparse.Namespace
+) -> int:
+    output = args.output or SAMPLE_DIR / f"player-links-seed{args.seed}.md"
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.open("a", encoding="utf-8").close()  # before a minute of work
+    except OSError:
+        print_error(f"No se emparejó: no se puede escribir en {output}.")
+        return EXIT_FAILED
+    try:
+        report_links(
+            engine,
+            lambda seasons: _sources(datasets, root, seasons),
+            datasets.leagues,
+            args.sample,
+            args.seed,
+            output,
+        )
+    except DatasetError as error:
+        print_error(f"No se emparejó: {error}.")
+        return EXIT_FAILED
+    return EXIT_OK
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -343,6 +418,11 @@ def main(
         assert datasets.open_matchday is not None
         return _refresh(datasets.open_matchday, external, transport)
     assert settings is not None
+    if args.command == "link-players":
+        return run_with_engine(
+            settings,
+            lambda engine: _link_players(engine, datasets, external, args),
+        )
     action = _import if args.command == "import" else _import_results
     return run_with_engine(
         settings, lambda engine: action(engine, datasets, external, args.apply)

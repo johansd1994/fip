@@ -29,7 +29,13 @@ class Dataset:
     name: str
     version: str | None  # release tag or commit; None until pinned
     url_template: str
-    files: tuple[DatasetFile, ...]
+    files: tuple[DatasetFile, ...]  # match data
+    players: DatasetFile | None = None
+
+    @property
+    def downloads(self) -> tuple[DatasetFile, ...]:
+        extra = () if self.players is None else (self.players,)
+        return (*self.files, *extra)
 
     def url(self, file: DatasetFile) -> str:
         return self.url_template.format(version=self.version, name=file.name)
@@ -67,7 +73,11 @@ def _dataset(document: dict[str, Any], name: str) -> Dataset:
         DatasetFile(file, values["sha256"], values.get("competition"))
         for file, values in entry["files"].items()
     )
-    return Dataset(name, None if version is None else str(version), entry["url"], files)
+    players = entry.get("players")
+    if players is not None:
+        players = DatasetFile(players["name"], players["sha256"])
+    version = None if version is None else str(version)
+    return Dataset(name, version, entry["url"], files, players)
 
 
 def _daily(entry: dict[str, Any]) -> DailyDataset:
