@@ -7,6 +7,7 @@ make the worker wait for itself on its second connection.
 """
 
 import hashlib
+from contextlib import suppress
 
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -53,6 +54,12 @@ class PostgresWorkerLock:
         connection, self._connection = self._connection, None
         if connection is None:
             return
+        # Unlocked first: closing returns before PostgreSQL has freed the lock.
+        # A lost connection holds nothing, so its error says nothing new.
+        with suppress(SQLAlchemyError):
+            connection.execute(
+                text("SELECT pg_advisory_unlock(:key)"), {"key": WORKER_LOCK_KEY}
+            )
         # Closed for real: back in the pool it would keep the lock.
         connection.invalidate()
         connection.close()

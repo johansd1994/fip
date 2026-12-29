@@ -21,8 +21,19 @@ from src.application.ports import (
     RowParserPort,
     StoredPayload,
 )
-from src.domain.fixtures import NormalisedFixture, normalise_name
-from src.domain.providers import higher_than
+from src.domain.fixtures import (
+    FINISHED_STATUSES,
+    NormalisedFixture,
+    Score,
+    normalise_name,
+)
+from src.domain.providers import (
+    Observation,
+    differences,
+    higher_than,
+    may_write,
+    priority_rank,
+)
 
 # What makes two observations of a fixture different.
 _CONTENT = (
@@ -149,6 +160,72 @@ def _restored(
         "available_at": later["observed_at"],
         "payload_id": later["payload_id"],
     }
+
+
+def _observed(provider: str, revision: Any) -> Observation:
+    return Observation(
+        provider,
+        revision["status"],
+        revision["kickoff_at"],
+        Score(revision["ft_home"], revision["ft_away"]),
+    )
+
+
+def _replayed(
+    season: str,
+    provider: str,
+    said: Any,
+    revisions: list,
+    later: list,
+) -> tuple[list[dict[str, Any]], list[tuple[str, UUID, list]]]:
+    """Judges the observations made after a late one as if it had come first.
+
+    Returns the revisions to append, each at the position of the observation
+    after which the match should have read otherwise, so that nothing claims to
+    be known before it was observed; and, per refused observation, what it
+    disagrees on. `said` is the revision of the late observation.
+    """
+    by_number = {r["revision_no"]: r for r in revisions}
+    number = max(by_number)
+    state, owner = said, provider
+    added: list[dict[str, Any]] = []
+    refused: list[tuple[str, UUID, list]] = []
+    for seen in later:
+        content = by_number[seen["revision_no"]]
+        incoming = _observed(seen["provider"], content)
+        standing = _observed(owner, state)
+        outranked = priority_rank(incoming.provider) > priority_rank(owner)
+        if outranked and not may_write(
+            season, incoming.provider, incoming.status, (owner, standing.status)
+        ):
+            differing = differences(standing, incoming)
+            refused.append((incoming.provider, seen["payload_id"], differing))
+        else:
+            if differences(standing, incoming) or not outranked:
+                owner = incoming.provider
+            state = content
+        position = (seen["observed_at"], seen["payload_id"])
+        reads = max(
+            (
+                r
+                for r in (*revisions, *added)
+                if (r["observed_at"], r["payload_id"]) <= position
+            ),
+            key=lambda r: (r["observed_at"], r["payload_id"], r["revision_no"]),
+        )
+        if any(reads[column] != state[column] for column in _CONTENT):
+            number += 1
+            added.append(
+                {
+                    "fixture_id": state["fixture_id"],
+                    "revision_no": number,
+                    **{column: state[column] for column in _CONTENT},
+                    "observed_at": seen["observed_at"],
+                    "available_at": seen["observed_at"],
+                    "payload_id": seen["payload_id"],
+                }
+            )
+    return added, refused
 
 
 class PostgresSilverStore(PayloadStore):
@@ -286,6 +363,9 @@ class PostgresSilverStore(PayloadStore):
         fixture_ids |= create_entities(connection, "fixture", provider, new)
         revisions = self._publish_revisions(
             connection, payload, fixtures, fixture_ids, venue_ids
+        )
+        revisions += self._outrank_later(
+            connection, provider, payload, fixtures, fixture_ids
         )
         reviews = sum(
             self._open_reviews(connection, entity, ids.values(), payload.payload_id)
@@ -442,3 +522,63 @@ class PostgresSilverStore(PayloadStore):
             },
         ).mappings()
         return {row["fixture_id"]: row for row in found}
+
+    def _outrank_later(
+        self,
+        connection: Connection,
+        provider: str,
+        payload: StoredPayload,
+        fixtures: Sequence[NormalisedFixture],
+        fixture_ids: dict[str, int],
+    ) -> int:
+        """A final result processed late still outranks the lower priority
+        sources observed after it. Returns the revisions appended."""
+        finished = {
+            fixture_ids[f.external_id]: f.season_label
+            for f in fixtures
+            if f.status in FINISHED_STATUSES
+        }
+        observations: dict[int, list] = {}
+        for row in connection.execute(
+            text(
+                "SELECT o.*, p.provider FROM silver.fixture_observations o "
+                "JOIN bronze.raw_payloads p USING (payload_id) "
+                "WHERE o.fixture_id = ANY(:ids) "
+                "AND (o.observed_at, o.payload_id) >= (:observed_at, :payload_id) "
+                "ORDER BY o.fixture_id, o.observed_at, o.payload_id"
+            ),
+            {
+                "ids": list(finished),
+                "observed_at": payload.observed_at,
+                "payload_id": payload.payload_id,
+            },
+        ).mappings():
+            observations.setdefault(row["fixture_id"], []).append(row)
+        rank = priority_rank(provider)
+        added: list[dict[str, Any]] = []
+        refused: dict[tuple[str, UUID], list] = {}
+        for fixture_id, (own, *later) in observations.items():
+            if not any(priority_rank(o["provider"]) > rank for o in later):
+                continue
+            revisions = list(
+                connection.execute(
+                    text(
+                        "SELECT * FROM silver.fixture_revisions "
+                        "WHERE fixture_id = :id"
+                    ),
+                    {"id": fixture_id},
+                ).mappings()
+            )
+            said = next(r for r in revisions if r["revision_no"] == own["revision_no"])
+            found, disagreeing = _replayed(
+                finished[fixture_id], provider, said, revisions, later
+            )
+            added += found
+            for source, payload_id, differing in disagreeing:
+                refused.setdefault((source, payload_id), []).extend(
+                    (fixture_id, *difference) for difference in differing
+                )
+        execute_many(connection, insert("silver.fixture_revisions", _REVISION), added)
+        for (source, payload_id), rows in refused.items():
+            record_discrepancies(connection, source, payload_id, rows)
+        return len(added)

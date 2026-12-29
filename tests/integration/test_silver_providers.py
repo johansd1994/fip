@@ -605,3 +605,86 @@ def test_conflicting_votes_quarantine_a_lower_team_without_namesake(engine):
     report = publish(engine, ELEVEN_FOOTY, newcomer(), back, days=1)
     assert (report.created, report.quarantined) == (0, 2)
     assert quarantined(engine) == ["DQ_TEAM_MATCH"] * 2
+
+
+def final_state(engine):  # noqa: F811
+    match = current(engine)[-1]  # after the one of late_setup
+    found = [
+        (d["provider"], d["field"], d["stored_value"], d["incoming_value"])
+        for d in discrepancies(engine)
+    ]
+    return match["status"], match["ft_home"], match["ft_away"], sorted(found)
+
+
+def reprocess(engine):  # noqa: F811
+    parser = ApiFootballFixtureParser()
+    parser.version = "synthetic-again"
+    use_case = TransformPayloads(
+        PostgresRawPayloadStore(engine), PostgresSilverStore(engine), (parser,)
+    )
+    for provider in (API_FOOTBALL, ELEVEN_FOOTY):
+        use_case.execute(provider, "synthetic")
+
+
+def known_too_early(engine):  # noqa: F811
+    return query(
+        engine,
+        "SELECT 1 FROM silver.fixture_revisions r "
+        "JOIN bronze.raw_payloads p USING (payload_id) "
+        "WHERE r.available_at < p.observed_at OR r.observed_at < p.observed_at",
+    )
+
+
+def late_setup(engine):  # noqa: F811
+    """A match only another source can create: the season is open to it."""
+    publish(engine, API_FOOTBALL, pending(5000, home=2, away=1))
+    link_all(engine)
+
+
+def both_sources(engine, order, lower):  # noqa: F811
+    calls = [(API_FOOTBALL, bare(row(fulltime=(3, 2))), 1)]
+    calls += [
+        (ELEVEN_FOOTY, other(fulltime=score), day)
+        for day, score in enumerate(lower, start=2)
+    ]
+    for provider, made, day in calls if order == "punctual" else calls[1:] + calls[:1]:
+        publish(engine, provider, made, days=day)
+
+
+@pytest.mark.parametrize("order", ["punctual", "late"])
+@pytest.mark.parametrize(
+    "lower", [[(1, 0)], [(1, 0), (0, 0), (4, 1)]], ids=["one", "several"]
+)
+def test_a_late_higher_result_ends_as_if_it_had_been_punctual(engine, order, lower):
+    late_setup(engine)
+    both_sources(engine, order, lower)
+    expected = sorted(
+        (ELEVEN_FOOTY, "score_90", "3-2", f"{home}-{away}") for home, away in lower
+    )
+    status, home, away, found = final_state(engine)
+    assert (status, home, away) == ("FT", 3, 2)
+    assert found == expected
+    assert known_too_early(engine) == []
+    before = (final_state(engine), counts(engine))
+    reprocess(engine)
+    assert (final_state(engine), counts(engine)) == before
+    # The result is API-Football's now, whichever revision carries it.
+    report = publish(engine, ELEVEN_FOOTY, other(fulltime=(2, 2)), days=9)
+    assert report.added == 0 and current(engine)[-1]["ft_home"] == 3
+
+
+def test_a_later_higher_answer_keeps_what_it_said(engine):
+    late_setup(engine)
+    publish(engine, ELEVEN_FOOTY, other(fulltime=(1, 0)), days=2)
+    # Judged against the other source, it repeats it and adds no revision.
+    publish(engine, API_FOOTBALL, bare(row(fulltime=(1, 0))), days=3)
+    publish(engine, API_FOOTBALL, bare(row(fulltime=(3, 2))), days=1)
+    assert current(engine)[-1]["ft_home"] == 1
+
+
+def test_a_late_unfinished_observation_changes_nothing(engine):
+    late_setup(engine)
+    publish(engine, ELEVEN_FOOTY, other(fulltime=(1, 0)), days=2)
+    publish(engine, API_FOOTBALL, bare(pending()), days=1)
+    assert final_state(engine) == ("FT", 1, 0, [])
+    assert counts(engine)["silver.fixture_revisions"] == 3  # with late_setup's

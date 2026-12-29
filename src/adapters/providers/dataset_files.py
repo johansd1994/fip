@@ -119,9 +119,12 @@ def _entries(directory: Path) -> list[dict[str, str]]:
     if not path.is_file():
         return []
     try:
-        return list(json.loads(path.read_text("utf-8"))["files"])
+        files = json.loads(path.read_text("utf-8"))["files"]
+        if isinstance(files, list) and all(isinstance(f["name"], str) for f in files):
+            return files
     except (ValueError, KeyError, TypeError):
-        raise DatasetError("manifest.json no se puede leer") from None
+        pass
+    raise DatasetError("manifest.json no se puede leer")
 
 
 def is_recorded(directory: Path, name: str) -> bool:

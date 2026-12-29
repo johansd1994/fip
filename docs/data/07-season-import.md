@@ -40,7 +40,8 @@ Las ausencias de 11footy son deducidas de las planillas. No se importan como les
 | Alineaciones, eventos y estadísticas | 11footy, salvo los 4 partidos ya cargados | 11footy | 11footy, luego Open Matchday |
 | Lesiones | API-Football | Sin datos | API-Football |
 
-- Una fuente escribe una revisión si la mayor prioridad que observó la vigente es la suya o una menor. Cada observación se juzga contra lo que había en su momento, aunque se procese tarde. Excepción: un resultado final de una fuente menor reemplaza a un partido que la mayor todavía muestra sin terminar, y un estado sin terminar nunca reemplaza al resultado final de otra fuente.
+- Una fuente escribe una revisión si la mayor prioridad que observó la vigente es la suya o una menor. Cada observación se juzga contra lo que había en su momento, aunque se procese tarde; si es un resultado final, las posteriores de menor prioridad se vuelven a juzgar contra él y se agrega una revisión en su posición, sin adelantar `available_at`. Excepción: un resultado final de una fuente menor reemplaza a un partido que la mayor todavía muestra sin terminar, y un estado sin terminar nunca reemplaza al resultado final de otra fuente.
+- Límite conocido: si API-Football nunca dio un resultado final y su observación sin terminar, más reciente, ya se procesó, un resultado de otra fuente observado antes y procesado después queda como historia. El detalle de las discrepancias también puede variar con el orden de llegada.
 - Antes de importar se publican los calendarios pendientes de API-Football, para que el orden de llegada no cambie el resultado.
 - En 2022/23 a 2024/25, ninguna fuente nueva escribe partidos ni resultados. Union Berlin–Bochum conserva su 1-1.
 - Una diferencia de resultado se guarda como discrepancia y se muestra en el informe de importación.

@@ -175,3 +175,24 @@ def test_an_intact_file_gets_its_missing_manifest_entry_once(tmp_path):
     assert sorted(first) == ["a.bin", "b.bin"] and first["a.bin"]["sha256"] == DIGEST
     assert run() == 0
     assert entries() == first
+
+
+@pytest.mark.parametrize(
+    "damaged",
+    [
+        '{"files": [1]}',
+        '{"files": [{"source": "x"}]}',
+        '{"files": [{"name": 3}]}',
+        '{"files": {"a.bin": {}}}',
+        '{"files": ""}',
+    ],
+)
+def test_a_damaged_manifest_is_reported_and_left_alone(tmp_path, capsys, damaged):
+    run = two_files(tmp_path)
+    directory = tmp_path / "eleven_footy/v1"
+    directory.mkdir(parents=True)
+    (directory / "manifest.json").write_text(damaged, encoding="utf-8")
+    assert run() == 1
+    assert "manifest.json no se puede leer" in capsys.readouterr().err
+    assert (directory / "manifest.json").read_text(encoding="utf-8") == damaged
+    assert (tmp_path / "openfootball/c1/a.bin").read_bytes() == CONTENT

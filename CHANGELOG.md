@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- ADR 013: un resultado final de mayor prioridad procesado tarde vuelve a ser el vigente y registra la discrepancia; un manifiesto dañado se informa sin traza; el worker en vivo libera su bloqueo antes de cerrar la conexión.
 - ADR 013, correcciones de revisión: cada observación se juzga contra lo que había en su momento y contra la fuente de mayor prioridad que lo confirmó; el calendario vincula en cadena y manda a cuarentena los votos en desacuerdo; el control sólo compara la fase regular (los play-offs cuentan sin control); el informe lista las parejas sin aplicar (lector `eleven_footy-matches-2`).
 - ADR 013, entrega A: varias fuentes por partido con prioridad (`metadata.entity_links` y `metadata.source_discrepancies`, migración 0015), lector de 11footy, control de resultados con openfootball y comandos `datasets.cli download` e `import` (simulación por defecto). Ensayada en una copia de la base; no aplicada a la principal.
 - S09, entrega 2: cuota separada para el seguimiento en vivo (50 de 90 solicitudes), migración 0014 (estados en vivo; aplicada a la base principal junto con la 0013), worker en vivo apagado por defecto y repetición sintética para bases de prueba. Sin solicitudes reales ni dependencias nuevas.

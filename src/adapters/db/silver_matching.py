@@ -328,18 +328,24 @@ def _as_of(
 ) -> dict[int, Observation]:
     """Each match as it stood when the payload was observed, not as it stands now,
     so that a late payload is judged like a punctual one. Its owner is the
-    highest priority provider that observed that revision: a source that only
-    confirmed it, without adding one, counts too.
+    highest priority provider that reported that status, kickoff and score:
+    a source that only confirmed them counts, and so does one whose result was
+    appended again after a lower priority observation.
     """
     found = connection.execute(
         text(
             "SELECT DISTINCT ON (r.fixture_id) r.fixture_id, r.status, "
-            "r.kickoff_at, r.ft_home, r.ft_away, ARRAY("
+            "r.kickoff_at, r.ft_home, r.ft_away, own.provider, ARRAY("
             "SELECT p.provider FROM silver.fixture_observations o "
-            "JOIN bronze.raw_payloads p USING (payload_id) "
-            "WHERE o.fixture_id = r.fixture_id AND o.revision_no = r.revision_no "
+            "JOIN silver.fixture_revisions v USING (fixture_id, revision_no) "
+            "JOIN bronze.raw_payloads p ON p.payload_id = o.payload_id "
+            "WHERE o.fixture_id = r.fixture_id "
+            "AND (v.status, v.kickoff_at, v.ft_home, v.ft_away) IS NOT DISTINCT "
+            "FROM (r.status, r.kickoff_at, r.ft_home, r.ft_away) "
             "AND (o.observed_at, o.payload_id) <= (:observed_at, :payload_id)) "
-            "FROM silver.fixture_revisions r WHERE r.fixture_id = ANY(:ids) "
+            "FROM silver.fixture_revisions r "
+            "JOIN bronze.raw_payloads own ON own.payload_id = r.payload_id "
+            "WHERE r.fixture_id = ANY(:ids) "
             "AND (r.observed_at, r.payload_id) <= (:observed_at, :payload_id) "
             "ORDER BY r.fixture_id, r.observed_at DESC, r.payload_id DESC, "
             "r.revision_no DESC"
@@ -352,9 +358,12 @@ def _as_of(
     )
     return {
         fixture_id: Observation(
-            min(sources, key=priority_rank), status, kickoff, Score(home, away)
+            min((own, *sources), key=priority_rank),
+            status,
+            kickoff,
+            Score(home, away),
         )
-        for fixture_id, status, kickoff, home, away, sources in found
+        for fixture_id, status, kickoff, home, away, own, sources in found
     }
 
 

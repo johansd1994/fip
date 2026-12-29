@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 
 from src.adapters.db.live_schedule import PostgresLiveSchedule
 from src.adapters.db.live_store import LIVE_LOCK_KEY, PostgresLiveStore
@@ -249,6 +249,36 @@ def test_a_killed_lock_connection_frees_the_lock(clean):
     finally:
         first.release()
         second.release()
+
+
+def test_release_unlocks_before_it_drops_the_connection(clean):
+    """Closing alone returns before PostgreSQL has freed the lock."""
+    lock = PostgresWorkerLock(clean)
+    assert lock.acquire()
+    done = []
+
+    def statement(connection, cursor, sql, *args):
+        done.append("unlock" if "pg_advisory_unlock" in sql else "other")
+
+    def invalidated(*args):
+        done.append("invalidate")
+
+    event.listen(clean, "before_cursor_execute", statement)
+    event.listen(clean, "invalidate", invalidated)
+    try:
+        lock.release()
+    finally:
+        event.remove(clean, "before_cursor_execute", statement)
+        event.remove(clean, "invalidate", invalidated)
+    assert done == ["unlock", "invalidate"]
+
+
+def test_releasing_a_lost_connection_raises_nothing(clean):
+    lock = PostgresWorkerLock(clean)
+    assert lock.acquire()
+    kill_lock_holders(clean)
+    lock.release()
+    assert not lock.held()
 
 
 def test_a_second_worker_exits_and_asks_for_nothing(calendar, capsys):  # noqa: F811
