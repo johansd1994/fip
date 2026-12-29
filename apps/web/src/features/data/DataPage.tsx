@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTitle } from '../../app/useTitle';
 import { Empty, ErrorState, Loaded, Loading, NotCollected, Provenance } from '../../components/states';
 import type { Schemas } from '../../lib/api';
-import { formatDateTime, formatNumber, seasonLabel } from '../../lib/format';
+import { formatDateTime, formatNumber, seasonName } from '../../lib/format';
 import { Jobs } from './Jobs';
 import { useCoverage, useQuota, useRuns } from './queries';
 
@@ -93,7 +93,7 @@ function Coverage({ data }: { data: Schemas['CoverageCollection'] }) {
             {data.items.map((item) => (
               <tr key={`${item.league.id}-${item.season}`}>
                 <th scope="row">{item.league.name}</th>
-                <td>{seasonLabel(item.season)}</td>
+                <td>{seasonName(item.season)}</td>
                 <td>{formatNumber(item.fixtures)}</td>
                 {CAPABILITIES.map(([key]) => {
                   const found = item.coverage[key];

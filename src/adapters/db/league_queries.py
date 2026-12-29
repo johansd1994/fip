@@ -47,7 +47,8 @@ LIMIT :limit
 
 _SEASONS = f"""
 SELECT s.season_id, s.league_id, s.label, count(f.fixture_id) AS fixtures,
-    min(r.kickoff_at) AS first_kickoff_at, max(r.kickoff_at) AS last_kickoff_at
+    min(r.kickoff_at) AS first_kickoff_at, max(r.kickoff_at) AS last_kickoff_at,
+    max(r.kickoff_at) FILTER (WHERE r.status = ANY(:finished)) AS last_result_at
 FROM silver.seasons s
 LEFT JOIN silver.fixtures f ON f.season_id = s.season_id
 LEFT JOIN silver.current_fixture_revisions r ON r.fixture_id = f.fixture_id
@@ -134,7 +135,11 @@ def _capabilities(
 def _seasons(
     connection: Connection, league_ids: list[int], filters: LeagueFilters
 ) -> dict[int, list[SeasonCoverage]]:
-    params = {"league_ids": league_ids, "season": filters.season}
+    params = {
+        "league_ids": league_ids,
+        "season": filters.season,
+        "finished": sorted(FINISHED_STATUSES),
+    }
     seasons = connection.execute(text(_SEASONS), params).all()
     coverage = _coverage(connection, [s.season_id for s in seasons], filters.provider)
     by_league: dict[int, list[SeasonCoverage]] = {}
@@ -145,6 +150,7 @@ def _seasons(
                 season.fixtures,
                 season.first_kickoff_at,
                 season.last_kickoff_at,
+                season.last_result_at,
                 _capabilities(coverage, season.season_id),
             )
         )

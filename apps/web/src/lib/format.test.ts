@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  dayEnd, dayStart, formatDateTime, formatNumber, initials, roundLabel, seasonLabel,
+  dayEnd, dayStart, formatDateTime, formatNumber, initials, roundLabel, seasonInProgress, seasonLabel, seasonName,
   sourceLabel, statusLabel,
 } from './format';
 
@@ -39,4 +39,22 @@ test('formats numbers and labels', () => {
   expect(initials('Sintético')).toBe('SI');
   expect(sourceLabel(['api_football'])).toBe('API-Football');
   expect(sourceLabel([])).toBe('sin fuente');
+});
+
+test('a season is in progress from 1 July to 30 June in Bogota days, both included', () => {
+  const at = (instant: string) => seasonInProgress('2026', new Date(instant));
+  expect(at('2026-07-01T04:59:59.999Z')).toBe(false); // still 30 June in Bogota
+  expect(at('2026-07-01T05:00:00.000Z')).toBe(true);
+  expect(at('2027-07-01T04:59:59.999Z')).toBe(true); // still 30 June in Bogota
+  expect(at('2027-07-01T05:00:00.000Z')).toBe(false);
+  for (const label of ['clausura', '2026/27', '26', '']) {
+    expect(seasonInProgress(label, new Date('2026-12-01T12:00:00Z'))).toBe(false);
+  }
+});
+
+test('only the season in progress is named as such', () => {
+  const now = new Date('2026-12-01T12:00:00Z');
+  expect(seasonName('2026', now)).toBe('2026/27 · En curso');
+  expect(seasonName('2025', now)).toBe('2025/26');
+  expect(seasonName('clausura', now)).toBe('clausura');
 });

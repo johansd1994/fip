@@ -63,6 +63,7 @@ LEAGUES = {
                     "fixtures": 380,
                     "first_kickoff_at": "2023-08-12T14:00:00Z",
                     "last_kickoff_at": "2024-05-19T15:00:00Z",
+                    "last_result_at": "2024-05-19T15:00:00Z",
                     "coverage": _COVERAGE,
                 }
             ],

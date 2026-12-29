@@ -1,4 +1,4 @@
-import { seasonLabel } from '../../lib/format';
+import { seasonName } from '../../lib/format';
 import { ALL_SEASONS, type Filters, type League } from './filters';
 
 type Props = {
@@ -38,7 +38,7 @@ export function FilterBar({ filters, leagues, onChange, withLeague = true }: Pro
         <select value={filters.season} onChange={(event) => onChange({ season: event.target.value })}>
           {seasons.map((season) => (
             <option key={season} value={season}>
-              {seasonLabel(season)}
+              {seasonName(season)}
             </option>
           ))}
           <option value={ALL_SEASONS}>Todas las temporadas</option>

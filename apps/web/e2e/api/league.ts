@@ -27,6 +27,7 @@ const season = (label: string, fixtures: number): Schemas['SeasonCoverage'] => (
   fixtures,
   first_kickoff_at: null,
   last_kickoff_at: null,
+  last_result_at: null,
   coverage: {},
 });
 

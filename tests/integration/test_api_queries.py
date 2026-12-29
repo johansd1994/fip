@@ -211,6 +211,27 @@ def test_leagues_and_coverage(client, seeded):
     assert walk(client, "/api/v1/leagues", provider="other") == []
 
 
+def test_last_result_ignores_matches_not_finished(client, seeded):
+    later = fixture_row(
+        1007,
+        home=4,
+        away=1,
+        kickoff="2025-05-01T14:00:00+00:00",
+        status="NS",
+        fulltime=(None, None),
+    )
+    calendar(seeded, later)
+    unplayed = fixture_row(3000, home=60, away=61, status="NS", fulltime=(None, None))
+    unplayed["league"]["name"] = "League 61"
+    calendar(seeded, unplayed, league=61, season=2024)
+    found = {
+        item["name"]: item["seasons"][0] for item in walk(client, "/api/v1/leagues")
+    }
+    assert found["League 39"]["last_kickoff_at"] == "2025-05-01T14:00:00Z"
+    assert found["League 39"]["last_result_at"] == LATE_KICKOFF.replace("+00:00", "Z")
+    assert found["League 61"]["last_result_at"] is None
+
+
 def test_team_search_and_pagination(client, seeded):
     def names(**query):
         return [item["name"] for item in walk(client, "/api/v1/teams", **query)]

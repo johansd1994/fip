@@ -54,6 +54,7 @@ El detalle exacto de campos está en [openapi.json](openapi.json), que se regene
 - **`observed_at` de un partido:** primera recepción de la revisión vigente.
 - **Sin revisión a la fecha:** 200 con `revision: null` y `unavailable_reason: no_revision_as_of`; las identidades (liga, temporada, equipos y sus nombres vigentes) se entregan igual.
 - **Cobertura:** por temporada y capacidad (`injuries`, `events`, `statistics`, `lineups`, `players`); `null` significa que nunca se registró.
+- **Temporadas en `/leagues`:** `last_kickoff_at` es el último inicio registrado y puede ser un partido futuro; `last_result_at` es el inicio del último partido terminado (`FT`, `AET`, `PEN`), o `null` si no hay ninguno. La web llama «En curso» a la temporada «Y» del 1 de julio de Y al 30 de junio de Y+1 (Bogotá); la API no lo decide.
 - **Métricas de equipo:** sólo partidos terminados, a 90 minutos. Cada promedio es `{value, n}` sobre los partidos con el dato; con `n = 0`, `value` es null. Sin partidos, los totales son null y `matches` es 0. `coverage.fixtures` cuenta todos los partidos filtrados.
 - **Seguridad:** `Host` admitido `127.0.0.1` y `localhost` (ajuste `ALLOWED_HOSTS`); CORS para los orígenes configurados, con GET y POST (la única ruta POST es `/jobs`). `X-Request-ID` se devuelve siempre; el recibido se usa sólo si tiene 8 a 64 letras, números o guiones.
 

@@ -1,5 +1,5 @@
 import { failure, fixtures } from '../../src/test/payloads.ts';
-import { matches, META } from '../api/league.ts';
+import { leagues, matches, META } from '../api/league.ts';
 import { expect, override, test } from '../fixtures.ts';
 
 test('loading is announced until the answer arrives', async ({ page }) => {
@@ -61,4 +61,24 @@ test('an unknown match and an unknown address have their own page', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
   await page.goto('/nada');
   await expect(page.getByRole('heading', { level: 1, name: 'Página no encontrada' })).toBeVisible();
+});
+
+test('the season in progress is said to be so, with its last result', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-01T12:00:00Z'));
+  const [first] = leagues.items;
+  const season = {
+    ...first.seasons[0],
+    season: '2026',
+    fixtures: 1,
+    last_result_at: '2026-11-08T01:30:00Z',
+  };
+  await override(page, '/leagues', (route) =>
+    route.fulfill({ json: { ...leagues, items: [{ ...first, seasons: [season] }] } }),
+  );
+  await override(page, '/fixtures', (route) => route.fulfill({ json: { ...fixtures([]), ...META } }));
+  await page.goto('/dashboard');
+  await expect(page.getByRole('combobox', { name: 'Temporada' })).toContainText('2026/27 · En curso');
+  await expect(page.getByRole('note', { name: 'Temporada en curso' })).toContainText(
+    '07/11/2026, 20:30',
+  );
 });

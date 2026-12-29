@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router';
 import { useTitle } from '../../app/useTitle';
+import { SeasonNotice } from '../../components/SeasonNotice';
 import { Loaded } from '../../components/states';
 import { FilterBar } from './FilterBar';
 import { readFilters, type League } from './filters';
@@ -32,6 +33,7 @@ export function DashboardPage() {
           </p>
         ) : (
           <>
+            <SeasonNotice season={filters.season} leagueId={filters.leagueId} leagues={found} />
             <section aria-labelledby="indicadores">
               <h2 id="indicadores">Indicadores</h2>
               {filters.leagueId === null ? (

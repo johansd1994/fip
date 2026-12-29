@@ -1393,6 +1393,11 @@ export interface components {
             fixtures: number;
             /** Last Kickoff At */
             last_kickoff_at: string | null;
+            /**
+             * Last Result At
+             * @description Inicio del último partido terminado; null: ninguno.
+             */
+            last_result_at: string | null;
             /** Season */
             season: string;
         };

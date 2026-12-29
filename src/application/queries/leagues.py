@@ -42,6 +42,7 @@ class SeasonCoverage:
     fixtures: int
     first_kickoff_at: datetime | None
     last_kickoff_at: datetime | None
+    last_result_at: datetime | None  # latest finished match, never a scheduled one
     coverage: Mapping[str, CoverageCount | None]  # None: unknown, never zero
 
 

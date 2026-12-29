@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router';
 import { useTitle } from '../../app/useTitle';
 import { LineChart } from '../../components/chart/LineChart';
+import { SeasonNotice } from '../../components/SeasonNotice';
 import { Loaded } from '../../components/states';
 import { ApiError, type Schemas } from '../../lib/api';
 import { seasonLabel } from '../../lib/format';
@@ -136,6 +137,9 @@ export function TeamsPage() {
     return (
       <>
         <FilterBar filters={filters} leagues={found} onChange={change} />
+        {!filters.problem && (
+          <SeasonNotice season={filters.season} leagueId={filters.leagueId} leagues={found} />
+        )}
         <TeamPicker
           label="Equipo"
           searchLabel="Buscar equipo"

@@ -205,6 +205,9 @@ class SeasonCoverage(Response):
     fixtures: int
     first_kickoff_at: datetime | None
     last_kickoff_at: datetime | None
+    last_result_at: datetime | None = Field(
+        description="Inicio del último partido terminado; null: ninguno."
+    )
     coverage: dict[str, CoverageCount | None] = Field(
         description="Partidos con datos por capacidad; null: desconocido."
     )

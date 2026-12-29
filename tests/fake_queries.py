@@ -105,6 +105,7 @@ def league(league_id=1):
             380,
             KICKOFF,
             KICKOFF + timedelta(days=280),
+            KICKOFF + timedelta(days=280),
             {
                 "injuries": None,
                 "events": CoverageCount(1, 380, OBSERVED, "api_football"),

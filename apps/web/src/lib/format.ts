@@ -45,6 +45,21 @@ export const seasonLabel = (season: string) =>
     ? `${season}/${String((Number(season) + 1) % 100).padStart(2, '0')}`
     : season;
 
+/**
+ * A season "Y" runs from 1 July Y to 30 June Y+1, in Bogota days. Remaining scheduled
+ * matches say nothing: between rounds a cup may have none stored.
+ */
+export function seasonInProgress(season: string, now = new Date()): boolean {
+  if (!/^\d{4}$/.test(season)) return false;
+  const start = dayStart(`${season}-07-01`);
+  const end = dayEnd(`${Number(season) + 1}-06-30`);
+  const at = now.toISOString();
+  return start !== null && end !== null && at >= start && at <= end;
+}
+
+export const seasonName = (season: string, now = new Date()) =>
+  seasonInProgress(season, now) ? `${seasonLabel(season)} · En curso` : seasonLabel(season);
+
 const STATUS: Record<string, string> = {
   TBD: 'Fecha por definir',
   NS: 'No disputado',

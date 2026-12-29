@@ -8,7 +8,7 @@ import {
   isAwarded,
   isFinished,
   roundLabel,
-  seasonLabel,
+  seasonName,
   statusLabel,
 } from '../../lib/format';
 import { Events, Injuries, Statistics } from './Details';
@@ -90,7 +90,7 @@ function Header({ fixture }: { fixture: Fixture }) {
         <Team team={away} season={fixture.season} />
       </h1>
       <p>
-        {fixture.league.name} · Temporada {seasonLabel(fixture.season)}
+        {fixture.league.name} · Temporada {seasonName(fixture.season)}
         {revision && <> · {roundLabel(revision.round)}</>}
       </p>
       {revision ? (
