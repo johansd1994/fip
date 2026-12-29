@@ -487,3 +487,101 @@ def test_a_lower_provider_links_the_team_its_calendar_shows(engine):
     [made] = [r for r in links(engine, "team") if r["external_id"] == "901"]
     assert made["method"] == "calendar"
     assert made["entity_id"] == entity_id(engine, "team", "11")
+
+
+def history(engine):  # noqa: F811
+    found = query(engine, "SELECT observed_at, status FROM silver.fixture_revisions")
+    return sorted((r["observed_at"], r["status"]) for r in found)
+
+
+@pytest.mark.parametrize("order", [(1, 2), (2, 1)])
+def test_an_older_observation_processed_late_is_history_not_a_discrepancy(
+    engine, order
+):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    # API-Football still saw it unplayed before the other source saw the result.
+    calls = {
+        1: (API_FOOTBALL, pending(venue_id=501)),
+        2: (ELEVEN_FOOTY, other(fulltime=(3, 2))),
+    }
+    for day in order:
+        provider, made = calls[day]
+        publish(engine, provider, made, days=day)
+    assert discrepancies(engine) == []
+    assert [status for _, status in history(engine)] == ["NS", "NS", "FT"]
+    assert current(engine)[0]["status"] == "FT"
+
+
+def bare(made):
+    """Without a venue, as the other sources send it."""
+    made["fixture"]["venue"]["id"] = None
+    return made
+
+
+def test_a_confirmed_result_belongs_to_the_higher_source(engine):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    publish(engine, ELEVEN_FOOTY, other(fulltime=(3, 2)), days=1)
+    publish(engine, API_FOOTBALL, bare(row(fulltime=(3, 2))), days=2)
+    assert counts(engine)["silver.fixture_revisions"] == 2  # identical: no third
+    report = publish(engine, ELEVEN_FOOTY, other(fulltime=(1, 0)), days=3)
+    assert report.added == 0 and current(engine)[0]["ft_home"] == 3
+    [found] = discrepancies(engine)
+    assert (found["provider"], found["incoming_value"]) == (ELEVEN_FOOTY, "1-0")
+
+
+def test_a_higher_source_confirming_unplayed_does_not_block_the_result(engine):
+    publish(engine, API_FOOTBALL, pending())
+    link_all(engine)
+    swapped = {"home": 902, "away": 901}
+    unplayed = {"status": "NS", "goals": (None, None), "fulltime": (None, None)}
+    publish(engine, ELEVEN_FOOTY, other("e2", **swapped, **unplayed), days=1)
+    publish(engine, API_FOOTBALL, bare(pending(2000, home=2, away=1)), days=2)
+    assert len(links(engine, "fixture")) == 1
+    report = publish(engine, ELEVEN_FOOTY, other("e2", **swapped), days=3)
+    assert report.added == 1 and current(engine)[-1]["status"] == "FT"
+
+
+def chain(engine):  # noqa: F811
+    """API-Football: 11 meets 3, and 12 meets 11. Only team 3 is linked."""
+    publish(engine, API_FOOTBALL, row(home=11, away=3), row(1001, home=12, away=11))
+    link(engine, ("league", "39", "39"), ("team", "903", "3"))
+
+
+def test_a_link_found_in_a_payload_helps_its_other_rows(engine):
+    chain(engine)
+    # The second row says nothing until the first one has named team 901.
+    second = newcomer("e2", team=912, away=901, away_name="Nuevo 901")
+    report = publish(engine, ELEVEN_FOOTY, second, newcomer(), days=1)
+    assert (report.created, report.quarantined) == (0, 0)
+    made = {r["external_id"]: r["entity_id"] for r in links(engine, "team")}
+    assert made["901"] == entity_id(engine, "team", "11")
+    assert made["912"] == entity_id(engine, "team", "12")
+
+
+def test_claims_stay_one_to_one_across_rounds(engine):
+    chain(engine)
+    publish(engine, API_FOOTBALL, row(1002, home=13, away=12), days=1)
+    report = publish(
+        engine,
+        ELEVEN_FOOTY,
+        newcomer(),
+        newcomer("e2", team=912, away=901, away_name="Nuevo 901"),
+        # 913 visits the second one as team 13 does, and also meets 903 as 11.
+        newcomer("e3", team=913, away=912, away_name="Nuevo 912"),
+        newcomer("e4", team=913),
+        days=2,
+    )
+    assert (report.created, report.quarantined) == (0, 4)
+    assert quarantined(engine) == ["DQ_TEAM_MATCH"] * 4
+
+
+def test_conflicting_votes_quarantine_a_lower_team_without_namesake(engine):
+    publish(engine, API_FOOTBALL, row(home=11, away=3), row(1001, home=3, away=12))
+    link(engine, ("league", "39", "39"), ("team", "903", "3"))
+    back = newcomer("e2", home=903, away=901, away_name="Nuevo 901")
+    back["teams"]["home"]["name"] = "Club 3"
+    report = publish(engine, ELEVEN_FOOTY, newcomer(), back, days=1)
+    assert (report.created, report.quarantined) == (0, 2)
+    assert quarantined(engine) == ["DQ_TEAM_MATCH"] * 2

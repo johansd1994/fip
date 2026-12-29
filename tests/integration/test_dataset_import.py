@@ -217,7 +217,7 @@ def test_a_console_that_cannot_spell_a_name_does_not_fail(engine, sources, monke
         cli,
         "import_matches",
         lambda *args, **kwargs: ImportReport(
-            {}, 0, 0, 0, 0, 0, {}, ["Žalgiris"], [], []
+            {}, 0, 0, 0, 0, 0, {}, ["Žalgiris"], [], [], []
         ),
     )
     assert run(engine, sources) == 0
@@ -319,8 +319,27 @@ def test_reviewed_pairs_link_first_and_never_contradict(engine, tmp_path, capsys
     )
     assert made["method"] == "configuration"
     assert made["evidence"] == {"api_football_id": 7}
+    printed = capsys.readouterr().out
+    assert "Parejas sin aplicar: 999: 4242." in printed
     before = state(engine)
     for wrong in ("teams: {907: 2}\n", "teams: {950: 7}\n"):
         assert run(engine, build(tmp_path, extra, teams=wrong), "--apply") == 1
         assert "contradice" in capsys.readouterr().err
     assert state(engine) == before
+
+
+def test_a_calendar_that_arrives_while_reading_stops_the_import(
+    engine, sources, monkeypatch, capsys
+):
+    publish(engine, "api_football", *api_rows(2022))
+    real = cli._read
+
+    def read(*args):
+        save(engine, *api_rows(2023), season=2023)
+        return real(*args)
+
+    monkeypatch.setattr(cli, "_read", read)
+    before = counts(engine)
+    assert run(engine, sources, "--apply") == 1
+    assert "transformation.cli fixtures" in capsys.readouterr().err
+    assert counts(engine) == before

@@ -1,6 +1,6 @@
 """Load 11footy matches into bronze and silver, all or nothing."""
 
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -18,7 +18,12 @@ from src.adapters.providers.eleven_footy import (
     ElevenFootyParser,
     to_fixture,
 )
-from src.application.ports import PayloadSource, RawPayload, RunState
+from src.application.ports import (
+    PayloadSource,
+    RawPayload,
+    RowParserPort,
+    RunState,
+)
 from src.application.transform import TransformPayloads
 from src.domain.calendar_links import Played, link_teams
 from src.domain.fixtures import InvalidFixture, normalise_name
@@ -39,6 +44,7 @@ class ImportReport:
     new_teams: list[str]
     unlinked_teams: list[str]  # in the files, with no team in silver
     namesakes: list[str]  # new teams named like another one
+    unapplied: list[str]  # reviewed pairs whose API team is not stored
 
 
 class _SameTransaction:
@@ -88,8 +94,23 @@ def _link_leagues(connection: Connection, leagues: Mapping[str, int]) -> dict[st
     return codes
 
 
-def _link_reviewed(connection: Connection, pairs: Mapping[str, int]) -> None:
-    """Pairs a person checked: 11footy id to API-Football id."""
+def refuse_pending_calendars(
+    silver: PostgresSilverStore, calendars: Sequence[RowParserPort]
+) -> None:
+    """API-Football is published first, so that arrival order changes no result."""
+    if any(
+        silver.pending_payload_ids(API_FOOTBALL, p.endpoint, p.version)
+        for p in calendars
+    ):
+        raise DatasetError(
+            "hay calendarios de API-Football pendientes; ejecuta "
+            "uv run python -m src.pipelines.transformation.cli fixtures"
+        )
+
+
+def _link_reviewed(connection: Connection, pairs: Mapping[str, int]) -> list[str]:
+    """Pairs a person checked: 11footy id to API-Football id. Returns those
+    that could not be applied, as text."""
     ours = known_ids(connection, "team", API_FOOTBALL, [str(i) for i in pairs.values()])
     found = connection.execute(
         text(
@@ -99,10 +120,13 @@ def _link_reviewed(connection: Connection, pairs: Mapping[str, int]) -> None:
         {"provider": ELEVEN_FOOTY},
     )
     linked = {external: team_id for external, team_id in found}
-    links = []
+    links, unapplied = [], []
     for external, api_id in pairs.items():
         team_id = ours.get(str(api_id))
-        if team_id is None or linked.get(external) == team_id:
+        if team_id is None:
+            unapplied.append(f"{external}: {api_id}")
+            continue
+        if linked.get(external) == team_id:
             continue
         if external in linked or team_id in linked.values():
             raise DatasetError(
@@ -113,6 +137,7 @@ def _link_reviewed(connection: Connection, pairs: Mapping[str, int]) -> None:
         links.append(EntityLink("team", external, team_id, "configuration", evidence))
         linked[external] = team_id
     link_entities(connection, ELEVEN_FOOTY, links)
+    return unapplied
 
 
 def _link_teams(
@@ -267,6 +292,7 @@ def import_matches(
     release: str,
     observed_at: datetime,
     *,
+    calendars: Sequence[RowParserPort],
     apply: bool,
 ) -> ImportReport:
     """Without apply everything is done and then rolled back."""
@@ -277,6 +303,11 @@ def import_matches(
         connection.execute(
             text("SELECT pg_advisory_xact_lock(:key)"), {"key": SILVER_LOCK_KEY}
         )
+        # Again, now that no other writer can publish. Raw ingestion does not
+        # take this lock: a calendar stored after this point is not seen and
+        # will be published after the import, as older than what it wrote.
+        bound: Any = _SameTransaction(connection)
+        refuse_pending_calendars(PostgresSilverStore(bound), calendars)
         before = _counts(connection)
         links = _grouped(connection, "metadata.entity_links", "entity_type")
         rules = _grouped(connection, "bronze.quarantine", "rule_id")
@@ -284,7 +315,7 @@ def import_matches(
             connection.execute(text("SELECT team_id FROM silver.teams")).scalars()
         )
         codes = _link_leagues(connection, leagues)
-        _link_reviewed(connection, pairs)
+        unapplied = _link_reviewed(connection, pairs)
         _link_teams(connection, matches, codes)
         warnings = _publish(connection, matches, contradicted, release, observed_at)
         names = {
@@ -314,6 +345,7 @@ def import_matches(
             namesakes=sorted({new[i] for pair in namesakes for i in pair if i in new}),
             unlinked_teams=sorted(n for i, n in names.items() if i not in linked),
             warnings=warnings,
+            unapplied=unapplied,
             **counted,
         )
         if apply:

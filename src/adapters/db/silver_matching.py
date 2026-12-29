@@ -8,6 +8,7 @@ from sqlalchemy import Connection, text
 
 from src.adapters.db.silver_common import known_ids
 from src.adapters.db.silver_links import Discrepancy, EntityLink
+from src.application.ports import StoredPayload
 from src.domain.fixtures import (
     FINISHED_STATUSES,
     InvalidFixture,
@@ -28,6 +29,7 @@ from src.domain.providers import (
     is_primary,
     may_create,
     may_write,
+    priority_rank,
 )
 
 
@@ -41,7 +43,10 @@ class Plan:
 
 
 def plan_fixtures(
-    connection: Connection, provider: str, fixtures: Sequence[NormalisedFixture]
+    connection: Connection,
+    provider: str,
+    fixtures: Sequence[NormalisedFixture],
+    payload: StoredPayload,
 ) -> Plan:
     rejected: dict[str, InvalidFixture] = {}
     leagues = known_ids(
@@ -59,7 +64,7 @@ def plan_fixtures(
         connection, provider, fixtures, leagues, teams, rejected
     )
     accepted = tuple(f for f in fixtures if f.external_id not in rejected)
-    written, discrepancies = _writable(connection, provider, accepted, ids)
+    written, discrepancies = _writable(connection, provider, payload, accepted, ids)
     used = {t.external_id for f in accepted for t in (f.home, f.away)}
     links = [link for link in team_links if link.external_id in used]
     links += [link for link in fixture_links if link.external_id not in rejected]
@@ -100,7 +105,9 @@ def _teams(
         season: _unlinked_teams(connection, provider, *season)
         for season in set().union(*seasons.values())
     }
-    votes = _calendar_votes(connection, provider, fixtures, leagues, teams, unlinked)
+    votes, banned = _settled_votes(
+        connection, provider, fixtures, leagues, teams, unlinked
+    )
     links: dict[str, EntityLink] = {}
     blocked: dict[str, InvalidFixture] = {}
     for external, known in names.items():
@@ -109,6 +116,11 @@ def _teams(
             candidates |= unlinked[season]
         cast = votes.get(external, [])
         method, team_id = "calendar", cast[0] if len(set(cast)) == 1 else None
+        if external in banned and len(set(cast)) == 1:
+            blocked[external] = InvalidFixture(
+                "DQ_TEAM_MATCH", "two teams match one known team"
+            )
+            continue
         if team_id is None:
             method = "name_in_season"
             if is_primary(provider):
@@ -119,6 +131,10 @@ def _teams(
             elif any(not known.isdisjoint(n) for n in candidates.values()):
                 blocked[external] = InvalidFixture(
                     "DQ_TEAM_MATCH", "the calendar does not confirm the namesake"
+                )
+            elif cast:
+                blocked[external] = InvalidFixture(
+                    "DQ_TEAM_MATCH", "the calendar rows disagree"
                 )
         if team_id is not None:
             league_id, label = min(seasons[external])
@@ -144,39 +160,64 @@ def _teams(
     return teams, list(links.values())
 
 
-def _calendar_votes(
+def _settled_votes(
     connection: Connection,
     provider: str,
     fixtures: Sequence[NormalisedFixture],
     leagues: dict[str, int],
     teams: dict[str, int],
     unlinked: dict[tuple[int, str], dict[int, set[str]]],
+) -> tuple[dict[str, list[int]], set[str]]:
+    """Votes once the teams they name have voted for their opponents in turn,
+    and the teams that can no longer be linked by them: split, or two on one.
+    """
+    pairs = {season: _candidates(connection, provider, *season) for season in unlinked}
+    named: dict[str, int] = {}
+    banned: set[str] = set()
+    while True:
+        votes = _calendar_votes(fixtures, leagues, teams, named, unlinked, pairs)
+        agreed = {e: cast[0] for e, cast in votes.items() if len(set(cast)) == 1}
+        claims = Counter(agreed.values())
+        refused = set(votes) - set(agreed)
+        refused |= {e for e, team_id in agreed.items() if claims[team_id] > 1}
+        found = {e: t for e, t in agreed.items() if e not in banned | refused}
+        # Ends: every round names a team or bans one, and a ban is for good.
+        if found == named and refused <= banned:
+            return votes, banned
+        named, banned = found, banned | refused
+
+
+def _calendar_votes(
+    fixtures: Sequence[NormalisedFixture],
+    leagues: dict[str, int],
+    teams: dict[str, int],
+    named: dict[str, int],
+    unlinked: dict[tuple[int, str], dict[int, set[str]]],
+    pairs: dict[tuple[int, str], dict[tuple[int, int], list[FixtureCandidate]]],
 ) -> dict[str, list[int]]:
-    """By unknown external id: the team that each of its rows with a known
-    opponent points at."""
+    """By unknown external id: the team that each of its rows with a known or
+    already named opponent points at."""
     votes: dict[str, list[int]] = {}
-    pairs: dict[tuple[int, str], dict[tuple[int, int], list[FixtureCandidate]]] = {}
+    known = teams | named
     for f in fixtures:
         league_id = leagues.get(f.league.external_id)
-        home = teams.get(f.home.external_id)
-        away = teams.get(f.away.external_id)
-        if league_id is None or (home is None) == (away is None):
+        if league_id is None:
             continue
         season = (league_id, f.season_label)
-        if season not in pairs:
-            pairs[season] = _candidates(connection, provider, *season)
-        side = 0 if home is None else 1  # the unknown one, in (home, away)
-        options = [
-            (pair[side], c)
-            for pair, found in pairs[season].items()
-            if pair[1 - side] == (away if home is None else home)
-            and pair[side] in unlinked[season]
-            for c in found
-        ]
-        team_id = match_opponent(f.kickoff_at, options)
-        if team_id is not None:
-            unknown = (f.home, f.away)[side]
-            votes.setdefault(unknown.external_id, []).append(team_id)
+        sides = (f.home, f.away)
+        for side, team in enumerate(sides):
+            opponent = known.get(sides[1 - side].external_id)
+            if team.external_id in teams or opponent is None:
+                continue
+            options = [
+                (pair[side], c)
+                for pair, found in pairs.get(season, {}).items()
+                if pair[1 - side] == opponent and pair[side] in unlinked[season]
+                for c in found
+            ]
+            team_id = match_opponent(f.kickoff_at, options)
+            if team_id is not None:
+                votes.setdefault(team.external_id, []).append(team_id)
     return votes
 
 
@@ -275,34 +316,61 @@ def _fixtures(
     return ids, list(links.values())
 
 
+def _as_of(
+    connection: Connection, ids: list[int], payload: StoredPayload
+) -> dict[int, Observation]:
+    """Each match as it stood when the payload was observed, not as it stands now,
+    so that a late payload is judged like a punctual one. Its owner is the
+    highest priority provider that observed that revision: a source that only
+    confirmed it, without adding one, counts too.
+    """
+    found = connection.execute(
+        text(
+            "SELECT DISTINCT ON (r.fixture_id) r.fixture_id, r.status, "
+            "r.kickoff_at, r.ft_home, r.ft_away, ARRAY("
+            "SELECT p.provider FROM silver.fixture_observations o "
+            "JOIN bronze.raw_payloads p USING (payload_id) "
+            "WHERE o.fixture_id = r.fixture_id AND o.revision_no = r.revision_no "
+            "AND (o.observed_at, o.payload_id) <= (:observed_at, :payload_id)) "
+            "FROM silver.fixture_revisions r WHERE r.fixture_id = ANY(:ids) "
+            "AND (r.observed_at, r.payload_id) <= (:observed_at, :payload_id) "
+            "ORDER BY r.fixture_id, r.observed_at DESC, r.payload_id DESC, "
+            "r.revision_no DESC"
+        ),
+        {
+            "ids": ids,
+            "observed_at": payload.observed_at,
+            "payload_id": payload.payload_id,
+        },
+    )
+    return {
+        fixture_id: Observation(
+            min(sources, key=priority_rank), status, kickoff, Score(home, away)
+        )
+        for fixture_id, status, kickoff, home, away, sources in found
+    }
+
+
 def _writable(
     connection: Connection,
     provider: str,
+    payload: StoredPayload,
     fixtures: Sequence[NormalisedFixture],
     ids: dict[str, int],
 ) -> tuple[tuple[NormalisedFixture, ...], tuple[Discrepancy, ...]]:
     """Those that may add a revision, and what the others disagree on."""
-    found = connection.execute(
-        text(
-            "SELECT r.fixture_id, p.provider, r.status, r.kickoff_at, r.ft_home, "
-            "r.ft_away FROM silver.current_fixture_revisions r "
-            "JOIN bronze.raw_payloads p USING (payload_id) "
-            "WHERE r.fixture_id = ANY(:ids)"
-        ),
-        {"ids": list(ids.values())},
-    )
-    current = {
-        fixture_id: Observation(source, status, kickoff, Score(home, away))
-        for fixture_id, source, status, kickoff, home, away in found
-    }
+    current = _as_of(connection, list(ids.values()), payload)
     written: list[NormalisedFixture] = []
     discrepancies: list[Discrepancy] = []
     for f in fixtures:
         fixture_id = ids.get(f.external_id)
-        if fixture_id is None:
-            written.append(f)
+        stored = None if fixture_id is None else current.get(fixture_id)
+        if stored is None:
+            # New, or older than all that is known: history that cannot be current.
+            if may_create(f.season_label, provider):
+                written.append(f)
             continue
-        stored = current[fixture_id]
+        assert fixture_id is not None
         incoming = Observation(provider, f.status, f.kickoff_at, f.regulation)
         differing = differences(stored, incoming)
         if may_write(
@@ -310,9 +378,8 @@ def _writable(
         ):
             written.append(f)
             # Replacing another source's final result is still worth knowing.
-            if stored.provider == provider or not (
-                {stored.status, f.status} <= FINISHED_STATUSES
-            ):
+            same = priority_rank(stored.provider) == priority_rank(provider)
+            if same or not ({stored.status, f.status} <= FINISHED_STATUSES):
                 continue
             differing = [d for d in differing if d[0] == "score_90"]
         discrepancies += [(fixture_id, *difference) for difference in differing]

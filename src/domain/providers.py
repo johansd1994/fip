@@ -45,11 +45,14 @@ def may_create(season: str, provider: str) -> bool:
 
 
 def may_write(season: str, provider: str, status: str, stored: tuple[str, str]) -> bool:
-    """Whether an observation may revise a match. stored: (provider, status)."""
+    """Whether an observation may revise a match.
+
+    stored: (highest priority provider that observed it, status).
+    """
     if not may_create(season, provider):
         return False
     stored_provider, stored_status = stored
-    if provider == stored_provider:
+    if priority_rank(provider) == priority_rank(stored_provider):
         return True
     finished = status in FINISHED_STATUSES
     stored_finished = stored_status in FINISHED_STATUSES

@@ -1,6 +1,8 @@
 """Reader and parser of 11footy, and the openfootball control. Synthetic data."""
 
 import json
+import sqlite3
+from contextlib import closing
 from datetime import date
 
 import pytest
@@ -11,7 +13,11 @@ from src.adapters.providers.eleven_footy import (
     read_matches,
     to_fixture,
 )
-from src.adapters.providers.openfootball import read_control
+from src.adapters.providers.openfootball import (
+    ControlMatch,
+    denied_results,
+    read_control,
+)
 from src.domain.calendar_links import Played, contradictions, link_teams
 from src.domain.fixtures import InvalidFixture, Score, Stage
 from tests.eleven_rows import database, match
@@ -182,3 +188,59 @@ def test_contradictions_quarantine_the_match():
         played("5", (None, None)),
     ]
     assert contradictions(ours, theirs) == {"2", "3", "4"}
+
+
+def test_the_control_checks_the_regular_season_of_what_it_covers():
+    def ours(number, home, away, **values):
+        kickoff = f"2025-09-{number:02d}T14:00:00Z"
+        return match(number, home=home, away=away, kickoff_utc=kickoff, **values)
+
+    pairs = [(901, 902), (902, 901), (901, 903), (903, 901), (902, 903), (903, 902)]
+    rows = [
+        ours(n, home, away, home_goals=n, away_goals=0)
+        for n, (home, away) in enumerate(pairs, start=1)
+    ]
+    # A play-off between a pair of the league, and matches outside the filters.
+    playoff = ours(20, 901, 902, stage="play-off")
+    matches = {
+        ("PL", 2025): [*rows, playoff],
+        ("PL", 2024): [ours(21, 901, 902, season=2024)],
+        ("CL", 2025): [ours(22, 901, 902, code="CL", stage="final")],
+    }
+
+    def control(n, score, canceled=False):
+        home, away = pairs[n - 1]
+        day = date(2025, 9, n)
+        names = f"Otro {home}", f"Otro {away}"
+        return ControlMatch("PL", day, *names, Score(*score), canceled)
+
+    theirs = [
+        control(1, (1, 0)),
+        control(2, (2, 0)),
+        control(3, (3, 0)),
+        control(4, (4, 0)),
+        control(5, (9, 9)),  # denies the fifth
+        control(6, (None, None)),  # says nothing
+    ]
+    denied, unchecked = denied_results(matches, theirs, "2025")
+    assert denied == {"5"}
+    assert unchecked == 2  # the sixth and the play-off
+    canceled = [*theirs[:5], control(6, (None, None), canceled=True)]
+    assert denied_results(matches, canceled, "2025") == ({"5", "6"}, 1)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "DELETE FROM teams WHERE team_id = 902",
+        "DELETE FROM competitions",
+        "DELETE FROM seasons",
+        "INSERT INTO teams VALUES (NULL, 'x'); UPDATE matches SET season_id = 9",
+    ],
+)
+def test_a_match_the_joins_would_drop_is_refused(tmp_path, damage):
+    path = database(tmp_path / "a.db", match())
+    with closing(sqlite3.connect(path)) as connection:
+        connection.executescript(damage)
+    with pytest.raises(DatasetError, match="a.db"):
+        read_matches(path)

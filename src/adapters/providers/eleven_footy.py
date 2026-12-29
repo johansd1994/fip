@@ -57,6 +57,11 @@ _QUERY = (
     "JOIN teams a ON a.team_id = m.away_team_id "
     "WHERE s.season >= ? ORDER BY m.match_id"
 )
+# What _QUERY should return: a season that does not resolve counts too.
+_SOURCE_COUNT = (
+    "SELECT count(*) FROM matches m LEFT JOIN seasons s USING (season_id) "
+    "WHERE s.season >= ? OR s.season IS NULL"
+)
 
 
 def read_matches(path: Path) -> dict[tuple[str, int], list[dict[str, Any]]]:
@@ -80,6 +85,12 @@ def read_matches(path: Path) -> dict[tuple[str, int], list[dict[str, Any]]]:
             for row in database.execute(_QUERY, (FIRST_SEASON,)):
                 key = row["competition_code"], row["season"]
                 grouped.setdefault(key, []).append(dict(row))
+            [expected] = database.execute(_SOURCE_COUNT, (FIRST_SEASON,)).fetchone()
+            if expected != sum(map(len, grouped.values())):
+                raise DatasetError(
+                    f"{path.name}: los partidos no cuadran con sus temporadas, "
+                    "equipos y competiciones"
+                )
             return grouped
     except sqlite3.Error:
         raise DatasetError(f"{path.name} no se puede leer") from None
@@ -182,7 +193,7 @@ class ElevenFootyParser:
     """RowParserPort. Change the version whenever the output can change."""
 
     endpoint = ENDPOINT
-    version = "eleven_footy-matches-1"
+    version = "eleven_footy-matches-2"
     rules: tuple[tuple[str, str], ...] = (
         ("DQ01", "critical"),
         ("DQ02", "critical"),

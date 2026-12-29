@@ -10,7 +10,7 @@ from typing import Any
 from src.adapters.providers.dataset_files import DatasetError
 from src.adapters.providers.eleven_footy import to_fixture
 from src.domain.calendar_links import Played, contradictions, link_teams
-from src.domain.fixtures import InvalidFixture, Score, normalise_name
+from src.domain.fixtures import InvalidFixture, Score, Stage, normalise_name
 
 
 @dataclass(frozen=True)
@@ -52,10 +52,13 @@ def denied_results(
 ) -> tuple[set[str], int]:
     """11footy match ids the control contradicts, and how many it cannot check.
 
-    Its team names differ, so its teams are paired by the calendar first.
+    Its team names differ, so its teams are paired by the calendar first. Only
+    the regular season is compared, where a home and away pair names one match:
+    play-offs count as unchecked, like a match whose control row says nothing.
     """
     covered = {c.competition for c in control}
     ours, played, names = [], [], {}
+    playoffs = 0
     for (code, year), rows in matches.items():
         if code not in covered or str(year) != season:
             continue
@@ -63,6 +66,9 @@ def denied_results(
             try:
                 f = to_fixture(row)
             except InvalidFixture:  # the parser will quarantine it
+                continue
+            if f.stage is not Stage.REGULAR_SEASON:
+                playoffs += 1
                 continue
             day, score = f.kickoff_at.date(), f.regulation
             home, away = int(f.home.external_id), int(f.away.external_id)
@@ -85,6 +91,10 @@ def denied_results(
         for c in control
         if c.home in teams and c.away in teams
     ]
-    pairs = {(home, away) for _, home, away, *_ in linked}
-    unchecked = sum((home, away) not in pairs for _, home, away, *_ in ours)
+    pairs = {
+        (home, away)
+        for _, home, away, _, score, canceled in linked
+        if canceled or score.home is not None
+    }
+    unchecked = playoffs + sum((home, away) not in pairs for _, home, away, *_ in ours)
     return contradictions(ours, linked), unchecked

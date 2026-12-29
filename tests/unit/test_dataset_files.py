@@ -56,6 +56,8 @@ def test_an_allowed_redirect_is_followed_without_credentials(tmp_path):
         ([moved("https://evil.example/x")], URL, DIGEST, 10_000),
         ([moved("http://github.com/x")], URL, DIGEST, 10_000),
         ([moved(URL)] * 6, URL, DIGEST, 10_000),
+        ([httpx.Response(302)], URL, DIGEST, 10_000),
+        ([moved("https://[bad")], URL, DIGEST, 10_000),
         ([httpx.Response(404)], URL, DIGEST, 10_000),
         ([httpx.Response(200, content=CONTENT)], URL, "0" * 64, 10_000),
         ([httpx.Response(200, content=CONTENT)], URL, DIGEST, 100),
@@ -129,3 +131,47 @@ def test_the_download_command_fetches_what_is_pinned(tmp_path, capsys):
     assert "openfootball" in capsys.readouterr().err
     run()
     assert "ya estaba verificado" in capsys.readouterr().out
+
+
+def two_files(tmp_path):
+    config = tmp_path / "datasets.yaml"
+    url = "url: 'https://github.com/{version}/{name}'"
+    files = f"files: {{a.bin: {{sha256: {DIGEST}}}, b.bin: {{sha256: {DIGEST}}}}}}}"
+    config.write_text(
+        f"eleven_footy: {{version: v1, {url}, {files}\n"
+        f"openfootball: {{version: c1, {url}, {files}\n"
+        "leagues: {PL: 39}\n",
+        encoding="utf-8",
+    )
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=CONTENT))
+    return lambda: cli.main(
+        ["download"], config=config, external=tmp_path, transport=transport
+    )
+
+
+def test_a_file_that_cannot_be_written_fails_and_the_rest_go_on(tmp_path, capsys):
+    run = two_files(tmp_path)
+    (tmp_path / "eleven_footy/v1/a.bin").mkdir(parents=True)
+    assert run() == 1
+    printed = capsys.readouterr()
+    assert "a.bin: no se pudo descargar" in printed.err
+    assert "Configuración" not in printed.err and "datasets.yaml" not in printed.err
+    assert (tmp_path / "eleven_footy/v1/b.bin").read_bytes() == CONTENT
+    assert (tmp_path / "openfootball/c1/a.bin").read_bytes() == CONTENT
+
+
+def test_an_intact_file_gets_its_missing_manifest_entry_once(tmp_path):
+    run = two_files(tmp_path)
+    directory = tmp_path / "eleven_footy/v1"
+    directory.mkdir(parents=True)
+    (directory / "a.bin").write_bytes(CONTENT)  # an interrupted run left it
+
+    def entries():
+        found = json.loads((directory / "manifest.json").read_text())["files"]
+        return {f["name"]: f for f in found}
+
+    assert run() == 0
+    first = entries()
+    assert sorted(first) == ["a.bin", "b.bin"] and first["a.bin"]["sha256"] == DIGEST
+    assert run() == 0
+    assert entries() == first

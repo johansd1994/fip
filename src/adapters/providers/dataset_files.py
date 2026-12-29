@@ -54,6 +54,13 @@ def _capped(stream: BinaryIO, chunks: Iterable[bytes], limit: int) -> str:
     return digest.hexdigest()
 
 
+def _redirected(current: httpx.URL, response: httpx.Response) -> httpx.URL:
+    try:
+        return current.join(response.headers["location"])
+    except (KeyError, httpx.InvalidURL):
+        raise DatasetError("redirección inválida") from None
+
+
 def download(
     url: str,
     target: Path,
@@ -73,7 +80,7 @@ def download(
                     "GET", current, headers={"accept-encoding": "identity"}
                 ) as response:
                     if response.is_redirect:
-                        current = current.join(response.headers["location"])
+                        current = _redirected(current, response)
                         continue
                     if response.status_code != 200:
                         raise DatasetError(f"HTTP {response.status_code}")
@@ -82,7 +89,7 @@ def download(
                         if found != sha256:
                             raise DatasetError("el SHA-256 no coincide")
                     return
-            except httpx.HTTPError:
+            except httpx.HTTPError:  # includes an unusable Location
                 raise DatasetError("falló la descarga") from None
         raise DatasetError("demasiadas redirecciones")
 
@@ -107,11 +114,24 @@ def decompress(source: Path, target: Path, max_bytes: int) -> None:
         raise DatasetError(f"{source.name} no es un archivo xz completo") from None
 
 
+def _entries(directory: Path) -> list[dict[str, str]]:
+    path = directory / "manifest.json"
+    if not path.is_file():
+        return []
+    try:
+        return list(json.loads(path.read_text("utf-8"))["files"])
+    except (ValueError, KeyError, TypeError):
+        raise DatasetError("manifest.json no se puede leer") from None
+
+
+def is_recorded(directory: Path, name: str) -> bool:
+    return any(entry["name"] == name for entry in _entries(directory))
+
+
 def record_manifest(
     directory: Path, source: str, version: str, name: str, sha256: str
 ) -> None:
-    path = directory / "manifest.json"
-    files = json.loads(path.read_text("utf-8"))["files"] if path.is_file() else []
+    files = _entries(directory)
     entry = {
         "name": name,
         "source": source,
@@ -120,5 +140,5 @@ def record_manifest(
         "downloaded_at": datetime.now(UTC).isoformat(),
     }
     files = [f for f in files if f["name"] != name] + [entry]
-    with _atomic(path) as stream:
+    with _atomic(directory / "manifest.json") as stream:
         stream.write(json.dumps({"files": files}, indent=2).encode())

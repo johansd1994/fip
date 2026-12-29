@@ -69,6 +69,11 @@ def test_the_synthetic_replay_stands_in_for_api_football():
     assert higher_than("synthetic_replay") == ()
 
 
+def test_a_stand_in_and_its_provider_revise_each_other():
+    assert may_write("2025", API_FOOTBALL, "NS", ("synthetic_replay", "FT"))
+    assert may_write("2025", "synthetic_replay", "NS", (API_FOOTBALL, "FT"))
+
+
 def test_differences_name_the_fields_that_differ():
     stored = seen(API_FOOTBALL, "NS")
     assert differences(stored, seen(ELEVEN_FOOTY, "NS")) == []

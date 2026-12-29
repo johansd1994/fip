@@ -40,7 +40,7 @@ Las ausencias de 11footy son deducidas de las planillas. No se importan como les
 | Alineaciones, eventos y estadísticas | 11footy, salvo los 4 partidos ya cargados | 11footy | 11footy, luego Open Matchday |
 | Lesiones | API-Football | Sin datos | API-Football |
 
-- Una fuente escribe una revisión si la vigente viene de ella misma o de otra de menor prioridad. Excepción: un resultado final de una fuente menor reemplaza a un partido que la mayor todavía muestra sin terminar, y un estado sin terminar nunca reemplaza al resultado final de otra fuente.
+- Una fuente escribe una revisión si la mayor prioridad que observó la vigente es la suya o una menor. Cada observación se juzga contra lo que había en su momento, aunque se procese tarde. Excepción: un resultado final de una fuente menor reemplaza a un partido que la mayor todavía muestra sin terminar, y un estado sin terminar nunca reemplaza al resultado final de otra fuente.
 - Antes de importar se publican los calendarios pendientes de API-Football, para que el orden de llegada no cambie el resultado.
 - En 2022/23 a 2024/25, ninguna fuente nueva escribe partidos ni resultados. Union Berlin–Bochum conserva su 1-1.
 - Una diferencia de resultado se guarda como discrepancia y se muestra en el informe de importación.
@@ -132,7 +132,7 @@ En una copia de la base principal, con los archivos descargados por el comando:
 | Partidos creados | 4.510 (2.303 de 2025/26 y 2.207 de 2026/27) |
 | Vínculos | 260 equipos, 9 códigos de competición y 3 partidos que API-Football ya había publicado |
 | Cuarentena | 1: Nantes–Toulouse 2026-05-17, contradicho por openfootball |
-| Resultados de liga de 2025/26 sin control | 0 |
+| Resultados de fase regular de 2025/26 sin control | 0 |
 | 2022/23 a 2024/25 | Métricas, features, revisiones y nombres de equipo idénticos a los de la base principal |
 | Segunda importación | Ningún cambio en silver |
 | Tiempo y tamaño | Alrededor de 1 minuto; unos 4 MB más |

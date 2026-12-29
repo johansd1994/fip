@@ -11,7 +11,12 @@ from pathlib import Path
 import httpx
 from sqlalchemy import Engine
 
-from src.adapters.db.dataset_import import ImportReport, Matches, import_matches
+from src.adapters.db.dataset_import import (
+    ImportReport,
+    Matches,
+    import_matches,
+    refuse_pending_calendars,
+)
 from src.adapters.db.silver_store import PostgresSilverStore
 from src.adapters.providers.api_football_fixtures import (
     ApiFootballDateFixtureParser,
@@ -22,6 +27,7 @@ from src.adapters.providers.dataset_files import (
     decompress,
     download,
     is_intact,
+    is_recorded,
     record_manifest,
 )
 from src.adapters.providers.eleven_footy import read_matches
@@ -29,12 +35,13 @@ from src.adapters.providers.openfootball import denied_results, read_control
 from src.config.datasets import (
     DATASETS_PATH,
     EXTERNAL_DIR,
+    Dataset,
     DatasetConfigError,
+    DatasetFile,
     Datasets,
     load_datasets,
 )
 from src.config.settings import Settings, get_settings
-from src.domain.providers import API_FOOTBALL
 from src.pipelines.cli_support import (
     CONFIG_ERROR,
     EXIT_CONFIG,
@@ -71,29 +78,37 @@ def _download(
             print_error(_UNPINNED.format(dataset.name))
             code = EXIT_CONFIG
             continue
-        directory = dataset.directory(root)
         for file in dataset.files:
-            target = directory / file.name
-            if is_intact(target, file.sha256):
-                print(f"{file.name}: ya estaba verificado.")
-                continue
             try:
-                download(
-                    dataset.url(file),
-                    target,
-                    file.sha256,
-                    _MAX_DOWNLOAD,
-                    transport=transport,
-                )
+                _fetch(dataset, file, root, transport)
+                continue
             except DatasetError as error:
                 print_error(f"{file.name}: {error}.")
-                code = code or EXIT_FAILED
-                continue
-            record_manifest(
-                directory, dataset.name, dataset.version, file.name, file.sha256
-            )
-            print(f"{file.name}: descargado y verificado.")
+            except OSError as error:  # its text can hold local paths
+                cause = type(error).__name__
+                print_error(f"{file.name}: no se pudo descargar ({cause}).")
+            code = code or EXIT_FAILED
     return code
+
+
+def _fetch(
+    dataset: Dataset,
+    file: DatasetFile,
+    root: Path,
+    transport: httpx.BaseTransport | None,
+) -> None:
+    directory = dataset.directory(root)
+    target = directory / file.name
+    version = str(dataset.version)
+    if is_intact(target, file.sha256):
+        # An interrupted run can leave a file without its entry.
+        if not is_recorded(directory, file.name):
+            record_manifest(directory, dataset.name, version, file.name, file.sha256)
+        print(f"{file.name}: ya estaba verificado.")
+        return
+    download(dataset.url(file), target, file.sha256, _MAX_DOWNLOAD, transport=transport)
+    record_manifest(directory, dataset.name, version, file.name, file.sha256)
+    print(f"{file.name}: descargado y verificado.")
 
 
 def _verified(datasets: Datasets, root: Path) -> None:
@@ -144,22 +159,16 @@ def _print(report: ImportReport, unchecked: int, apply: bool) -> None:
     print(f"Partidos de 2025/26 sin control: {unchecked}.")
     print(f"Equipos nuevos: {', '.join(report.new_teams) or 'ninguno'}.")
     print(f"Posibles duplicados: {', '.join(report.namesakes) or 'ninguno'}.")
+    print(f"Parejas sin aplicar: {', '.join(report.unapplied) or 'ninguna'}.")
     print(f"Equipos sin vincular: {', '.join(report.unlinked_teams) or 'ninguno'}.")
 
 
 def _import(engine: Engine, datasets: Datasets, root: Path, apply: bool) -> int:
     try:
         _verified(datasets, root)
-        silver = PostgresSilverStore(engine)
-        # Published first, so that arrival order cannot change a result.
-        if any(
-            silver.pending_payload_ids(API_FOOTBALL, p.endpoint, p.version)
-            for p in (ApiFootballFixtureParser(), ApiFootballDateFixtureParser())
-        ):
-            raise DatasetError(
-                "hay calendarios de API-Football pendientes; ejecuta "
-                "uv run python -m src.pipelines.transformation.cli fixtures"
-            )
+        calendars = (ApiFootballFixtureParser(), ApiFootballDateFixtureParser())
+        # Early, before unpacking; the import checks again under its lock.
+        refuse_pending_calendars(PostgresSilverStore(engine), calendars)
         matches, denied, unchecked = _read(datasets, root)
         version = str(datasets.eleven_footy.version)
         report = import_matches(
@@ -170,6 +179,7 @@ def _import(engine: Engine, datasets: Datasets, root: Path, apply: bool) -> int:
             denied,
             version,
             datetime.now(UTC),
+            calendars=calendars,
             apply=apply,
         )
     except DatasetError as error:
@@ -193,15 +203,17 @@ def main(
         sys.stdout.reconfigure(errors="replace")
     try:
         datasets = load_datasets(config)
-        if args.command == "download":
-            return _download(datasets, external, transport)
-        settings = settings or get_settings()
+        if args.command != "download":
+            settings = settings or get_settings()
     except DatasetConfigError:
         print_error("No se puede leer configs/datasets.yaml.")
         return EXIT_CONFIG
     except Exception:  # validation errors can echo configured values
         print_error(CONFIG_ERROR)
         return EXIT_CONFIG
+    if args.command == "download":
+        return _download(datasets, external, transport)
+    assert settings is not None
     return run_with_engine(
         settings, lambda engine: _import(engine, datasets, external, args.apply)
     )

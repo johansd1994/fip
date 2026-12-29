@@ -172,7 +172,7 @@ class PostgresSilverStore(PayloadStore):
                 for key in conflicts
             ),
         )
-        plan = plan_fixtures(connection, provider, fixtures)
+        plan = plan_fixtures(connection, provider, fixtures, payload)
         rejected += tuple(
             RejectedRow(batch.row_indexes[key], error.rule_id, error.reason)
             for key, error in plan.rejected.items()
