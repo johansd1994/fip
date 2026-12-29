@@ -93,7 +93,7 @@ Migración 0014, con respaldo previo y prueba en otra base antes de la principal
 - Lo recibido se guarda en bronze con nombres propios (`fixtures/live`, `fixtures/date`): con el nombre `fixtures` lo tomaría el lector de temporadas y fallaría.
 - Sólo se procesan las siete competiciones.
 - El calendario y el resultado final entran por el camino actual de silver, con un lector nuevo para `date=`. Los estados intermedios quedan aparte y nunca alimentan entrenamiento prepartido.
-- La temporada 2026/27 quedará incompleta: no será la temporada por defecto ni mostrará indicadores como si estuviera completa. Los modelos y features existentes no la usan.
+- (Reemplazada el 2026-12-28 por el [diseño de importación](../../data/07-season-import.md): 2026/27 será la temporada por defecto, rotulada «En curso».) La temporada 2026/27 quedará incompleta: no será la temporada por defecto ni mostrará indicadores como si estuviera completa. Los modelos y features existentes no la usan.
 
 ## Correcciones
 | Caso | Tratamiento |

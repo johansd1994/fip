@@ -14,3 +14,4 @@ ADR 001–010 aceptados por el usuario el 2026-12-22. ADR 011 aceptado el 2026-1
 - [010-rolling-quota-window — Cuota por ventanas móviles (aceptada)](010-rolling-quota-window.md)
 - [011-historical-availability — Disponibilidad de resultados históricos (aceptada el 2026-12-23)](011-historical-availability.md)
 - [012-live-worker — Worker en vivo con planificador propio (aceptada el 2026-12-27)](012-live-worker.md)
+- [013-season-datasets — Conjuntos de datos para 2025/26, 2026/27 y jugadores (aceptada el 2026-12-28)](013-season-datasets.md)

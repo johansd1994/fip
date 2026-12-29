@@ -38,7 +38,7 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Migración 0012 y publicación en la base principal, autorizadas y hechas el 2026-12-26.
 - [x] S07, entrega 3: detalle de partido, jugadores y estado de los datos (implementada, pendiente de revisión).
 - [x] S07, entrega 4: trabajos, worker, medición y cierre (implementada, pendiente de revisión).
-- [ ] Migración 0013 en la base principal: registrada como aplicada el 2026-12-26 (autorizada, con respaldo previo), pero el 2026-12-27 la base está en 0012 y sin `metadata.jobs`. Causa sin determinar; el contenido es idéntico al respaldo previo. Aplicarla junto con la 0014.
+- [x] Migraciones 0013 y 0014 en la base principal (2026-12-28, autorizadas), con respaldo restaurado y ensayo previos. La 0013 figuraba como aplicada el 2026-12-26, pero la base seguía en 0012; causa sin determinar.
 - [x] Revisar y aceptar S07.
 - [x] Aprobar el diseño de S08.
 - [x] S08, entrega 1: base, inicio con partidos e indicadores (implementada el 2026-12-26, aceptada).
@@ -48,12 +48,13 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] S08, entrega 5: pruebas de extremo a extremo, accesibilidad, capturas y cierre (implementada el 2026-12-27, aceptada).
 - [x] Revisar y aceptar S08.
 - [x] Aprobar el diseño de S09 (2026-12-27).
-- [ ] Autorizar la medición real de S09 (hasta 12 solicitudes).
+- [x] Autorizar la medición real de S09 (2026-12-28, hasta 12 solicitudes; 3 usadas). Falta observar partidos en vivo.
+- [x] Aprobar el [ADR 013](adr/013-season-datasets.md) y el [diseño de importación](data/07-season-import.md) de 2025/26, 2026/27 y jugadores (aprobados el 2026-12-28).
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.
 
 | Decisión abierta | Gate |
 |---|---|
-| Estrategia ante el hueco 2025/26 y la temporada actual en Free | S03/S05 |
+| Estrategia ante el hueco 2025/26 y la temporada actual en Free: resuelta en el [ADR 013](adr/013-season-datasets.md) | Importación |
 | Correspondencia de IDs entre fuentes | S10 |
 | Registro propio de lesiones antes de cada partido | S09 |
 | Tamaño, ventana, split y baselines de evaluación | S03/S04 |

@@ -1,7 +1,7 @@
 # AGENTS.md — Football Intelligence Platform
 
 ## Misión y alcance obligatorio
-Actúa como ingeniero senior de datos, ML, grafos, arquitectura y desarrollo full-stack. Implementa únicamente el sprint autorizado. Producto local, Python 3.12/FastAPI, React/Vite/TypeScript y PostgreSQL; API-Football + StatsBomb Open Data. NO agentes de producto, LLM, RAG, cloud, Kubernetes, servicios externos adicionales o automatización de apuestas. No cambies arquitectura o stack sin ADR y aprobación. Codex/Claude son herramientas de desarrollo, no componentes de la aplicación.
+Actúa como ingeniero senior de datos, ML, grafos, arquitectura y desarrollo full-stack. Implementa únicamente el sprint autorizado. Producto local, Python 3.12/FastAPI, React/Vite/TypeScript y PostgreSQL; API-Football + StatsBomb Open Data, y los conjuntos de datos del ADR 013 (11footy, Open Matchday y openfootball). NO agentes de producto, LLM, RAG, cloud, Kubernetes, servicios externos adicionales o automatización de apuestas. No cambies arquitectura o stack sin ADR y aprobación. Codex/Claude son herramientas de desarrollo, no componentes de la aplicación.
 
 ## Antes de modificar
 1. Lee README, docs/03-project-status.md, docs/architecture/01-system.md, docs/adr, docs/quality/01-quality.md y el README, DESIGN.md y BACKLOG.md del sprint autorizado.

@@ -20,11 +20,14 @@ Ajustes posteriores a la revisión: sólo los errores de conexión se reintentan
 
 Los commits de cuota y de worker se probaron además por separado: 1.081 y 1.115 unitarias, 353 y 374 de integración.
 
-Sin ejecutar: solicitudes reales, `run` contra el proveedor, Ctrl+C en una terminal y la migración 0014 en la base principal.
+Sin ejecutar: solicitudes reales, `run` contra el proveedor y Ctrl+C en una terminal.
+### Migración de la base principal (2026-12-28, autorizada)
+Respaldo completo restaurado en una copia idéntica (38 tablas, filas y hash del contenido). Ensayo de 0013 y 0014 en la copia y después en la base principal: mismo esquema y contenido en ambas, datos anteriores sin cambios y seis tablas nuevas vacías. Versión 0014 comprobada desde una conexión nueva. La API respondió 200 en las cinco rutas probadas y `POST /jobs` sigue en 403.
+
 ## Documentación y diseño
 Pendiente. Enlazar los documentos que se actualizaron y verificar trazabilidad.
 ## Riesgos, deuda y acciones
-- La base principal está en la migración 0012. La ingesta con el código nuevo falla hasta aplicar 0013 y 0014 (con respaldo y autorización).
+- Causa sin determinar de que la 0013 figurara como aplicada sin estarlo. Tras migrar, comprobar la versión desde una conexión nueva.
 - La forma de los eventos en la respuesta en vivo no está confirmada con el proveedor.
 - Nada impide todavía que 2026/27 pase a ser la temporada por defecto cuando el worker guarde datos reales. Resolver antes de activarlo.
 - `GET /data/quota` muestra el saldo global: puede quedar saldo aunque el cupo general esté agotado.

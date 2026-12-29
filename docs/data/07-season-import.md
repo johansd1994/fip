@@ -1,0 +1,169 @@
+# Diseño — Importación de temporadas y jugadores
+
+Estado: aprobado por el usuario el 2026-12-28. Decisión de fuentes: [ADR 013](../adr/013-season-datasets.md). Sin código ni datos cargados.
+
+## Objetivo
+Cargar 2025/26 y 2026/27 de las siete competiciones, y estadísticas por jugador desde 2022/23, sin alterar los datos con los que se evaluaron los modelos.
+
+Fuera de alcance: temporadas anteriores a 2022/23, cuotas de apuestas, xG de terceros en los modelos y otras competiciones.
+
+## Qué se midió
+Muestras del 2026-12-28, leídas en una carpeta temporal.
+
+| Comprobación | Resultado |
+|---|---|
+| 11footy contra la base, ligas 2022–2024 | 5.330 de 5.341 iguales; faltan 10 partidos; 1 distinto |
+| 11footy contra la base, copas 2022–2024 | 1.326 de 1.326 por fecha y marcador a 90 minutos |
+| 11footy contra openfootball, ligas 2025/26 | 1.751 de 1.751; un partido sin resultado en openfootball figura 0-0 en 11footy |
+| Open Matchday contra openfootball, hasta el 2026-09-20 | 250 de 250 por fecha y marcador |
+| Equipos emparejados por calendario | 260 de 263 |
+| Jugadores con lesión reportada, candidato único en su plantilla | 2.379 de 2.656; 8 ambiguos; 269 sin candidato |
+
+El partido distinto es Union Berlin–Bochum (2024-12-14): 1-1 en cancha y 0-2 por decisión posterior. 11footy guarda los dos; la base conserva el de cancha.
+
+**Límite de esta evidencia:** en los jugadores comunes, 11footy y Open Matchday coinciden cerca del 100 %, salvo en minutos. Probablemente comparten origen, así que no se confirman entre sí. El candidato único de un jugador tampoco prueba que sea el correcto.
+
+### Cobertura
+| Dato | 2025/26 | 2026/27 |
+|---|---|---|
+| Resultados de liga | 11footy: 1.752 de 1.752; uno figura cancelado en openfootball | 11footy: 501, hasta el 8 de noviembre. Open Matchday: 754, hasta el 27 de diciembre |
+| Champions con jugadores | 11footy: 207 de 281 | 11footy: 162, con fase previa. Open Matchday: 108 de 114, sin fase previa |
+| Europa League con jugadores | 11footy: 189 de 271 | 11footy: 152, con fase previa. Open Matchday: 108 de 114, sin fase previa |
+| Lesiones reportadas | No | Sólo API-Football |
+
+Las ausencias de 11footy son deducidas de las planillas. No se importan como lesiones.
+
+## Quién manda en cada dato
+| Dato | 2022/23 a 2024/25 | 2025/26 | 2026/27 |
+|---|---|---|---|
+| Fecha, estado y resultado | API-Football | 11footy | API-Football, luego 11footy, luego Open Matchday |
+| Alineaciones, eventos y estadísticas | 11footy, salvo los 4 partidos ya cargados | 11footy | 11footy, luego Open Matchday |
+| Lesiones | API-Football | Sin datos | API-Football |
+
+- Una fuente escribe una revisión si la vigente viene de ella misma o de otra de menor prioridad. Excepción: un resultado final de una fuente menor reemplaza a un partido que la mayor todavía muestra sin terminar, y un estado sin terminar nunca reemplaza al resultado final de otra fuente.
+- Antes de importar se publican los calendarios pendientes de API-Football, para que el orden de llegada no cambie el resultado.
+- En 2022/23 a 2024/25, ninguna fuente nueva escribe partidos ni resultados. Union Berlin–Bochum conserva su 1-1.
+- Una diferencia de resultado se guarda como discrepancia y se muestra en el informe de importación.
+- El detalle de un partido viene de **un solo** proveedor; no se mezclan jugadores de dos.
+
+Hoy la vista `current_fixture_revisions` elige la última observación, sin mirar el proveedor, y la consulta de jugadores no lo filtra. Sin estas reglas, importar cambiaría resultados evaluados y contaría dos veces los partidos con dos fuentes.
+
+## Flujo
+```mermaid
+flowchart LR
+  A[Archivo fijado y SHA-256] --> B[bronze, local_import]
+  B --> C[Validación]
+  C -->|falla| Q[Cuarentena]
+  C --> D[Emparejar equipos, partidos y jugadores]
+  D -->|dudoso| R[Revisión manual]
+  D --> E[Prioridad por dato]
+  E --> F[silver]
+  F --> G[Métricas y features]
+```
+
+- Archivos en `data/external/`, ignorado por Git, con manifiesto: origen, versión o commit, hash y hora de descarga.
+- Descarga por comando manual, nunca desde la interfaz, sin clave y con tamaño máximo.
+- SQLite se abre en modo de sólo lectura. El contenido es dato, nunca se ejecuta.
+- `observed_at` es la hora de importación. La disponibilidad para features sigue el [ADR 011](../adr/011-historical-availability.md).
+- Repetir la importación del mismo archivo no cambia nada.
+
+## Emparejamiento
+**Equipos.** Por coincidencia de calendario en varios partidos y relación uno a uno; el nombre sólo ayuda. Los que queden sin pareja pasan a revisión. Un equipo ya conocido conserva su nombre actual. Cuando API-Football trae un equipo que otra fuente ya creó en esa liga y temporada, se vincula si el nombre coincide sin ambigüedad; si no, el partido va a cuarentena en lugar de duplicarse.
+
+**Partidos.** Misma temporada, mismo local, mismo visitante y fecha a no más de tres días. En la fase regular de una liga ese cruce es único, así que la fecha no limita. En los demás casos, si no cumple, pasa a cuarentena. Sólo se crea uno nuevo si no hay candidato. Esto se aplica también al calendario de API-Football, para que el seguimiento en vivo no duplique 2026/27.
+
+**Jugadores.** Se une a un jugador existente sólo si:
+1. hay un único candidato en el mismo equipo y temporada, por nombre completo o por inicial y apellido; y
+2. ese candidato no jugó ningún partido para el que se lo reportó como baja segura.
+
+En cualquier otro caso se crea un jugador aparte y se abre una revisión. Es preferible un duplicado visible a mezclar dos personas. Antes de aplicar la regla se revisa a mano una muestra de 100 uniones; con más de un error, no se unen automáticamente.
+
+Cada vínculo guarda método, evidencia y fecha, y se puede deshacer.
+
+## Reglas de lectura
+- **Marcador:** se usa el resultado en cancha, no el otorgado después. Los goles totales de 11footy incluyen la prórroga. En las copas se usa el marcador a los 90 minutos; si falta en un partido con prórroga, cuarentena.
+- **Open Matchday en eliminatorias:** no separa la prórroga. Esos resultados no se publican hasta tener el marcador a 90 minutos de otra fuente.
+- **Hora de Open Matchday:** usa una convención fija que puede desviarse una hora. No reemplaza una hora conocida.
+- **Minutos jugados:** las dos fuentes difieren a menudo. No se combinan en un mismo total sin indicarlo.
+- **Vacío:** desconocido, nunca cero. Un partido sin jugar no publica marcador aunque el archivo lo traiga (ocurre en uno de marzo de 2027). Si openfootball contradice un resultado de 2025/26, el partido va a cuarentena (Nantes–Toulouse, 2026-05-17).
+- **Tiros por equipo:** 11footy tiene dos conteos. Se usa el del informe oficial en ligas y el del seguimiento en copas, con la definición guardada.
+- **xG de 11footy:** modelo propio de la fuente. Se guarda identificado y no se mezcla con el de API-Football ni entra en los modelos.
+- **Excluido de Open Matchday:** xG, xGOT, xA, ocasiones claras, tiros y toques en el área, córners por tiempo y cuotas.
+
+## Cambios en la base
+Migración 0015, reversible mientras no haya datos importados:
+
+| Cambio | Para qué |
+|---|---|
+| `metadata.entity_links` | Método y evidencia de cada emparejamiento |
+| `metadata.source_discrepancies` | Diferencias entre fuentes por partido y campo |
+| Vista de detalle preferido por partido | Un solo proveedor en pantallas y totales |
+
+`team_match_metrics-1` sigue leyendo tiros y xG sólo de API-Football, así que las métricas de 2022 a 2024 no cambian. En las temporadas nuevas esos dos campos quedan vacíos hasta una versión 2, que se decidirá aparte.
+
+## Modelos
+- 2025/26 se declara **test sellado**. Las importaciones y pantallas pueden usar sus resultados; ningún análisis ni elección de modelo puede leerlos antes de la apertura.
+- La apertura es única y queda registrada, con modelos, hiperparámetros y criterios congelados antes.
+- 2024/25 ya se abrió: no vuelve a servir como test ni para elegir.
+- 2026/27 no se usa para evaluar mientras esté en curso.
+- El código actual supone una sola temporada sellada; hay que adaptarlo y probar que 2024/25 no se pueda reabrir por accidente.
+
+La evaluación en vivo del Sprint 09 mantiene sus reglas: ajuste con 2022/23 y validación con 2023/24. Lo que cambia es la predicción de partidos actuales, porque la fuerza de los equipos incluirá los resultados posteriores a mayo de 2025.
+
+## Pantallas
+- 2026/27 pasa a ser la temporada por defecto, con el rótulo «En curso» y la fecha del último dato.
+- Cada bloque muestra su fuente. Se añade la atribución a 11footy y Open Matchday.
+- Los partidos sin estadísticas de jugadores aparecen como «sin datos», no con ceros.
+
+## Entregas
+| Entrega | Contenido | Depende de |
+|---|---|---|
+| A | Lectores de 11footy y openfootball, migración 0015, equipos y resultados de 2025/26 y 2026/27 | — |
+| B | Jugadores, alineaciones, eventos y estadísticas desde 2022/23 | A |
+| C | Actualización de 2026/27 con Open Matchday | B |
+| D | Pantallas, temporada en curso y atribución | B |
+| E | Apertura única de 2025/26 | A y autorización aparte |
+
+### Ensayo de la entrega A (2026-12-28)
+En una copia de la base principal, con los archivos descargados por el comando:
+
+| Medida | Resultado |
+|---|---|
+| Partidos creados | 4.510 (2.303 de 2025/26 y 2.207 de 2026/27) |
+| Vínculos | 260 equipos, 9 códigos de competición y 3 partidos que API-Football ya había publicado |
+| Cuarentena | 1: Nantes–Toulouse 2026-05-17, contradicho por openfootball |
+| Resultados de liga de 2025/26 sin control | 0 |
+| 2022/23 a 2024/25 | Métricas, features, revisiones y nombres de equipo idénticos a los de la base principal |
+| Segunda importación | Ningún cambio en silver |
+| Tiempo y tamaño | Alrededor de 1 minuto; unos 4 MB más |
+
+Un primer ensayo creó cuatro equipos repetidos (Hull City, Hamburgo, Elversberg y Levadia) y un partido duplicado. Hull City se reconoce ahora por el calendario de la temporada en curso; los otros tres están fijados en `configs/datasets.yaml`. La simulación avisa de equipos nuevos con el mismo nombre que uno existente, pero no de los que se escriben distinto.
+
+Cada entrega se ensaya en una copia de la base. Cargar la base principal requiere respaldo y autorización aparte. No se carga 2026/27 en la principal antes de que la pantalla la rotule «En curso».
+
+A se hace antes de la entrega 3 del Sprint 09, porque actualiza la fuerza de los equipos que usa la predicción.
+
+## Pruebas
+- Lectores con archivos sintéticos: columnas faltantes, vacíos, prórroga, penales, partido suspendido y archivo alterado.
+- Emparejamiento: homónimos, cambio de club a mitad de temporada, partido aplazado y dos cruces iguales en una copa.
+- Prioridad: una fuente menor no reemplaza a una mayor, en cualquier orden de llegada.
+- Repetición de la importación sin cambios y fallo a mitad sin datos parciales.
+- Huella de resultados, métricas y features de 2022 a 2024 idéntica antes y después.
+- Suma de goles por jugador y propia puerta contra el marcador.
+- Calendario en vivo de API-Football sobre un partido ya importado: sin duplicado.
+
+## Riesgos
+| Riesgo | Respuesta |
+|---|---|
+| 11footy no declara su origen | Copia fija, comparación con la base y openfootball; uso local |
+| Una fuente deja de actualizarse | Fecha del último dato visible; API-Football sigue con el calendario |
+| Unir a dos jugadores distintos | Doble condición, muestra manual y vínculo reversible |
+| Mirar 2025/26 antes de la apertura | Lista de temporadas permitidas y registro de aperturas |
+| Volumen mayor en la base | Medir tamaño y tiempos en el ensayo antes de la principal |
+
+## Decisiones aprobadas
+1. Usar 11footy aunque no declare de dónde obtiene los datos, sólo en local.
+2. Prioridad por dato de la tabla anterior, sin tocar los resultados de 2022/23 a 2024/25.
+3. 2025/26 como test sellado con una única apertura.
+4. 2026/27 como temporada por defecto, rotulada «En curso». Reemplaza la regla aprobada en el [diseño de S09](../sprints/09-real-time-analytics/DESIGN.md), que lo evitaba porque la temporada iba a quedar incompleta.
+5. Importar desde 2022/23 y no desde 2001.
