@@ -1,5 +1,5 @@
 # Sprint 09 — Review
-Estado: EN CURSO. Sólo la entrega 2 tiene evidencia; ninguna solicitud real.
+Estado: EN CURSO. Sólo la entrega 2 tiene evidencia; medición real hecha con 11 solicitudes, sin ejecutar el worker contra el proveedor.
 | Criterio | Evidencia real | Resultado |
 |---|---|---|
 | A09-01 | Entrega 2, con proveedor simulado | PARCIAL: falta uso real |
@@ -24,11 +24,25 @@ Sin ejecutar: solicitudes reales, `run` contra el proveedor y Ctrl+C en una term
 ### Migración de la base principal (2026-12-28, autorizada)
 Respaldo completo restaurado en una copia idéntica (38 tablas, filas y hash del contenido). Ensayo de 0013 y 0014 en la copia y después en la base principal: mismo esquema y contenido en ambas, datos anteriores sin cambios y seis tablas nuevas vacías. Versión 0014 comprobada desde una conexión nueva. La API respondió 200 en las cinco rutas probadas y `POST /jobs` sigue en 403.
 
+### Medición con partidos reales (2026-12-28 y 2026-12-29, autorizada)
+11 de 12 solicitudes, guardadas sólo en bronze. Partidos: Hull City–Leeds, Tottenham–Brighton y Everton–Manchester City.
+
+| Consulta | Resultado |
+|---|---|
+| `live=all`, cuatro veces | 48 a 50 partidos, de 0,28 a 0,78 s. Trae marcador, minuto, goles, tarjetas y cambios |
+| `live=39` | Rechazada por el proveedor |
+| `live=39-140-135-78-61` | 3 partidos, los mismos datos que `live=all` |
+| `fixtures/events` de un partido | Los mismos 7 eventos que ya traía la consulta en vivo |
+| Lesiones de Hull City–Leeds | 15 filas la víspera y 12 durante el partido: una pasó de duda a baja segura y tres dejaron de figurar |
+
+- Tres consultas separadas por unos cinco minutos avanzaron 5 y 6 minutos de juego, sin retrocesos ni eventos retirados.
+- Sin medir: el retraso exacto entre un hecho y su aparición (sólo se sabe que una tarjeta del minuto 52 apareció en la consulta siguiente), goles anulados, expulsiones y la hora de publicación de las bajas.
+
 ## Documentación y diseño
 Pendiente. Enlazar los documentos que se actualizaron y verificar trazabilidad.
 ## Riesgos, deuda y acciones
 - Causa sin determinar de que la 0013 figurara como aplicada sin estarlo. Tras migrar, comprobar la versión desde una conexión nueva.
-- La forma de los eventos en la respuesta en vivo no está confirmada con el proveedor.
+- La forma de los eventos en vivo está confirmada para goles, amarillas y cambios; falta ver una expulsión y un gol anulado.
 - Nada impide todavía que 2026/27 pase a ser la temporada por defecto cuando el worker guarde datos reales. Resolver antes de activarlo.
 - `GET /data/quota` muestra el saldo global: puede quedar saldo aunque el cupo general esté agotado.
 - Un partido añadido después de consultar el calendario del día no se sigue.
