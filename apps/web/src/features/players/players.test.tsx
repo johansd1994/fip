@@ -60,9 +60,13 @@ test('players of the same name are told apart and empty pages are announced', as
   renderApp('/players?q=repetido');
   const items = within(await results()).getAllByRole('listitem');
   expect(items.map((item) => item.textContent)).toEqual([
-    'Jugador Repetidon.º 100 · Club Sintético A · Estadísticas en 3 partidos',
-    'Jugador Repetidon.º 101 · Club Sintético B · Sin estadísticas recopiladas',
+    'Jugador Repetidon.º 100 · Estadísticas en 3 partidos' +
+      'Equipo actual: Club Sintético A (última planilla: 11/01/2025)',
+    'Jugador Repetidon.º 101 · Sin estadísticas recopiladas' +
+      'Sin partidos esta temporada en las competiciones cargadas' +
+      'Historial: Club Sintético C (2024/25, 2023/24)',
   ]);
+  expect(screen.getByText(/un fichaje aparece con su primera planilla/)).toBeTruthy();
   expect(within(items[0]).getByRole('link').getAttribute('href')).toBe('/players?q=repetido&player=100');
   expect((await box()).value).toBe('repetido');
 });
@@ -113,6 +117,16 @@ test('the detail equals the payload, with n and minutes, and no invented zero', 
   expect(section.textContent).toContain('promedios pueden quedar altos');
   // All seasons unless one is chosen: the few collected matches must not hide.
   expect(api.to('/players/100/metrics')[0].search).toBe('');
+});
+
+test('the detail says the current team apart from the history', async () => {
+  stub();
+  renderApp('/players?player=100');
+  const section = await detail();
+  expect(section.textContent).toContain(
+    'Equipo actual: Club Sintético A (última planilla: 11/01/2025)',
+  );
+  expect(section.textContent).toContain('Historial: Club Sintético C (2024/25, 2023/24)');
 });
 
 test('a player without statistics says so, and why', async () => {

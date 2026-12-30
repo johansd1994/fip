@@ -92,6 +92,12 @@ Hoy la lista de jugadores muestra todos los equipos vistos en cualquier dato, y 
 - La plantilla de un equipo son los jugadores cuyo equipo actual es ese.
 - Límites: un fichaje aparece cuando figura en su primera planilla; quien no fue convocado no aparece. Open Matchday sólo trae a quienes jugaron, no a los suplentes sin minutos. No hay una fuente de fichajes.
 
+### Implementación (2026-12-29)
+- La temporada en curso sale del reloj: «Y» del 1 de julio de Y al 30 de junio de Y+1, en Bogotá (la misma definición de las predicciones y de la web). Entre temporadas, desde el 1 de julio nadie tiene equipo actual hasta que haya una planilla de la nueva.
+- Desempate: con dos partidos al mismo inicio gana el de id mayor.
+- El historial son los demás equipos vistos en planillas, estadísticas o reportes de lesiones. Un reporte posterior a la última planilla en otro club aparece ahí, no como equipo actual. Quien vuelve de una cesión no figura en el historial con su club actual.
+- Contrato: [Equipo actual y plantilla](../api/01-contract.md#equipo-actual-y-plantilla-adr-013). Sin migración: las consultas leen primero las filas del jugador y después aplican `silver.preferred_fixture_detail`.
+
 ## Reglas de lectura
 - **Marcador:** se usa el resultado en cancha, no el otorgado después. Los goles totales de 11footy incluyen la prórroga. En las copas se usa el marcador a los 90 minutos; si falta en un partido con prórroga, cuarentena.
 - **Open Matchday en eliminatorias:** no separa la prórroga. Esos resultados no se publican hasta tener el marcador a 90 minutos de otra fuente.
@@ -180,7 +186,7 @@ Con respaldo restaurado y comparado antes: 326 resultados nuevos, 644 ya iguales
 ### Ensayo de la entrega B2, datos (2026-12-29)
 `import-players` en una copia nueva de la base principal (`football_players_rehearsal_test`), con los archivos fijados de 11footy. La base principal no se cargó.
 
-Alcance de esta parte: sólo 11footy. Open Matchday se ensayó después (sección siguiente). El equipo actual y las pantallas no están incluidos.
+Alcance de esta parte: sólo 11footy. Open Matchday se ensayó después (sección siguiente). El equipo actual y las pantallas se implementaron después ([Equipo actual de un jugador](#equipo-actual-de-un-jugador)).
 
 | Medida | Resultado |
 |---|---|
@@ -196,7 +202,7 @@ Alcance de esta parte: sólo 11footy. Open Matchday se ensayó después (secció
 | Participantes por equipo y partido | De 11 a 17; 135 con 17 (seis cambios) |
 | Goles de jugadores más autogoles contra el marcador | 7 no cuadran de 2.960 partidos con dato de goles; 156 sin dato (140 de clasificación europea 2025 con goles en el marcador) |
 | Tiempo | Unos 2 minutos la simulación y la carga; 40 segundos la repetición |
-| Lista de jugadores sin búsqueda | Unos 2,4 s en la copia; antes de importar no se midió |
+| Lista de jugadores sin búsqueda | Unos 2,4 s en la copia; antes de importar no se midió. Con el equipo actual, mediana de unos 0,1 s |
 
 Ceros que no son datos:
 - `shots_faced` vale 0 en todos los partidos: la fuente no lo recoge y no se importa.

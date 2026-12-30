@@ -18,7 +18,8 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /predictions/performance | — | aciertos, LogLoss y Brier de lo predicho | ml/02 |
 | GET /teams | search,league_id,season,cursor,limit | equipos | 07 |
 | GET /teams/{id}/metrics | season,from,to | KPIs, series y coverage | 07 |
-| GET /players | search,cursor,limit | jugadores, equipos vistos y partidos con estadísticas | 08 |
+| GET /teams/{id}/squad | — | plantilla actual | ADR 013 |
+| GET /players | search,cursor,limit | jugadores, equipo actual, historial y partidos con estadísticas | 08 |
 | GET /players/{id}/metrics | season,from,to | per90, sample size, availability | 07 |
 | GET /models | cursor,limit | versiones, estado y LogLoss | 07 |
 | GET /models/{id}/metrics | split,segment | métricas, intervalos y n | 07 |
@@ -92,13 +93,33 @@ El rechazo de un preflight CORS lo responde el middleware con texto plano; no us
 | Campo de cada elemento | Contenido |
 |---|---|
 | `id`, `name` | Id interno y nombre vigente |
-| `teams` | `{id, name}` de los equipos con los que figura en estadísticas de jugadores, alineaciones o reportes de lesiones guardados, ordenados por nombre. No es su equipo actual ni su trayectoria |
+| `current_team` | `{id, name, last_sheet_at}` o null. Ver [Equipo actual y plantilla](#equipo-actual-y-plantilla-adr-013) |
+| `previous_teams` | `{id, name, seasons}` de los demás equipos con los que figura en planillas, estadísticas o reportes de lesiones guardados; primero la temporada más reciente. No es una trayectoria completa |
 | `statistics_matches` | Partidos con estadísticas suyas guardadas, con cualquier filtro. Con 0, `/players/{id}/metrics` no tiene cifras |
 
 - **Búsqueda:** igual que en `/teams`: se compara con `silver.player_names.normalized_name` (también nombres anteriores), que se escribe con la misma función que normaliza la consulta. No importan mayúsculas, tildes ni espacios repetidos; `%` y `_` son caracteres normales. Las letras que Unicode no descompone (`ø`, `ł`) hay que escribirlas tal cual.
-- **Homónimos:** el nombre no identifica; se distinguen por `id`, `teams` y `statistics_matches`.
+- **Homónimos:** el nombre no identifica; se distinguen por `id`, `current_team`, `previous_teams` y `statistics_matches`.
 - **Frescura:** sale de los partidos en los que figuran todos los jugadores encontrados, no sólo los de la página devuelta.
 - No hay filtros por equipo ni por «con estadísticas»: la pantalla no los necesita.
+
+## Equipo actual y plantilla (ADR 013)
+La regla está en [el diseño de importación](../data/07-season-import.md#equipo-actual-de-un-jugador). Este cambio sustituye `teams` sin compatibilidad hacia atrás: el único cliente es la web. `GET /players/{id}/metrics` añade también `current_team` y `previous_teams`, que no dependen de sus filtros.
+
+- **Temporada en curso:** la «Y» va del 1 de julio de Y al 30 de junio de Y+1, en Bogotá; es la misma definición que usa la web. No se configura: sale del reloj. Desde el 1 de julio, y hasta que haya planillas de la nueva, nadie tiene equipo actual y las plantillas salen vacías.
+- **`current_team`:** equipo de la planilla (titular o suplente) del partido de inicio más reciente de la temporada. Con el mismo inicio, gana el partido de id mayor. Sólo se leen las planillas y estadísticas del proveedor preferido de cada partido. Un reporte de lesión no lo define.
+
+`GET /teams/{id}/squad` responde `{team, season, items}` más `as_of`, `source` y `freshness`; 404 si el equipo no existe. Sin paginar: está acotada por las planillas de un equipo en una temporada (41 jugadores como máximo en la copia medida). Orden: portero, defensa, centrocampista, delantero, sin posición; dentro de cada una, nombre e id.
+
+| Campo de cada jugador | Contenido |
+|---|---|
+| `player` | `{id, name}` |
+| `position` | `goalkeeper`, `defender`, `midfielder`, `forward` o null: de la última planilla del equipo en la temporada que la indique («suplente» no es una posición) |
+| `shirt_number` | De la última planilla que lo indique, o null |
+| `last_sheet_at` | Inicio del partido de su última planilla |
+| `statistics_matches` | Partidos de la temporada con este equipo y estadísticas suyas |
+| `minutes` | Suma de los minutos conocidos en esos partidos, o null. Puede juntar fuentes, que no siempre coinciden |
+
+`as_of` y `freshness` salen de los partidos del equipo en la temporada; `source` añade los proveedores de las planillas.
 
 ## Predicciones y modelos (Sprint 07, entrega 2)
 **Son una evaluación retrospectiva, no pronósticos en vivo.** Son las probabilidades que la evaluación walk-forward calculó para 2023/24 (`validation`) y 2024/25 (`test`) con lo disponible en `cutoff_at`, publicadas después con `models publish`. Aquí no hay predicciones de partidos futuros. Ninguna petición entrena, calcula un modelo ni carga las librerías de ML. Ejemplos sintéticos en [openapi.json](openapi.json). Los partidos sin jugar tienen su propia sección, [Próximos partidos](#próximos-partidos-ml02).

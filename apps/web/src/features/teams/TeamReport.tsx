@@ -26,7 +26,7 @@ function Mean({ found, matches }: { found: Schemas['Average']; matches: number }
   );
 }
 
-function Table(props: { label: string; heads: string[]; children: ReactNode; tall?: boolean }) {
+export function Table(props: { label: string; heads: string[]; children: ReactNode; tall?: boolean }) {
   return (
     // Scrollable regions have to be reachable with the keyboard.
     <div

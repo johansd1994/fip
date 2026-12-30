@@ -31,9 +31,16 @@ from src.application.queries.match_detail import (
     Statistic,
 )
 from src.application.queries.models import MetricRow, ModelRow
+from src.application.queries.player_teams import SeenWith
 from src.application.queries.players import PlayerRow, PlayerStat, PlayerStats
 from src.application.queries.predictions import PredictionLookup, StoredPrediction
-from src.application.queries.teams import MatchMetrics, TeamMatches, TeamRow
+from src.application.queries.teams import (
+    MatchMetrics,
+    SquadCandidate,
+    SquadSheets,
+    TeamMatches,
+    TeamRow,
+)
 from src.application.queries.upcoming import (
     CountingRows,
     ModelRef,
@@ -182,8 +189,15 @@ def model(version_id, family="m2", **changes):
 PLAYER = Ref(100, "Jugador Sintético")
 
 
-def player_row(player_id, name, teams=(), matches=0):
-    return PlayerRow(player_id, name, name.lower(), teams, matches)
+def player_row(player_id, name, *seen):
+    return PlayerRow(player_id, name, name.lower(), seen)
+
+
+# NOW is in the season 2025: one club now, another before.
+PLAYER_SEEN = (
+    SeenWith(HOME, "2025", (OBSERVED, 1), frozenset({1, 2, 3}), 180.0),
+    SeenWith(AWAY, "2024"),
+)
 
 
 def event(sequence):
@@ -314,8 +328,8 @@ class FakeQueries:
         self.collected = 4
         # The same name twice: only the team, the matches and the id differ.
         self.players = [
-            player_row(100, "Jugador Sintético", (HOME,), 3),
-            player_row(101, "Jugador Sintético", (AWAY,)),
+            player_row(100, "Jugador Sintético", *PLAYER_SEEN),
+            player_row(101, "Jugador Sintético", SeenWith(AWAY, "2024")),
         ]
         cover = {"events": CoverageCount(0, 380, OBSERVED, "api_football")}
         self.coverage = [
@@ -447,7 +461,16 @@ class FakeQueries:
             return None
         matches = len({row.fixture_id for row in self.player_stats})
         scope = replace(self.scope, matches=matches)
-        return PlayerStats(PLAYER, self.player_stats, self.collected, scope)
+        return PlayerStats(
+            PLAYER, self.player_stats, self.collected, scope, PLAYER_SEEN
+        )
+
+    def squad_sheets(self, team_id, season):
+        self._called("squad_sheets", team_id, season)
+        if team_id != HOME.id:
+            return None
+        candidate = SquadCandidate(PLAYER, "jugador sintetico", "G", 1, PLAYER_SEEN)
+        return SquadSheets(HOME, (candidate,), self.scope)
 
     def list_coverage(self, filters, after, limit):
         self._called("list_coverage", filters, after, limit)

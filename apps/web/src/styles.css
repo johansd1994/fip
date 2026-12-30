@@ -193,6 +193,7 @@ label.search { margin-bottom: 12px; }
 .results { list-style: none; margin: 8px 0; padding: 0; }
 .results li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .results a[aria-current='true'] { font-weight: 700; }
+.results .line { flex-basis: 100%; }
 
 .nowrap { display: block; white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }

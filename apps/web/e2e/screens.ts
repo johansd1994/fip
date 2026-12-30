@@ -37,6 +37,7 @@ export const SCREENS: { name: string; path: string; ready: (page: Page) => Promi
     ready: async (page) => {
       await table(page, 'Indicadores de Atlético Inventado');
       await table(page, 'Partidos de Deportivo Ficticio');
+      await table(page, 'Plantilla actual de Atlético Inventado');
       await chart(page);
     },
   },

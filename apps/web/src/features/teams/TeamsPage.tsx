@@ -9,6 +9,7 @@ import { FilterBar } from '../dashboard/FilterBar';
 import { readFilters, type League } from '../dashboard/filters';
 import { useLeagues } from '../dashboard/queries';
 import { useTeamMetrics } from './queries';
+import { Squad } from './Squad';
 import { rolling, WINDOW } from './summary';
 import { TeamPicker } from './TeamPicker';
 import { TeamMatches, TeamSummary, type Names } from './TeamReport';
@@ -200,6 +201,7 @@ export function TeamsPage() {
                 );
               })}
             </div>
+            {ids.map((id) => id !== null && <Squad key={id} id={id} />)}
             <Evolution sides={sides} league={league} />
           </>
         )}

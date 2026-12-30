@@ -17,6 +17,30 @@ export const teamList: Schemas['TeamCollection'] = {
   ],
 };
 
+export const squad: Schemas['TeamSquad'] = {
+  ...META,
+  team: { id: 10, name: 'Club Sintético A' },
+  season: '2025',
+  items: [
+    {
+      player: { id: 100, name: 'Jugador Sintético' },
+      position: 'goalkeeper',
+      shirt_number: 1,
+      last_sheet_at: '2025-01-11T20:00:00Z',
+      statistics_matches: 3,
+      minutes: 270,
+    },
+    {
+      player: { id: 101, name: 'Suplente Sintético' },
+      position: null,
+      shirt_number: null,
+      last_sheet_at: '2025-01-11T20:00:00Z',
+      statistics_matches: 0,
+      minutes: null,
+    },
+  ],
+};
+
 type Result = [goalsFor: number, goalsAgainst: number, league: number, shots?: number];
 
 export function series(results: Result[], season = '2024'): Schemas['MatchMetrics'][] {
@@ -82,6 +106,10 @@ export function teamReplies(url: URL): Reply | undefined {
       return { body: teamList };
     case '/api/v1/teams/10/metrics':
       return { body: first };
+    case '/api/v1/teams/10/squad':
+      return { body: squad };
+    case '/api/v1/teams/11/squad':
+      return { body: { ...squad, team: { id: 11, name: 'Club Sintético B' }, items: [] } };
     case '/api/v1/teams/11/metrics':
       return { body: second };
     case '/api/v1/fixtures':

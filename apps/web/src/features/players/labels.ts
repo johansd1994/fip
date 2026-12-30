@@ -14,6 +14,7 @@ const STATISTICS: Record<string, string> = {
   'games.substitute': 'Partidos como suplente',
   'goals.assists': 'Asistencias',
   'goals.conceded': 'Goles encajados',
+  'goals.own': 'Goles en propia puerta',
   'goals.saves': 'Atajadas',
   'goals.total': 'Goles',
   offsides: 'Fueras de juego',

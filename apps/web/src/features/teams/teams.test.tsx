@@ -316,3 +316,44 @@ test('no image and no external address reaches the page', async () => {
   expect(document.querySelectorAll('img, picture, image, iframe, [src], [srcset]')).toHaveLength(0);
   expect(document.body.innerHTML).not.toMatch(/https?:\/\/|url\(/);
 });
+
+test('the current squad of each team, without inventing what is unknown', async () => {
+  stub();
+  renderApp('/teams?team=10&vs=11');
+  const table = await screen.findByRole('table', { name: `Plantilla actual de ${A}` });
+  const rows = within(table).getAllByRole('row').map((row) => [...row.children].map((c) => c.textContent));
+  expect(rows).toEqual([
+    ['Jugador', 'Posición', 'Dorsal', 'Última planilla', 'Partidos con estadísticas', 'Minutos'],
+    ['Jugador Sintético', 'Portero', '1', '11/01/2025', '3', '270'],
+    ['Suplente Sintético', 'Sin dato', 'Sin dato', '11/01/2025', '0', 'Sin dato'],
+  ]);
+  expect(within(table).getByRole('link', { name: 'Jugador Sintético' }).getAttribute('href')).toBe(
+    '/players?player=100',
+  );
+  const section = screen.getByRole('region', { name: `Plantilla actual de ${A}` });
+  expect(section.textContent).toContain('Temporada 2025/26');
+  expect(section.textContent).toContain('quien no ha sido convocado no aparece');
+  expect(section.textContent).toContain('Fuente: API-Football');
+  const other = await screen.findByRole('region', { name: 'Plantilla actual de Club Sintético B' });
+  expect(other.textContent).toContain('Sin planillas de esta temporada');
+  expect(within(other).queryByRole('table')).toBeNull();
+});
+
+test('the squad has its own loading, error and stale states', async () => {
+  let down = true;
+  stub((url) => {
+    if (url.pathname !== '/api/v1/teams/10/squad') return;
+    if (down) return failure(400, 'broken', 'req-s-1');
+    return {
+      body: { ...synthetic.squad, freshness: { status: 'stale', observed_at: null } },
+    };
+  });
+  renderApp('/teams?team=10');
+  expect(screen.queryByRole('table', { name: `Plantilla actual de ${A}` })).toBeNull();
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('req-s-1');
+  down = false;
+  fireEvent.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+  const section = await screen.findByRole('region', { name: `Plantilla actual de ${A}` });
+  expect(within(section).getByRole('status', { name: 'Datos desactualizados' })).toBeTruthy();
+});

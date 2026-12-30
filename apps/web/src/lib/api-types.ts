@@ -350,7 +350,7 @@ export interface paths {
         };
         /**
          * Buscar jugadores
-         * @description Ordenados por nombre. La búsqueda incluye nombres anteriores. `statistics_matches` dice en cuántos partidos hay estadísticas suyas.
+         * @description Ordenados por nombre. La búsqueda incluye nombres anteriores. `current_team` es el de la última planilla de la temporada en curso y `previous_teams` el resto. `statistics_matches` dice en cuántos partidos hay estadísticas suyas.
          */
         get: operations["listPlayers"];
         put?: never;
@@ -470,6 +470,26 @@ export interface paths {
          * @description Calculados sobre partidos terminados, a 90 minutos. Tiros y xG faltan en casi todos: cada promedio indica sobre cuántos partidos (`n`).
          */
         get: operations["getTeamMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/squad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plantilla actual de un equipo
+         * @description Jugadores cuya planilla más reciente de la temporada en curso es de este equipo, sin paginar: por posición y nombre. Un fichaje aparece con su primera planilla y quien no ha sido convocado no aparece.
+         */
+        get: operations["getTeamSquad"];
         put?: never;
         post?: never;
         delete?: never;
@@ -607,6 +627,19 @@ export interface components {
             provider: string;
             /** Total */
             total: number;
+        };
+        /** CurrentTeam */
+        CurrentTeam: {
+            /** Id */
+            id: number;
+            /**
+             * Last Sheet At
+             * Format: date-time
+             * @description Inicio del partido de esa última planilla.
+             */
+            last_sheet_at: string;
+            /** Name */
+            name: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -1226,20 +1259,22 @@ export interface components {
         };
         /** Player */
         Player: {
+            /** @description Equipo de su planilla más reciente (titular o suplente) de la temporada en curso; null si no tiene ninguna. Un reporte de lesión no lo define. */
+            current_team: components["schemas"]["CurrentTeam"] | null;
             /** Id */
             id: number;
             /** Name */
             name: string;
             /**
+             * Previous Teams
+             * @description Otros equipos con los que figura en planillas, estadísticas o reportes de lesiones recopilados.
+             */
+            previous_teams: components["schemas"]["PreviousTeam"][];
+            /**
              * Statistics Matches
              * @description Partidos con estadísticas suyas recopiladas.
              */
             statistics_matches: number;
-            /**
-             * Teams
-             * @description Equipos con los que figura en alineaciones, estadísticas o reportes de lesiones recopilados.
-             */
-            teams: components["schemas"]["Ref"][];
         };
         /** PlayerCollection */
         PlayerCollection: {
@@ -1268,6 +1303,8 @@ export interface components {
             /** @description not_collected: ningún partido del filtro tiene estadísticas de jugadores; empty: las hay y este jugador no figura; available: con datos. */
             availability: components["schemas"]["Availability"];
             coverage: components["schemas"]["PlayerCoverage"];
+            /** @description Equipo de su planilla más reciente (titular o suplente) de la temporada en curso; null si no tiene ninguna. Un reporte de lesión no lo define. No depende de los filtros. */
+            current_team: components["schemas"]["CurrentTeam"] | null;
             freshness: components["schemas"]["Freshness"];
             /**
              * Matches
@@ -1276,11 +1313,21 @@ export interface components {
             matches: number;
             minutes: components["schemas"]["Minutes"];
             player: components["schemas"]["Ref"];
+            /**
+             * Previous Teams
+             * @description Otros equipos con los que figura en planillas, estadísticas o reportes de lesiones recopilados.
+             */
+            previous_teams: components["schemas"]["PreviousTeam"][];
             /** Source */
             source: string[];
             /** Statistics */
             statistics: components["schemas"]["StatSummary"][];
         };
+        /**
+         * Position
+         * @enum {string}
+         */
+        Position: "goalkeeper" | "defender" | "midfielder" | "forward";
         /** Prediction */
         Prediction: {
             /**
@@ -1335,6 +1382,18 @@ export interface components {
              * @description Avisos de la evaluación.
              */
             warnings: string[];
+        };
+        /** PreviousTeam */
+        PreviousTeam: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Seasons
+             * @description Temporadas, la más reciente primero.
+             */
+            seasons: string[];
         };
         /** Provenance */
         Provenance: {
@@ -1532,6 +1591,29 @@ export interface components {
             /** Season */
             season: string;
         };
+        /** SquadPlayer */
+        SquadPlayer: {
+            /**
+             * Last Sheet At
+             * Format: date-time
+             */
+            last_sheet_at: string;
+            /**
+             * Minutes
+             * @description Suma de los minutos conocidos en esos partidos; null sin ninguno.
+             */
+            minutes: number | null;
+            player: components["schemas"]["Ref"];
+            /** @description De la última planilla que la indica; null si ninguna. */
+            position: components["schemas"]["Position"] | null;
+            /** Shirt Number */
+            shirt_number: number | null;
+            /**
+             * Statistics Matches
+             * @description Partidos de la temporada con este equipo y estadísticas suyas.
+             */
+            statistics_matches: number;
+        };
         /** StatSummary */
         StatSummary: {
             average: components["schemas"]["Average"];
@@ -1587,6 +1669,22 @@ export interface components {
             metric_version: string;
             /** Series */
             series: components["schemas"]["MatchMetrics"][];
+            /** Source */
+            source: string[];
+            team: components["schemas"]["Ref"];
+        };
+        /** TeamSquad */
+        TeamSquad: {
+            /** As Of */
+            as_of: string | null;
+            freshness: components["schemas"]["Freshness"];
+            /** Items */
+            items: components["schemas"]["SquadPlayer"][];
+            /**
+             * Season
+             * @description Temporada en curso.
+             */
+            season: string;
             /** Source */
             source: string[];
             team: components["schemas"]["Ref"];
@@ -3182,6 +3280,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamMetrics"];
+                };
+            };
+            /** @description El encabezado Host no está permitido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description El recurso solicitado no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La solicitud tiene parámetros no válidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ocurrió un error interno. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La base de datos no está disponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getTeamSquad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamSquad"];
                 };
             };
             /** @description El encabezado Host no está permitido. */

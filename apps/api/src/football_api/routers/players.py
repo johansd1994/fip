@@ -32,7 +32,9 @@ router = APIRouter(tags=["Jugadores"], responses=COMMON_RESPONSES)
     operation_id="listPlayers",
     summary="Buscar jugadores",
     description="Ordenados por nombre. La búsqueda incluye nombres anteriores. "
-    "`statistics_matches` dice en cuántos partidos hay estadísticas suyas.",
+    "`current_team` es el de la última planilla de la temporada en curso y "
+    "`previous_teams` el resto. `statistics_matches` dice en cuántos partidos hay "
+    "estadísticas suyas.",
     response_model=schemas.PlayerCollection,
     responses=CURSOR_RESPONSES | example(PLAYERS),
 )

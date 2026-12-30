@@ -18,6 +18,14 @@ from src.application.queries.common import (
 )
 from src.application.queries.fixtures import Ref
 from src.application.queries.match_detail import Availability
+from src.application.queries.player_teams import (
+    CurrentTeam,
+    PreviousTeam,
+    SeenWith,
+    current_team,
+    previous_teams,
+    season_in_progress,
+)
 from src.application.queries.teams import Average, MetricFilters, average
 from src.domain.fixtures import normalise_name
 
@@ -34,8 +42,23 @@ class PlayerRow:
     id: int
     name: str
     sort_key: str
-    teams: tuple[Ref, ...]  # seen in statistics, lineups or injury reports
+    seen: tuple[SeenWith, ...]  # in team sheets, statistics or injury reports
+
+
+@dataclass(frozen=True)
+class PlayerItem:
+    id: int
+    name: str
+    current_team: CurrentTeam | None
+    previous_teams: tuple[PreviousTeam, ...]
     statistics_matches: int
+
+
+def _item(row: PlayerRow, season: str) -> PlayerItem:
+    current = current_team(row.seen, season)
+    matches = frozenset[int]().union(*(seen.statistics for seen in row.seen))
+    previous = previous_teams(row.seen, current)
+    return PlayerItem(row.id, row.name, current, previous, len(matches))
 
 
 class PlayerSearchQueries(Protocol):
@@ -60,6 +83,7 @@ class PlayerStats:
     rows: tuple[PlayerStat, ...]
     fixtures_collected: int  # matches of the filters with player statistics
     scope: Scope  # matches of the filters with this player
+    seen: tuple[SeenWith, ...]  # whatever the filters
 
 
 class PlayerQueries(Protocol):
@@ -100,6 +124,8 @@ class PlayerCoverage:
 @dataclass(frozen=True)
 class PlayerMetrics:
     player: Ref
+    current_team: CurrentTeam | None
+    previous_teams: tuple[PreviousTeam, ...]
     availability: Availability
     matches: int
     minutes: Minutes
@@ -140,19 +166,25 @@ class ListPlayers:
 
     def execute(
         self, search: str | None, cursor: str | None, limit: int
-    ) -> Page[PlayerRow]:
+    ) -> Page[PlayerItem]:
         search = normalise_name(search or "") or None
         bound = {"search": search}
         after = None if cursor is None else decode_cursor(cursor, _KIND, bound)
         rows, scope = self._queries.list_players(search, after, limit + 1)
-        return page(
+        now = self._clock()
+        found = page(
             rows,
             limit,
             lambda row: (row.sort_key, row.id),
             _KIND,
             bound,
             scope,
-            self._clock(),
+            now,
+        )
+        season = season_in_progress(now)
+        items = tuple(_item(row, season) for row in found.items)
+        return Page(
+            items, found.next_cursor, found.as_of, found.source, found.freshness
         )
 
 
@@ -177,8 +209,12 @@ class GetPlayerMetrics:
             availability = Availability.EMPTY
         else:
             availability = Availability.NOT_COLLECTED
+        now = self._clock()
+        current = current_team(found.seen, season_in_progress(now))
         return PlayerMetrics(
             found.player,
+            current,
+            previous_teams(found.seen, current),
             availability,
             len({row.fixture_id for row in found.rows}),
             Minutes(sum(known) if known else None, len(known)),
@@ -188,5 +224,5 @@ class GetPlayerMetrics:
             PlayerCoverage(found.fixtures_collected),
             found.scope.observed_at,
             found.scope.sources,
-            freshness_of(found.scope, self._clock()),
+            freshness_of(found.scope, now),
         )

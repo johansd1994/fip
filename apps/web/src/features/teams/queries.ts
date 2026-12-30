@@ -15,6 +15,14 @@ export function useTeams(search: string, filters: Filters) {
   });
 }
 
+export function useTeamSquad(id: number) {
+  return useQuery({
+    queryKey: ['team-squad', id],
+    queryFn: ({ signal }) =>
+      apiGet('/api/v1/teams/{team_id}/squad', { params: { team_id: id }, signal }),
+  });
+}
+
 export function useTeamMetrics(id: number | null, query: Filters['query'], enabled: boolean) {
   return useQuery({
     queryKey: ['team-metrics', id, query],

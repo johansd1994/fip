@@ -6,6 +6,7 @@ from datetime import datetime
 
 from sqlalchemy import Connection, Engine, RowMapping, text
 
+from src.adapters.db.player_teams import seen_with
 from src.adapters.db.query_scope import FIXTURE_ROWS, read_scope
 from src.adapters.db.read_engine import snapshot
 from src.application.queries.fixtures import Ref
@@ -214,6 +215,7 @@ class PostgresMatchQueries:
             rows = connection.execute(text(_PLAYER_STATS), params).all()
             collected = connection.execute(text(_COLLECTED), params).scalar_one()
             scope = read_scope(connection, _WITH_PLAYER, params)
+            seen = seen_with(connection, [player_id]).get(player_id, ())
         # A match and its statistics may come from different providers.
         sources = {*scope.sources, *(row.provider for row in rows)}
         scope = replace(scope, sources=tuple(sorted(sources)))
@@ -225,4 +227,5 @@ class PostgresMatchQueries:
             ),
             collected,
             scope,
+            seen,
         )

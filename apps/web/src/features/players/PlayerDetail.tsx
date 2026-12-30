@@ -4,6 +4,7 @@ import { ApiError, type Schemas } from '../../lib/api';
 import { formatNumber } from '../../lib/format';
 import type { Filters } from '../dashboard/filters';
 import { statisticLabel } from './labels';
+import { PlayerTeams } from './PlayerTeams';
 import { usePlayerMetrics } from './queries';
 
 type Metrics = Schemas['PlayerMetrics'];
@@ -134,6 +135,13 @@ export function PlayerDetail({ id, query }: { id: number; query: Filters['query'
         <section aria-labelledby={heading}>
           <h2 id={heading}>{found.player.name}</h2>
           <p className="meta">Jugador n.º {found.player.id}</p>
+          <p>
+            <PlayerTeams
+              current={found.current_team}
+              previous={found.previous_teams}
+              className="line"
+            />
+          </p>
           <Figures data={found} />
           <Provenance source={found.source} asOf={found.as_of} freshness={found.freshness} />
         </section>

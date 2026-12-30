@@ -10,10 +10,16 @@ from football_api.errors import (
     CURSOR_RESPONSES,
     NOT_FOUND_RESPONSES,
 )
-from football_api.examples import TEAM_METRICS, TEAMS, example
+from football_api.examples import (
+    TEAM_METRICS,
+    TEAM_SQUAD,
+    TEAMS,
+    example,
+)
 from src.application.queries.common import MAX_ID, Clock
 from src.application.queries.teams import (
     GetTeamMetrics,
+    GetTeamSquad,
     ListTeams,
     MetricFilters,
     TeamFilters,
@@ -57,3 +63,21 @@ def get_team_metrics(
 ):
     filters = MetricFilters(query.season, query.start, query.end)
     return GetTeamMetrics(queries, clock).execute(team_id, filters)
+
+
+@router.get(
+    "/teams/{team_id}/squad",
+    operation_id="getTeamSquad",
+    summary="Plantilla actual de un equipo",
+    description="Jugadores cuya planilla más reciente de la temporada en curso es "
+    "de este equipo, sin paginar: por posición y nombre. Un fichaje aparece con su "
+    "primera planilla y quien no ha sido convocado no aparece.",
+    response_model=schemas.TeamSquad,
+    responses=NOT_FOUND_RESPONSES | example(TEAM_SQUAD),
+)
+def get_team_squad(
+    team_id: Annotated[int, Path(ge=1, le=MAX_ID)],
+    queries: TeamQueries = Depends(get_team_queries),
+    clock: Clock = Depends(get_clock),
+):
+    return GetTeamSquad(queries, clock).execute(team_id)

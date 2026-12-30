@@ -387,8 +387,29 @@ STATISTICS = _collected(
     {"team": _HOME, "code": "red_cards", "value": None, "unit": "count"}
 )
 
+_PLAYER_TEAMS = {
+    "current_team": {**_HOME, "last_sheet_at": _MATCH["kickoff_at"]},
+    "previous_teams": [{**_AWAY, "seasons": ["2024"]}],
+}
+
+TEAM_SQUAD = {
+    "team": _HOME,
+    "season": "2025",
+    "items": [
+        {
+            "player": _PLAYER,
+            "position": None,
+            "shirt_number": None,
+            "last_sheet_at": _MATCH["kickoff_at"],
+            "statistics_matches": 0,
+            "minutes": None,
+        }
+    ],
+    **_META,
+}
+
 PLAYERS = {
-    "items": [{**_PLAYER, "teams": [_HOME], "statistics_matches": 1}],
+    "items": [{**_PLAYER, **_PLAYER_TEAMS, "statistics_matches": 1}],
     "next_cursor": None,
     **_META,
 }
@@ -396,6 +417,7 @@ PLAYERS = {
 PLAYER_METRICS = {
     **_META,
     "player": _PLAYER,
+    **_PLAYER_TEAMS,
     "availability": "available",
     "matches": 1,
     "minutes": {"total": 45.0, "n": 1},

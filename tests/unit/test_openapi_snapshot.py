@@ -16,6 +16,7 @@ OPERATIONS = {
     "/api/v1/fixtures/{fixture_id}": "getFixture",
     "/api/v1/teams": "listTeams",
     "/api/v1/teams/{team_id}/metrics": "getTeamMetrics",
+    "/api/v1/teams/{team_id}/squad": "getTeamSquad",
     "/api/v1/fixtures/{fixture_id}/predictions": "getFixturePredictions",
     "/api/v1/models": "listModels",
     "/api/v1/predictions/upcoming": "listUpcomingPredictions",

@@ -13,12 +13,16 @@ export const player = (
   name: string,
   team: string,
   statistics_matches: number,
+  previous_teams: Schemas['PreviousTeam'][] = [],
 ): Schemas['Player'] => ({
   id,
   name,
-  teams: team ? [{ id: 10, name: team }] : [],
+  current_team: team ? { id: 10, name: team, last_sheet_at: '2025-01-11T20:00:00Z' } : null,
+  previous_teams,
   statistics_matches,
 });
+
+const BEFORE = [{ id: 12, name: 'Club Sintético C', seasons: ['2024', '2023'] }];
 
 export const found = (
   items: Schemas['Player'][],
@@ -27,12 +31,14 @@ export const found = (
 
 export const homonyms = found([
   player(100, 'Jugador Repetido', 'Club Sintético A', 3),
-  player(101, 'Jugador Repetido', 'Club Sintético B', 0),
+  player(101, 'Jugador Repetido', '', 0, BEFORE),
 ]);
 
 export const playerMetrics: Schemas['PlayerMetrics'] = {
   ...META,
   player: { id: 100, name: 'Jugador Repetido' },
+  current_team: homonyms.items[0].current_team,
+  previous_teams: BEFORE,
   availability: 'available',
   matches: 3,
   minutes: { total: 180, n: 2 },

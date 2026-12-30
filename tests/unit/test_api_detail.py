@@ -78,6 +78,8 @@ def test_events_pages_follow_one_snapshot(client, fake):  # noqa: F811
 def test_player_metrics_invent_nothing(client, fake):  # noqa: F811
     body = client.get("/api/v1/players/100/metrics").json()
     assert body["player"]["id"] == 100 and body["availability"] == "available"
+    assert body["current_team"]["name"] == "Club Sintético A"
+    assert [t["seasons"] for t in body["previous_teams"]] == [["2024"]]
     assert body["matches"] == 3 and body["minutes"] == {"total": 45.0, "n": 2}
     assert body["coverage"] == {"fixtures_collected": 4}
     rating, shots = body["statistics"]

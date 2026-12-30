@@ -275,6 +275,31 @@
         "title": "CoverageCount",
         "type": "object"
       },
+      "CurrentTeam": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_sheet_at": {
+            "description": "Inicio del partido de esa última planilla.",
+            "format": "date-time",
+            "title": "Last Sheet At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "last_sheet_at"
+        ],
+        "title": "CurrentTeam",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -2181,6 +2206,17 @@
       },
       "Player": {
         "properties": {
+          "current_team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentTeam"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Equipo de su planilla más reciente (titular o suplente) de la temporada en curso; null si no tiene ninguna. Un reporte de lesión no lo define."
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -2189,24 +2225,25 @@
             "title": "Name",
             "type": "string"
           },
+          "previous_teams": {
+            "description": "Otros equipos con los que figura en planillas, estadísticas o reportes de lesiones recopilados.",
+            "items": {
+              "$ref": "#/components/schemas/PreviousTeam"
+            },
+            "title": "Previous Teams",
+            "type": "array"
+          },
           "statistics_matches": {
             "description": "Partidos con estadísticas suyas recopiladas.",
             "title": "Statistics Matches",
             "type": "integer"
-          },
-          "teams": {
-            "description": "Equipos con los que figura en alineaciones, estadísticas o reportes de lesiones recopilados.",
-            "items": {
-              "$ref": "#/components/schemas/Ref"
-            },
-            "title": "Teams",
-            "type": "array"
           }
         },
         "required": [
           "id",
           "name",
-          "teams",
+          "current_team",
+          "previous_teams",
           "statistics_matches"
         ],
         "title": "Player",
@@ -2300,6 +2337,17 @@
           "coverage": {
             "$ref": "#/components/schemas/PlayerCoverage"
           },
+          "current_team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentTeam"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Equipo de su planilla más reciente (titular o suplente) de la temporada en curso; null si no tiene ninguna. Un reporte de lesión no lo define. No depende de los filtros."
+          },
           "freshness": {
             "$ref": "#/components/schemas/Freshness"
           },
@@ -2313,6 +2361,14 @@
           },
           "player": {
             "$ref": "#/components/schemas/Ref"
+          },
+          "previous_teams": {
+            "description": "Otros equipos con los que figura en planillas, estadísticas o reportes de lesiones recopilados.",
+            "items": {
+              "$ref": "#/components/schemas/PreviousTeam"
+            },
+            "title": "Previous Teams",
+            "type": "array"
           },
           "source": {
             "items": {
@@ -2334,6 +2390,8 @@
           "source",
           "freshness",
           "player",
+          "current_team",
+          "previous_teams",
           "availability",
           "matches",
           "minutes",
@@ -2342,6 +2400,16 @@
         ],
         "title": "PlayerMetrics",
         "type": "object"
+      },
+      "Position": {
+        "enum": [
+          "goalkeeper",
+          "defender",
+          "midfielder",
+          "forward"
+        ],
+        "title": "Position",
+        "type": "string"
       },
       "Prediction": {
         "properties": {
@@ -2466,6 +2534,33 @@
           "published_at"
         ],
         "title": "Prediction",
+        "type": "object"
+      },
+      "PreviousTeam": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "seasons": {
+            "description": "Temporadas, la más reciente primero.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Seasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "seasons"
+        ],
+        "title": "PreviousTeam",
         "type": "object"
       },
       "Provenance": {
@@ -3004,6 +3099,67 @@
         "title": "SeasonCoverage",
         "type": "object"
       },
+      "SquadPlayer": {
+        "properties": {
+          "last_sheet_at": {
+            "format": "date-time",
+            "title": "Last Sheet At",
+            "type": "string"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Suma de los minutos conocidos en esos partidos; null sin ninguno.",
+            "title": "Minutes"
+          },
+          "player": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "De la última planilla que la indica; null si ninguna."
+          },
+          "shirt_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shirt Number"
+          },
+          "statistics_matches": {
+            "description": "Partidos de la temporada con este equipo y estadísticas suyas.",
+            "title": "Statistics Matches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "player",
+          "position",
+          "shirt_number",
+          "last_sheet_at",
+          "statistics_matches",
+          "minutes"
+        ],
+        "title": "SquadPlayer",
+        "type": "object"
+      },
       "StatSummary": {
         "properties": {
           "average": {
@@ -3212,6 +3368,57 @@
           "coverage"
         ],
         "title": "TeamMetrics",
+        "type": "object"
+      },
+      "TeamSquad": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SquadPlayer"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "season": {
+            "description": "Temporada en curso.",
+            "title": "Season",
+            "type": "string"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          },
+          "team": {
+            "$ref": "#/components/schemas/Ref"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "team",
+          "season",
+          "items"
+        ],
+        "title": "TeamSquad",
         "type": "object"
       },
       "UpcomingCollection": {
@@ -7144,7 +7351,7 @@
     },
     "/api/v1/players": {
       "get": {
-        "description": "Ordenados por nombre. La búsqueda incluye nombres anteriores. `statistics_matches` dice en cuántos partidos hay estadísticas suyas.",
+        "description": "Ordenados por nombre. La búsqueda incluye nombres anteriores. `current_team` es el de la última planilla de la temporada en curso y `previous_teams` el resto. `statistics_matches` dice en cuántos partidos hay estadísticas suyas.",
         "operationId": "listPlayers",
         "parameters": [
           {
@@ -7215,15 +7422,23 @@
                       },
                       "items": [
                         {
+                          "current_team": {
+                            "id": 10,
+                            "last_sheet_at": "2023-08-12T14:00:00Z",
+                            "name": "Club Sintético A"
+                          },
                           "id": 100,
                           "name": "Jugador Sintético",
-                          "statistics_matches": 1,
-                          "teams": [
+                          "previous_teams": [
                             {
-                              "id": 10,
-                              "name": "Club Sintético A"
+                              "id": 11,
+                              "name": "Club Sintético B",
+                              "seasons": [
+                                "2024"
+                              ]
                             }
-                          ]
+                          ],
+                          "statistics_matches": 1
                         }
                       ],
                       "next_cursor": null,
@@ -7432,6 +7647,11 @@
                       "coverage": {
                         "fixtures_collected": 1
                       },
+                      "current_team": {
+                        "id": 10,
+                        "last_sheet_at": "2023-08-12T14:00:00Z",
+                        "name": "Club Sintético A"
+                      },
                       "freshness": {
                         "observed_at": "2025-01-15T12:00:00Z",
                         "status": "closed"
@@ -7445,6 +7665,15 @@
                         "id": 100,
                         "name": "Jugador Sintético"
                       },
+                      "previous_teams": [
+                        {
+                          "id": 11,
+                          "name": "Club Sintético B",
+                          "seasons": [
+                            "2024"
+                          ]
+                        }
+                      ],
                       "source": [
                         "api_football"
                       ],
@@ -8547,6 +8776,184 @@
           }
         },
         "summary": "Indicadores y serie de un equipo",
+        "tags": [
+          "Equipos"
+        ]
+      }
+    },
+    "/api/v1/teams/{team_id}/squad": {
+      "get": {
+        "description": "Jugadores cuya planilla más reciente de la temporada en curso es de este equipo, sin paginar: por posición y nombre. Un fichaje aparece con su primera planilla y quien no ha sido convocado no aparece.",
+        "operationId": "getTeamSquad",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "items": [
+                        {
+                          "last_sheet_at": "2023-08-12T14:00:00Z",
+                          "minutes": null,
+                          "player": {
+                            "id": 100,
+                            "name": "Jugador Sintético"
+                          },
+                          "position": null,
+                          "shirt_number": null,
+                          "statistics_matches": 0
+                        }
+                      ],
+                      "season": "2025",
+                      "source": [
+                        "api_football"
+                      ],
+                      "team": {
+                        "id": 10,
+                        "name": "Club Sintético A"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TeamSquad"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "details": {},
+                        "message": "El recurso solicitado no existe.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso solicitado no existe."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Plantilla actual de un equipo",
         "tags": [
           "Equipos"
         ]

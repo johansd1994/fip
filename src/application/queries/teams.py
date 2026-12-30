@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
+from enum import StrEnum
 from typing import Protocol
 
 from src.application.errors import ResourceNotFound
@@ -17,6 +18,11 @@ from src.application.queries.common import (
     page,
 )
 from src.application.queries.fixtures import Ref
+from src.application.queries.player_teams import (
+    SeenWith,
+    current_team,
+    season_in_progress,
+)
 from src.domain.fixtures import normalise_name
 
 _KIND = "teams"
@@ -78,6 +84,11 @@ class TeamQueries(Protocol):
         self, team_id: int, filters: MetricFilters
     ) -> TeamMatches | None: ...
 
+    def squad_sheets(self, team_id: int, season: str) -> "SquadSheets | None":
+        """Everyone with a sheet for the team that season, and all they were
+        seen with. None: unknown team."""
+        ...
+
 
 @dataclass(frozen=True)
 class Average:
@@ -116,6 +127,62 @@ class TeamMetrics:
     kpis: Kpis
     series: tuple[MatchMetrics, ...]
     coverage: MetricCoverage
+    as_of: datetime | None
+    source: tuple[str, ...]
+    freshness: Freshness
+
+
+@dataclass(frozen=True)
+class SquadCandidate:
+    player: Ref
+    sort_key: str
+    position: str | None  # the provider's code, of the latest sheet that says it
+    shirt_number: int | None
+    seen: tuple[SeenWith, ...]
+
+
+@dataclass(frozen=True)
+class SquadSheets:
+    team: Ref
+    candidates: tuple[SquadCandidate, ...]
+    scope: Scope  # the team's matches of the season
+
+
+class Position(StrEnum):
+    GOALKEEPER = "goalkeeper"
+    DEFENDER = "defender"
+    MIDFIELDER = "midfielder"
+    FORWARD = "forward"
+
+
+# Sheet codes of API-Football, 11footy and Open Matchday, without the side
+# suffix. "Sub" and anything else say nothing about the position.
+_POSITIONS = {
+    "G": Position.GOALKEEPER,
+    **dict.fromkeys(("D", "DL", "CD", "RB", "LB", "SW"), Position.DEFENDER),
+    **dict.fromkeys(
+        ("M", "DM", "CM", "AM", "RM", "LM", "RCM", "LCM"), Position.MIDFIELDER
+    ),
+    **dict.fromkeys(("F", "CF", "LF", "RF", "RCF", "LCF"), Position.FORWARD),
+}
+_ORDER = (*Position, None)
+
+
+@dataclass(frozen=True)
+class SquadPlayer:
+    player: Ref
+    position: Position | None
+    shirt_number: int | None
+    last_sheet_at: datetime
+    statistics_matches: int
+    minutes: float | None
+
+
+@dataclass(frozen=True)
+class TeamSquad:
+    team: Ref
+    season: str
+    items: tuple[SquadPlayer, ...]
     as_of: datetime | None
     source: tuple[str, ...]
     freshness: Freshness
@@ -168,6 +235,54 @@ class ListTeams:
             bound,
             scope,
             self._clock(),
+        )
+
+
+class GetTeamSquad:
+    def __init__(self, queries: TeamQueries, clock: Clock) -> None:
+        self._queries = queries
+        self._clock = clock
+
+    def execute(self, team_id: int) -> TeamSquad:
+        now = self._clock()
+        season = season_in_progress(now)
+        found = self._queries.squad_sheets(team_id, season)
+        if found is None:
+            raise ResourceNotFound
+        players = []
+        for candidate in found.candidates:
+            current = current_team(candidate.seen, season)
+            if current is None or current.id != team_id:
+                continue  # left for another team
+            mine = next(
+                row
+                for row in candidate.seen
+                if row.team.id == team_id and row.season == season
+            )
+            code = (candidate.position or "").partition("-")[0]
+            players.append(
+                (
+                    candidate.sort_key,
+                    SquadPlayer(
+                        candidate.player,
+                        _POSITIONS.get(code),
+                        candidate.shirt_number,
+                        current.last_sheet_at,
+                        len(mine.statistics),
+                        mine.minutes,
+                    ),
+                )
+            )
+        players.sort(
+            key=lambda row: (_ORDER.index(row[1].position), row[0], row[1].player.id)
+        )
+        return TeamSquad(
+            found.team,
+            season,
+            tuple(player for _, player in players),
+            found.scope.observed_at,
+            found.scope.sources,
+            freshness_of(found.scope, now),
         )
 
 

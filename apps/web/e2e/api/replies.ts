@@ -88,9 +88,25 @@ function team(url: URL, id: number): Reply {
 export const players: Schemas['Player'][] = ['Uno', 'Dos', 'Tres', 'Cuatro'].map((name, index) => ({
   id: index + 1,
   name: `Jugador Inventado ${name}`,
-  teams: [teams[index]],
+  current_team:
+    index === 3 ? null : { ...teams[index], last_sheet_at: '2025-01-11T20:00:00Z' },
+  previous_teams: index === 0 ? [{ ...teams[4], seasons: ['2024', '2023'] }] : [],
   statistics_matches: index === 3 ? 0 : 3,
 }));
+
+function squad(id: number): Reply {
+  const found = teams.find((one) => one.id === id);
+  if (!found) return unknown;
+  const items = players.map((one, index) => ({
+    player: { id: one.id, name: one.name },
+    position: index === 3 ? null : (['goalkeeper', 'defender', 'midfielder'] as const)[index],
+    shirt_number: index === 3 ? null : index + 1,
+    last_sheet_at: '2025-01-11T20:00:00Z',
+    statistics_matches: one.statistics_matches,
+    minutes: index === 3 ? null : 270,
+  }));
+  return ok({ ...META, team: found, season: '2025', items });
+}
 
 /** A plausible grid: independent Poisson goals, with what falls outside it apart. */
 function grid(home: number, away: number) {
@@ -194,9 +210,13 @@ export function answer(url: URL, method: string, body: string): Reply {
   if (kind === 'leagues' && part === '/metrics') return ok(leagueMetrics(url, Number(id)));
   if (kind === 'fixtures') return fixtureReply(Number(id), part, url);
   if (kind === 'teams' && part === '/metrics') return team(url, Number(id));
+  if (kind === 'teams' && part === '/squad') return squad(Number(id));
   if (kind === 'players' && part === '/metrics') {
     const found = players.find((one) => one.id === Number(id));
-    return found ? ok({ ...playerMetrics, ...META, player: { id: found.id, name: found.name } }) : unknown;
+    if (!found) return unknown;
+    const { current_team, previous_teams } = found;
+    const player = { id: found.id, name: found.name };
+    return ok({ ...playerMetrics, ...META, player, current_team, previous_teams });
   }
   if (kind === 'models' && part === '/calibration') return calibrationReply(url, id);
   if (kind === 'jobs') return jobStatus(id);

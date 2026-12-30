@@ -1,11 +1,12 @@
 """Team search from silver and team metrics from gold."""
 
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from decimal import Decimal
 
 from sqlalchemy import Engine, RowMapping, text
 
+from src.adapters.db.player_teams import CHOSEN, seen_with
 from src.adapters.db.query_scope import read_scope
 from src.adapters.db.read_engine import snapshot
 from src.analytics.cohort import METRIC_VERSION
@@ -14,6 +15,8 @@ from src.application.queries.fixtures import Ref
 from src.application.queries.teams import (
     MatchMetrics,
     MetricFilters,
+    SquadCandidate,
+    SquadSheets,
     TeamFilters,
     TeamMatches,
     TeamRow,
@@ -87,6 +90,42 @@ ORDER BY r.kickoff_at, g.fixture_id
 """
 
 
+_OF_SEASON = """
+    :team_id IN (f.home_team_id, f.away_team_id) AND s.label = :season
+"""
+
+_TEAM_NAME = "SELECT name FROM silver.teams WHERE team_id = :team_id"
+
+# Everyone with a sheet for the team in the season, whether or not they are
+# still there. "Sub" says that someone started on the bench, not a position.
+_SQUAD = f"""
+WITH matches AS MATERIALIZED (
+    SELECT f.fixture_id, r.kickoff_at
+    FROM silver.fixtures f
+    JOIN silver.seasons s ON s.season_id = f.season_id
+    JOIN silver.current_fixture_revisions r ON r.fixture_id = f.fixture_id
+    WHERE {_OF_SEASON}
+), chosen AS MATERIALIZED ({CHOSEN}), sheets AS MATERIALIZED (
+    SELECT player_id, fixture_id, snapshot_id, position, shirt_number
+    FROM silver.fixture_lineups
+    WHERE team_id = :team_id
+        AND fixture_id = ANY(ARRAY(SELECT fixture_id FROM matches))
+)
+SELECT p.player_id, p.name, n.normalized_name AS sort_key,
+    (array_agg(l.position ORDER BY m.kickoff_at DESC, m.fixture_id DESC)
+        FILTER (WHERE l.position <> 'Sub'))[1] AS position,
+    (array_agg(l.shirt_number ORDER BY m.kickoff_at DESC, m.fixture_id DESC)
+        FILTER (WHERE l.shirt_number IS NOT NULL))[1] AS shirt_number,
+    array_agg(DISTINCT c.provider) AS providers
+FROM sheets l
+JOIN chosen c USING (snapshot_id)
+JOIN matches m USING (fixture_id)
+JOIN silver.players p ON p.player_id = l.player_id
+JOIN silver.player_names n ON n.player_id = p.player_id AND n.name = p.name
+GROUP BY p.player_id, p.name, n.normalized_name
+"""
+
+
 def number(value: Decimal | None) -> float | None:
     return None if value is None else float(value)
 
@@ -130,9 +169,7 @@ class PostgresTeamQueries:
             "finished": sorted(FINISHED_STATUSES),
         }
         with snapshot(self._engine) as connection:
-            name = connection.execute(
-                text("SELECT name FROM silver.teams WHERE team_id = :team_id"), params
-            ).scalar()
+            name = connection.execute(text(_TEAM_NAME), params).scalar()
             if name is None:
                 return None
             found = connection.execute(text(_METRICS), params).mappings().all()
@@ -142,4 +179,30 @@ class PostgresTeamQueries:
             tuple(_match(row) for row in found),
             scope,
             METRIC_VERSION,
+        )
+
+    def squad_sheets(self, team_id: int, season: str) -> SquadSheets | None:
+        params = {"team_id": team_id, "season": season}
+        with snapshot(self._engine) as connection:
+            name = connection.execute(text(_TEAM_NAME), params).scalar()
+            if name is None:
+                return None
+            found = connection.execute(text(_SQUAD), params).all()
+            seen = seen_with(connection, [row.player_id for row in found])
+            scope = read_scope(connection, _OF_SEASON, params)
+        # A match and its sheet may come from different providers.
+        sources = {*scope.sources, *(p for row in found for p in row.providers)}
+        return SquadSheets(
+            Ref(team_id, name),
+            tuple(
+                SquadCandidate(
+                    Ref(row.player_id, row.name),
+                    row.sort_key,
+                    row.position,
+                    row.shirt_number,
+                    seen.get(row.player_id, ()),
+                )
+                for row in found
+            ),
+            replace(scope, sources=tuple(sorted(sources))),
         )

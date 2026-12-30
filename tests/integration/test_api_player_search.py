@@ -61,6 +61,12 @@ def found(client, search=None, **query):  # noqa: F811
     return walk(client, "/players", **query)
 
 
+def teams(item):
+    # The matches are of 2024 and the clock is of 2025/26: history only.
+    assert item["current_team"] is None
+    return [(team["name"], team["seasons"]) for team in item["previous_teams"]]
+
+
 def names(client, search):  # noqa: F811
     return [item["name"] for item in found(client, search)]
 
@@ -114,16 +120,16 @@ def test_pages_visit_everyone_once_in_order(client, players):  # noqa: F811
 def test_homonyms_teams_and_collected_matches(client, players):  # noqa: F811
     first, second = found(client, "homonimo")
     assert first["id"] == player_id(players, 20) < second["id"]
-    assert [t["name"] for t in first["teams"]] == ["Club 1"]
-    assert [t["name"] for t in second["teams"]] == ["Club 2"]
+    assert teams(first) == [("Club 1", ["2024"])]
+    assert teams(second) == [("Club 2", ["2024"])]
     assert first["statistics_matches"] == second["statistics_matches"] == 1
     # Known only from an injury report: a team, and no statistics to open.
     [hurt] = found(client, "nombre_raro")
     assert hurt["statistics_matches"] == 0
-    assert [t["name"] for t in hurt["teams"]] == ["Club 3"]
+    assert teams(hurt) == [("Club 3", ["2024"])]
     [bench] = found(client, "number40")
     assert bench["statistics_matches"] == 0
-    assert [t["name"] for t in bench["teams"]] == ["Club 1"]
+    assert teams(bench) == [("Club 1", ["2024"])]
     detail_of = get(client, f"/players/{hurt['id']}/metrics")
     assert detail_of["matches"] == 0 and detail_of["availability"] == "empty"
 

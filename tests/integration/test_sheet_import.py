@@ -21,7 +21,9 @@ from src.adapters.db.silver_snapshot_store import PostgresSnapshotStore
 from src.adapters.providers.api_football import LINEUPS_ENDPOINT
 from src.adapters.providers.api_football_details import ApiFootballLineupParser
 from src.application.ports import PayloadSource, RawPayload, RunState
+from src.application.queries.common import utc_now
 from src.application.queries.leagues import CoverageFilters
+from src.application.queries.players import ListPlayers
 from src.application.queries.teams import MetricFilters
 from src.application.transform import TransformPayloads
 from src.config.settings import ROOT, Settings
@@ -424,7 +426,8 @@ def test_each_match_reads_the_detail_of_one_provider(source):
     found = queries.player_matches(bea, MetricFilters(None, None, None))
     assert "eleven_footy" in found.scope.sources
     assert found.fixtures_collected == 3
-    rows, _ = PostgresPlayerQueries(engine).list_players("bea dos", None, 5)
+    players = ListPlayers(PostgresPlayerQueries(engine), utc_now)
+    rows = players.execute("bea dos", None, 5).items
     assert [(r.id, r.statistics_matches) for r in rows] == [(bea, 3)]
     # A sheet of the main provider without statistics hides nothing.
     api_lineups(engine, 20262, (1, (20, "B. Dos")), (3, (30, "Z. Otro")))

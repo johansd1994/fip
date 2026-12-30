@@ -20,6 +20,7 @@ from src.application.jobs import MAX_ATTEMPTS, JobState, JobType
 from src.application.ports import RunState
 from src.application.queries.common import MAX_CURSOR, MAX_ID, FreshnessStatus
 from src.application.queries.match_detail import Availability
+from src.application.queries.teams import Position
 
 
 def _no_nul(value: str) -> str:
@@ -286,13 +287,35 @@ class TeamCollection(Meta):
     next_cursor: str | None
 
 
+class CurrentTeam(Response):
+    id: int
+    name: str
+    last_sheet_at: datetime = Field(
+        description="Inicio del partido de esa última planilla."
+    )
+
+
+class PreviousTeam(Response):
+    id: int
+    name: str
+    seasons: list[str] = Field(description="Temporadas, la más reciente primero.")
+
+
+_CURRENT_TEAM = (
+    "Equipo de su planilla más reciente (titular o suplente) de la temporada en "
+    "curso; null si no tiene ninguna. Un reporte de lesión no lo define."
+)
+_PREVIOUS_TEAMS = (
+    "Otros equipos con los que figura en planillas, estadísticas o reportes de "
+    "lesiones recopilados."
+)
+
+
 class Player(Response):
     id: int
     name: str
-    teams: list[Ref] = Field(
-        description="Equipos con los que figura en alineaciones, estadísticas o "
-        "reportes de lesiones recopilados."
-    )
+    current_team: CurrentTeam | None = Field(description=_CURRENT_TEAM)
+    previous_teams: list[PreviousTeam] = Field(description=_PREVIOUS_TEAMS)
     statistics_matches: int = Field(
         description="Partidos con estadísticas suyas recopiladas."
     )
@@ -684,6 +707,27 @@ class StatSummary(Response):
     per90: Per90 | None = Field(description="Sólo para conteos.")
 
 
+class SquadPlayer(Response):
+    player: Ref
+    position: Position | None = Field(
+        description="De la última planilla que la indica; null si ninguna."
+    )
+    shirt_number: int | None
+    last_sheet_at: datetime
+    statistics_matches: int = Field(
+        description="Partidos de la temporada con este equipo y estadísticas suyas."
+    )
+    minutes: float | None = Field(
+        description="Suma de los minutos conocidos en esos partidos; null sin ninguno."
+    )
+
+
+class TeamSquad(Meta):
+    team: Ref
+    season: str = Field(description="Temporada en curso.")
+    items: list[SquadPlayer]
+
+
 class PlayerCoverage(Response):
     fixtures_collected: int = Field(
         description="Partidos de estos filtros con estadísticas de jugadores."
@@ -692,6 +736,10 @@ class PlayerCoverage(Response):
 
 class PlayerMetrics(Meta):
     player: Ref
+    current_team: CurrentTeam | None = Field(
+        description=f"{_CURRENT_TEAM} No depende de los filtros."
+    )
+    previous_teams: list[PreviousTeam] = Field(description=_PREVIOUS_TEAMS)
     availability: Availability = Field(
         description="not_collected: ningún partido del filtro tiene estadísticas de "
         "jugadores; empty: las hay y este jugador no figura; available: con datos."

@@ -14,6 +14,15 @@ const dateTime = new Intl.DateTimeFormat('es-CO', {
 
 export const formatDateTime = (instant: string) => dateTime.format(new Date(instant));
 
+const day = new Intl.DateTimeFormat('es-CO', {
+  timeZone: ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+export const formatDate = (instant: string) => day.format(new Date(instant));
+
 const clock = new Intl.DateTimeFormat('es-CO', {
   timeZone: ZONE,
   hour: '2-digit',

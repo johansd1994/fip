@@ -1,13 +1,14 @@
 """Player search from silver."""
 
 from collections.abc import Sequence
+from typing import Any
 
 from sqlalchemy import Engine, text
 
+from src.adapters.db.player_teams import SEEN, seen_with
 from src.adapters.db.query_scope import read_scope
 from src.adapters.db.read_engine import snapshot
 from src.application.queries.common import Key, Scope
-from src.application.queries.fixtures import Ref
 from src.application.queries.players import PlayerRow
 
 # The stored keys are normalise_name of every name a player has had, so searching
@@ -18,28 +19,16 @@ _FOUND = """
     WHERE position(:search IN o.normalized_name) > 0
 """
 
-# Events are left out: every match with events has lineups, and the team of an
-# own goal is not necessarily the team of its player.
-_SOURCES = (
-    "silver.preferred_player_statistics",
-    "silver.preferred_fixture_lineups",
-    "silver.current_injury_observations",
-)
-
-
-def _seen(where: str) -> str:
-    return " UNION ".join(
-        f"SELECT player_id, team_id, fixture_id FROM {source} WHERE {where}"
-        for source in _SOURCES
-    )
-
-
-# The matches of the players found, which is what freshness and source describe.
-_SCOPE = f"""
-    f.fixture_id IN (SELECT x.fixture_id FROM ({_seen(
-        f"CAST(:search AS text) IS NULL OR player_id IN ({_FOUND})"
-    )}) x)
+# The matches behind the answer, which is what freshness and source describe:
+# those of the players found, or every one with a sheet, statistics or report.
+# Events are left out: every match with events has lineups.
+_EVERYONE = """
+    f.fixture_id IN (
+        SELECT fixture_id FROM silver.preferred_fixture_detail
+        UNION SELECT fixture_id FROM silver.current_injury_observations)
 """
+
+_OF_THE_FOUND = f"f.fixture_id IN ({SEEN} SELECT fixture_id FROM seen)"
 
 _PLAYERS = f"""
 SELECT p.player_id, p.name, n.normalized_name AS sort_key
@@ -52,20 +41,6 @@ ORDER BY n.normalized_name COLLATE "C", p.player_id
 LIMIT :limit
 """
 
-_TEAMS = f"""
-SELECT DISTINCT s.player_id, t.team_id, t.name
-FROM ({_seen("player_id = ANY(:players)")}) s
-JOIN silver.teams t ON t.team_id = s.team_id
-ORDER BY s.player_id, t.name, t.team_id
-"""
-
-_MATCHES = """
-SELECT player_id, count(DISTINCT fixture_id)
-FROM silver.preferred_player_statistics
-WHERE player_id = ANY(:players)
-GROUP BY player_id
-"""
-
 
 class PostgresPlayerQueries:
     def __init__(self, engine: Engine) -> None:
@@ -74,24 +49,20 @@ class PostgresPlayerQueries:
     def list_players(
         self, search: str | None, after: Key | None, limit: int
     ) -> tuple[Sequence[PlayerRow], Scope]:
-        params = {"search": search}
+        params: dict[str, Any] = {"search": search}
         name, player_id = after or (None, None)
         keyset = {"after_name": name, "after_id": player_id, "limit": limit}
         with snapshot(self._engine) as connection:
             found = connection.execute(text(_PLAYERS), params | keyset).all()
-            players = {"players": [row.player_id for row in found]}
-            teams: dict[int, list[Ref]] = {}
-            for player, team, team_name in connection.execute(text(_TEAMS), players):
-                teams.setdefault(player, []).append(Ref(team, team_name))
-            matches = dict(connection.execute(text(_MATCHES), players).tuples().all())
-            scope = read_scope(connection, _SCOPE, params)
+            seen = seen_with(connection, [row.player_id for row in found])
+            if search is None:
+                scope = read_scope(connection, _EVERYONE, {})
+            else:
+                everyone = list(connection.execute(text(_FOUND), params).scalars())
+                scope = read_scope(connection, _OF_THE_FOUND, {"players": everyone})
         rows = [
             PlayerRow(
-                row.player_id,
-                row.name,
-                row.sort_key,
-                tuple(teams.get(row.player_id, ())),
-                matches.get(row.player_id, 0),
+                row.player_id, row.name, row.sort_key, seen.get(row.player_id, ())
             )
             for row in found
         ]

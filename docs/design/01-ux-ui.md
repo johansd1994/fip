@@ -26,8 +26,8 @@ Spacing 4/8/12/16/24/32 px; radius 10–14 px; cards sin exceso de sombras. Cont
 | /dashboard | Filtros liga/season/date, próximos partidos, tendencias, métricas y actualización | sin cobertura, no hay partidos |
 | /live | Partidos watchlist, timeline eventos, score/minuto, evolución probabilidades, stats | no partidos, cuota agotada, stale, corrected |
 | /predictions | Próximos 7 días por día, filtro de competición, H/D/A, goles esperados, tres marcadores, más de 2,5, procedencia y «Cómo va» ([ml/02](../ml/02-upcoming-predictions.md)) | sin partidos, sin calcular, atrasada, empezado, sin modelo |
-| /teams | comparar equipos, rolling form, radar + tabla de unidades, local/visitante | sample insuficiente |
-| /players | métricas per90/minutos, tendencia, observaciones bajas, comparación | minutos cero, injury unknown |
+| /teams | comparar equipos, rolling form, radar + tabla de unidades, local/visitante, plantilla actual (sin filtros) | sample insuficiente, sin planillas en la temporada |
+| /players | equipo actual y fecha de su última planilla, historial aparte, métricas per90/minutos, tendencia, observaciones bajas, comparación | minutos cero, injury unknown, sin partidos esta temporada |
 | /models | runs, LogLoss/Brier/MAE, calibración, cohort/split, promover (confirmación) | sin runs, job failed, no mejora |
 | /data | runs, cobertura, cuota, mappings pendientes, jobs autorizados | permission unknown, stopped, retry |
 | /graphs | partido/ventana/equipo, passing pitch, centralidad/table, umbral visual, ausencia simulada | grafo histórico sólo, huecos, OOV |

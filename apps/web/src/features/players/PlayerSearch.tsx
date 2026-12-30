@@ -1,13 +1,13 @@
 import { Link, useSearchParams } from 'react-router';
 import { Empty, ErrorState, Loading } from '../../components/states';
 import type { Schemas } from '../../lib/api';
+import { PlayerTeams } from './PlayerTeams';
 import { MIN_SEARCH, usePlayers } from './queries';
 
 function summary(player: Schemas['Player']): string {
   const n = player.statistics_matches;
   return [
     `n.º ${player.id}`,
-    player.teams.map((team) => team.name).join(', ') || 'Sin equipo registrado',
     n ? `Estadísticas en ${n} ${n === 1 ? 'partido' : 'partidos'}` : 'Sin estadísticas recopiladas',
   ].join(' · ');
 }
@@ -42,6 +42,7 @@ export function PlayerResults({ search }: { search: string }) {
                 {player.name}
               </Link>
               <span className="meta">{summary(player)}</span>
+              <PlayerTeams current={player.current_team} previous={player.previous_teams} />
             </li>
           ))}
         </ul>

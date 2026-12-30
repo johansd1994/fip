@@ -8,6 +8,7 @@ import { readFilters } from '../dashboard/filters';
 import { useLeagues } from '../dashboard/queries';
 import { NoPlayer, PlayerDetail } from './PlayerDetail';
 import { PlayerResults } from './PlayerSearch';
+import { CURRENT_TEAM_LIMITS } from './PlayerTeams';
 import { MIN_SEARCH } from './queries';
 
 /** The text box, written to the URL once the typing stops. */
@@ -69,7 +70,7 @@ export function PlayersPage() {
       </label>
       <p className="meta" id="ayuda-busqueda">
         Escribe al menos {MIN_SEARCH} caracteres del nombre; no importan las tildes ni las
-        mayúsculas.
+        mayúsculas. {CURRENT_TEAM_LIMITS}
       </p>
       <PlayerResults search={asked} />
       {player !== null && (
