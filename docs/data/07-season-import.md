@@ -251,6 +251,14 @@ Límites:
 - Si API-Football publica sólo la alineación de un partido ya cargado, se sigue leyendo Open Matchday: primero va quien tiene estadísticas.
 - El partido Rayo Vallecano–Athletic Club del 2026-12-09 trae 19 jugadores de Athletic; se deja como viene.
 
+### Carga de la entrega B2 en la base principal (2026-12-29)
+Autorizada por el usuario. Respaldo restaurado antes en una copia idéntica (47 tablas) y ensayo completo sobre esa copia; la carga dio el mismo informe y los mismos conteos.
+
+- Migración 0017 y unos 4 minutos de carga. La base pasa de 63 a 283 MB.
+- 6.381 jugadores nuevos (9.104 en total), 3.443 partidos con planilla importada y 3 en cuarentena.
+- Todos los partidos terminados de 2026/27 tienen planilla. Ningún jugador repetido en un partido.
+- Sólo cambiaron las tablas de jugadores, planillas, estadísticas de jugadores y registro de la carga. Partidos, resultados, equipos, métricas, features y predicciones quedaron idénticos.
+
 ## Pruebas
 - Lectores con archivos sintéticos: columnas faltantes, vacíos, prórroga, penales, partido suspendido y archivo alterado.
 - Emparejamiento: homónimos, cambio de club a mitad de temporada, partido aplazado y dos cruces iguales en una copa.

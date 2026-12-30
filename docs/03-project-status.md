@@ -50,7 +50,7 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 - [x] Aprobar el diseño de S09 (2026-12-27).
 - [x] Autorizar la medición real de S09 (2026-12-28, hasta 12 solicitudes; 3 usadas). Falta observar partidos en vivo.
 - [x] Aprobar el [ADR 013](adr/013-season-datasets.md) y el [diseño de importación](data/07-season-import.md) de 2025/26, 2026/27 y jugadores (aprobados el 2026-12-28).
-- [x] Importación, entrega A: migración 0015 y partidos de 2025/26 y 2026/27 en la base principal (2026-12-29, autorizadas), con respaldo restaurado y ensayo previos. Faltan las entregas B1 a B3 (jugadores), D (pantallas) y E (apertura de 2025/26). De B2, el equipo actual y las plantillas están implementados y probados en una copia (pendientes de revisión); la base principal no tiene los jugadores cargados.
+- [x] Importación, entrega A: migración 0015 y partidos de 2025/26 y 2026/27 en la base principal (2026-12-29, autorizadas), con respaldo restaurado y ensayo previos. Entregas B1 y B2 hechas y cargadas en la base principal (2026-12-29, autorizadas): jugadores y planillas de 2025/26 y 2026/27, equipo actual y plantillas. Faltan B3 (jugadores de 2022/23 a 2024/25 y eventos), D (pantallas), E (apertura de 2025/26) y F (jugadores en los modelos).
 - [x] Importación, entrega C1: 326 resultados de 2026/27 con Open Matchday en la base principal (2026-12-29, autorizada), con respaldo restaurado y ensayo previos.
 - [x] [Predicción de próximos partidos](ml/02-upcoming-predictions.md): diseño aprobado; migración 0016 y primeras 51 predicciones en la base principal (2026-12-29, autorizadas), con respaldo restaurado previo; página Predicciones implementada, pendiente de aceptación.
 - [ ] Medir en S09 latencia en vivo y anticipación de lesiones.

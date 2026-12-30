@@ -116,9 +116,12 @@ Requiere la migración 0016 (respaldo antes de aplicarla a una base con datos) y
 ```bash
 uv run python -m src.pipelines.datasets.cli refresh
 uv run python -m src.pipelines.datasets.cli import-results --apply
+uv run python -m src.pipelines.datasets.cli import-players --apply
 uv run python -m src.pipelines.transformation.cli metrics
 uv run python -m src.pipelines.models.cli upcoming --write
 ```
+
+`import-players` actualiza planillas y equipo actual; las predicciones no usan esos datos.
 
 Sin `--write`, `upcoming` sólo muestra el resultado; conviene mirarlo antes. Cada línea tiene la hora de Bogotá, los equipos, las probabilidades del campeón (local/empate/visitante), los goles esperados y tres marcadores de M3 y los avisos; al final, los partidos omitidos y el motivo (`already_started`, `not_scheduled`, `has_result`, `not_regular_season`, `rescheduled`, `not_in_fit_data`).
 
