@@ -54,14 +54,40 @@ def csv_bytes(rows, columns=COLUMNS):
 
 
 PLAYERS_URL = BASE.replace("results_2627", "players_2627")
+PLAYER_COLUMNS = (
+    "gw,date,home,away,team,side,player_id,name,position,starter,minutes,goals,"
+    "assists,shots,sot,fouls_committed,fouls_suffered,yellow,red,own_goals,saves,"
+    "goals_conceded,shots_faced,xg"
+).split(",")
 
 
-def config_text(players=False):
+def appearance(home, away, day, side, player_id, name, **values):
+    """`team` is spelled another way, as the source does; it is never read."""
+    return {
+        "gw": 1,
+        "date": day,
+        "home": home,
+        "away": away,
+        "team": f"{home if side == 'H' else away} FC",
+        "side": side,
+        "player_id": player_id,
+        "name": name,
+        "position": "CM",
+        "starter": 1,
+        **dict.fromkeys(PLAYER_COLUMNS[10:23], 0),
+        "minutes": 90,
+        "shots": 1,
+        "xg": "0.4",
+    } | values
+
+
+def config_text(players=False, aliases=None):
     folders = ", ".join(f"{name}: {league}" for name, league in FOLDERS.items())
     return (
         f"open_matchday: {{url: '{BASE}', latest: '{LATEST}', season: 2026, "
         f"folders: {{{folders}}}"
         + (f", players: '{PLAYERS_URL}'" if players else "")
+        + (f", aliases: {aliases}" if aliases else "")
         + "}\n"
     )
 

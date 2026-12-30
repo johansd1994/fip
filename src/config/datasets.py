@@ -1,7 +1,7 @@
 """Load the pinned season datasets from configs/datasets.yaml."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +53,8 @@ class DailyDataset:
     season: int
     folders: dict[str, int]  # folder of the source to API-Football league id
     players_template: str | None = None
+    # Reviewed: by league id, a team spelling to the one the results are linked by.
+    aliases: dict[int, dict[str, str]] = field(default_factory=dict)
 
     def url(self, commit: str, folder: str) -> str:
         return self.url_template.format(commit=commit, folder=folder)
@@ -104,6 +106,10 @@ def _daily(entry: dict[str, Any]) -> DailyDataset:
         int(entry["season"]),
         folders,
         entry.get("players"),
+        {
+            int(league): {str(k): str(v) for k, v in names.items()}
+            for league, names in entry.get("aliases", {}).items()
+        },
     )
 
 

@@ -113,6 +113,70 @@ def read_results(path: Path) -> list[dict[str, Any]]:
         raise DatasetError(f"{path.name} no se puede leer") from None
 
 
+# Source column of the player files to the code API-Football's statistics use.
+# shots_faced is zero in every row, so it is not collected; xG is not ours.
+PLAYER_STATS = {
+    "minutes": "games.minutes",
+    "goals": "goals.total",
+    "assists": "goals.assists",
+    "own_goals": "goals.own",
+    "shots": "shots.total",
+    "sot": "shots.on",
+    "fouls_committed": "fouls.committed",
+    "fouls_suffered": "fouls.drawn",
+    "yellow": "cards.yellow",
+    "red": "cards.red",
+    "saves": "goals.saves",
+    "goals_conceded": "goals.conceded",
+}
+# `team` is not read: it spells the club differently from `home` and `away`.
+_WHO = ("date", "home", "away", "side", "player_id", "name", "position", "starter")
+
+
+def _appearance(raw: Mapping[str, str]) -> dict[str, Any]:
+    """ValueError names the field. A blank number is unknown."""
+    row: dict[str, Any] = {c: (raw[c] or "").strip() for c in (*_WHO, *PLAYER_STATS)}
+    for field in ("home", "away", "name"):
+        if not 0 < len(row[field]) <= _LONGEST_NAME:
+            raise ValueError(field)
+    if row["home"] == row["away"] or row["side"] not in ("H", "A"):
+        raise ValueError("away, side")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", row["date"]):
+        raise ValueError("date")
+    date.fromisoformat(row["date"])
+    if not re.fullmatch(r"\d{1,12}", row["player_id"]):
+        raise ValueError("player_id")
+    if len(row["position"]) > 10 or row["starter"] not in ("0", "1"):
+        raise ValueError("position, starter")
+    for field in PLAYER_STATS:
+        if not re.fullmatch(r"\d{0,3}", row[field]):
+            raise ValueError(field)
+        row[field] = int(row[field]) if row[field] else None
+    return row
+
+
+def read_appearances(path: Path) -> list[dict[str, Any]]:
+    """Who played. The files never list unused substitutes."""
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(stream)
+            found = reader.fieldnames or ()
+            missing = [c for c in (*_WHO, *PLAYER_STATS) if c not in found]
+            if missing:
+                raise DatasetError(
+                    f"{path.name}: faltan columnas: {', '.join(missing)}"
+                )
+            rows = []
+            for line, raw in enumerate(reader, start=2):
+                try:
+                    rows.append(_appearance(raw))
+                except ValueError as error:
+                    raise DatasetError(f"{path.name}, línea {line}: {error}") from None
+            return rows
+    except (OSError, UnicodeDecodeError, csv.Error):
+        raise DatasetError(f"{path.name} no se puede leer") from None
+
+
 class OpenMatchdayParser:
     """RowParserPort. Change the version whenever the output can change."""
 

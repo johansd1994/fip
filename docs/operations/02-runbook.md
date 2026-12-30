@@ -85,11 +85,13 @@ Sólo termina partidos ya guardados: antes publica los calendarios pendientes. U
 
 ### Jugadores y planillas (entrega B2)
 
-Requiere la migración 0017 y los partidos ya importados (`import` e `import-results`). `refresh` baja y fija también los archivos de jugadores de Open Matchday, que todavía no se importan.
+Requiere la migración 0017 y los partidos ya importados (`import` e `import-results`). Para los jugadores de Open Matchday requiere además una descarga de `refresh` y los nombres de equipo vinculados por `import-results --apply`; sin ninguna descarga completa, avisa y carga sólo 11footy, y con un archivo alterado no carga nada.
 
 ```bash
 uv run alembic upgrade head
 uv run python -m src.pipelines.datasets.cli download
+uv run python -m src.pipelines.datasets.cli refresh
+uv run python -m src.pipelines.datasets.cli import-results --apply
 uv run python -m src.pipelines.datasets.cli import-players          # simulación: no escribe
 uv run python -m src.pipelines.datasets.cli import-players --apply
 ```
@@ -103,7 +105,9 @@ uv run python -m src.pipelines.datasets.cli unlink-player --player-id 123       
 uv run python -m src.pipelines.datasets.cli unlink-player --player-id 123 --apply
 ```
 
-Las filas y los ID de 11footy pasan a un jugador nuevo y el vínculo queda registrado como `manual_unlink`, así que la siguiente importación no lo rehace. El downgrade de 0017 se niega mientras haya planillas importadas.
+Las líneas «(Open Matchday; N de otra fuente)» cuentan los partidos que completa esa fuente y los N que no toca. Si aparece «Nombres de equipo sin vincular», sus partidos quedan en cuarentena (`DQ_TEAM`): comprueba en el archivo de resultados que la grafía es del mismo club, añádela en `open_matchday.aliases` de `configs/datasets.yaml` y repite.
+
+Las filas y los ID de 11footy y Open Matchday pasan a un jugador nuevo (si el jugador no es de API-Football, sólo los de Open Matchday) y el vínculo queda registrado como `manual_unlink`, así que la siguiente importación no lo rehace. El downgrade de 0017 se niega mientras haya planillas importadas.
 
 ## Predicción de próximos partidos (ml/02)
 

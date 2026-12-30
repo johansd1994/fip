@@ -180,7 +180,7 @@ Con respaldo restaurado y comparado antes: 326 resultados nuevos, 644 ya iguales
 ### Ensayo de la entrega B2, datos (2026-12-29)
 `import-players` en una copia nueva de la base principal (`football_players_rehearsal_test`), con los archivos fijados de 11footy. La base principal no se cargó.
 
-Alcance de esta parte: sólo 11footy. Los jugadores de Open Matchday quedan para una entrega aparte, para no superar el tamaño de revisión; `refresh` ya baja y fija sus archivos. El equipo actual y las pantallas tampoco están incluidos.
+Alcance de esta parte: sólo 11footy. Open Matchday se ensayó después (sección siguiente). El equipo actual y las pantallas no están incluidos.
 
 | Medida | Resultado |
 |---|---|
@@ -208,6 +208,42 @@ Nombres y cobertura:
 - Un jugador vinculado cuyo nombre guardado lleva inicial se muestra con el nombre completo de 11footy; se puede buscar por los dos y `unlink-player` lo revierte. También cambia en las respuestas de 2022-2024.
 - Los 7 partidos que no cuadran se dejan como los trae la fuente; el comando informa cuántos son.
 - Sólo quienes jugaron tienen estadísticas. En las copas europeas 11footy trae suplentes que entraron sin fila de estadística: quedan sin datos, no en cero.
+
+### Ensayo de la entrega B2, Open Matchday (2026-12-29)
+`import-players` con los archivos del commit `1ff0131` en una copia nueva de la base principal (`football_om_reh_test`, migrada a 0017), que carga 11footy y Open Matchday en la misma transacción. También se ensayó sobre la copia que ya tenía 11footy. La base principal no se cargó.
+
+Reglas:
+- Sólo entra un partido que no tenga planilla ni estadísticas de API-Football o 11footy. Si 11footy lo cubre después, se lee 11footy.
+- El equipo de cada fila sale de `side` con `home` y `away`, que usan la grafía de los resultados. La columna `team` usa otra grafía y no se lee.
+- Ocho grafías de copas europeas sin vínculo están revisadas en `open_matchday.aliases`, cada una con una fila repetida de resultados (misma fecha, marcador y rival).
+- El cruce con el partido guardado es el de `import-results`. Los archivos no traen marcador: los goles se cuentan contra el guardado.
+- Un jugador se une a uno de 11footy por nombre completo en el mismo equipo en 2026/27, con un único candidato que nadie más reclama. Un homónimo dudoso, también de 2025/26 en ese equipo, abre una revisión sin unir.
+- No se importan xG ni `shots_faced` (0 en todas las filas). Las paradas sólo se guardan para porteros o si no son 0; los goles encajados, para todos, como en 11footy.
+
+| Medida | Resultado |
+|---|---|
+| Partidos con planilla de Open Matchday | 327 (del 2026-11-20 al 2026-12-27, más uno de Serie A del 2026-09-06 que 11footy tiene en cuarentena) |
+| Partidos de sus archivos que quedan con otra fuente | 643 de 970 |
+| Partidos terminados de 2026/27 sin planilla | 0 |
+| Jugadores vinculados a 11footy | 2.738 |
+| Jugadores nuevos | 44; 9 con revisión abierta |
+| Jugadores de Open Matchday vinculados con revisión de jugador abierta | 16 (revisiones anteriores de 11footy) |
+| Cuarentena y nombres de equipo sin vincular | 0 |
+| Goles que no cuadran | 0 |
+| Equipos-partido sin ningún tiro ni falta | 0 |
+| Jugadores dos veces en un partido, en dos equipos o partidos con dos proveedores | 0 |
+| Partidos, revisiones, equipos, features, métricas y predicciones | Idénticos a los de antes |
+| Segunda importación | Ningún cambio en ninguna tabla |
+| Tiempo | Alrededor de 1,5 minutos la carga completa; 40 segundos la repetición |
+
+Se leyó una muestra de 40 uniones (`artifacts/player_links/`, ignorada por Git). Los nombres de ambas fuentes coinciden en todas y no se vio ninguna errónea; esto no prueba que sean la misma persona.
+
+Límites:
+- Con una descarga nueva, sólo se guarda el partido cuyas filas cambiaron.
+- De los 44 nuevos, 9 tienen un homónimo en su equipo y son duplicados probables o dudosos; Pedrinho (Shakhtar) queda como un tercer ID.
+- Quien debute en Open Matchday y aparezca después en una versión nueva de 11footy tendrá dos fichas, sin revisión automática.
+- Si API-Football publica sólo la alineación de un partido ya cargado, se sigue leyendo Open Matchday: primero va quien tiene estadísticas.
+- El partido Rayo Vallecano–Athletic Club del 2026-12-09 trae 19 jugadores de Athletic; se deja como viene.
 
 ## Pruebas
 - Lectores con archivos sintéticos: columnas faltantes, vacíos, prórroga, penales, partido suspendido y archivo alterado.

@@ -1,4 +1,4 @@
-"""What makes a team sheet acceptable."""
+"""What makes a team sheet acceptable, and linking a source known by names."""
 
 import pytest
 
@@ -10,6 +10,7 @@ from src.domain.sheets import (
     check_sheet,
     drop_uncollected,
     goals_agree,
+    link_by_name,
 )
 
 
@@ -83,3 +84,24 @@ def test_counts_of_a_team_nobody_collected_are_unknown():
 def test_goals_are_compared_only_where_both_teams_have_them(home, away, expected):
     found = sheet(counted("1", **home), counted("2", "a", **away), score=(1, 0))
     assert goals_agree(found) is expected
+
+
+def test_names_link_within_a_team_one_to_one_only():
+    squads = {
+        10: {7: "Ána Perez-Lima", 8: "Bo Dos", 9: "Bo Dos", 4: "Di Cuatro"},
+        11: {5: "Cy Tres"},
+    }
+    unknown = {
+        "a": ("Ana Perez Lima", {10}),
+        "b": ("Bo Dos", {10}),  # two candidates
+        "c": ("Cy Tres", {10}),  # another team
+        "d": ("Cy Tres", {11}),  # claimed twice
+        "e": ("Cy Tres", {11}),
+        "f": ("Di Cuatro", {10}),  # already named by this source
+        "g": ("Eli Antes", {10}),  # only in another season
+    }
+
+    linked, doubtful = link_by_name(unknown, squads, {4}, {10: {3: "Eli Antes"}})
+
+    assert linked == {"a": 7}
+    assert doubtful == {"b": (8, 9), "d": (5,), "e": (5,), "f": (4,), "g": (3,)}

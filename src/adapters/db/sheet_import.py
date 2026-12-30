@@ -1,6 +1,7 @@
-"""Players, team sheets and player statistics of 11footy, all or nothing.
+"""Players, team sheets and player statistics of 11footy and Open Matchday, all
+or nothing.
 
-One bronze payload per match. A sheet is published once per payload;
+One bronze payload per match and source. A sheet is published once per payload;
 a refused one is quarantined and judged again on the next import.
 """
 
@@ -8,7 +9,7 @@ import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -18,8 +19,10 @@ from src.adapters.db.dataset_import import Matches, _SameTransaction
 from src.adapters.db.raw_payload_store import PostgresRawPayloadStore, canonical_json
 from src.adapters.db.silver_common import SILVER_LOCK_KEY, execute_many, known_ids
 from src.adapters.db.silver_links import EntityLink, link_entities
+from src.adapters.db.silver_results import only_fixture, season_fixtures, team_key
 from src.adapters.db.silver_snapshot_store import PostgresSnapshotStore
 from src.adapters.providers.eleven_footy import to_fixture
+from src.adapters.providers.open_matchday import PLAYER_STATS
 from src.application.ports import (
     PayloadSource,
     RawPayload,
@@ -31,7 +34,13 @@ from src.domain.fixtures import InvalidFixture, normalise_name
 from src.domain.match_detail import SnapshotKind
 from src.domain.player_links import Decision, Reason
 from src.domain.players import is_abbreviated
-from src.domain.providers import API_FOOTBALL, ELEVEN_FOOTY, priority_rank
+from src.domain.providers import (
+    API_FOOTBALL,
+    ELEVEN_FOOTY,
+    OPEN_MATCHDAY,
+    higher_than,
+    priority_rank,
+)
 from src.domain.sheets import (
     SheetPlayer,
     SourceSheet,
@@ -39,6 +48,7 @@ from src.domain.sheets import (
     check_sheet,
     drop_uncollected,
     goals_agree,
+    link_by_name,
 )
 
 SEASONS = ("2025", "2026")  # 2022 to 2024 are another delivery
@@ -94,12 +104,22 @@ class FootyData:
     release: str
 
 
+@dataclass(frozen=True)
+class MatchdayData:
+    appearances: Mapping[int, list[dict[str, Any]]]  # by API-Football league id
+    season: int
+    release: str  # commit
+    aliases: Mapping[int, Mapping[str, str]]  # reviewed team spellings, by league
+
+
 @dataclass
 class Tally:
-    """One competition and season."""
+    """One competition, season and provider."""
 
     matches: int = 0
-    linked: set[int] = field(default_factory=set)  # stored API-Football players
+    covered: int = 0  # left to a higher provider
+    # Players of a higher source: API-Football's for 11footy, 11footy's otherwise.
+    linked: set[int] = field(default_factory=set)
     new: set[int] = field(default_factory=set)
     doubtful: set[int] = field(default_factory=set)
     statistics: int = 0
@@ -109,10 +129,11 @@ class Tally:
 
 @dataclass(frozen=True)
 class SheetReport:
-    tallies: dict[tuple[str, str], Tally]  # by competition and season
+    tallies: dict[tuple[str, str, str], Tally]  # competition, season, provider
     links: int  # stored players linked in this run
     created: int
     reviews: int
+    unlinked: list[str]  # Open Matchday team names, as league id:name
 
 
 @dataclass(frozen=True)
@@ -130,8 +151,9 @@ class _Fixture:
 
 @dataclass
 class _Match:
-    """One match of the source, judged."""
+    """One match of one source, judged."""
 
+    provider: str
     params: dict[str, int | str]
     response: list[Any]
     fixture: _Fixture | None = None
@@ -140,10 +162,7 @@ class _Match:
     error: InvalidFixture | None = None
     competition: str = ""
     payload_id: UUID | None = None
-
-    @property
-    def accepted(self) -> bool:
-        return self.error is None
+    covered: bool = False  # a higher provider has its detail: nothing is written
 
 
 _FIXTURES = """
@@ -225,6 +244,7 @@ def _eleven_matches(
             for p in footy.sheets[match_id]
         ]
         found = _Match(
+            ELEVEN_FOOTY,
             {
                 "fixture": str(match_id),
                 "competition": code,
@@ -282,6 +302,102 @@ def _eleven_sheet(
     )
 
 
+def _matchday_player(row: Mapping[str, Any]) -> SheetPlayer:
+    keeper = row["position"] == "G" or bool(row["saves"])
+    return SheetPlayer(
+        row["player_id"],
+        row["home" if row["side"] == "H" else "away"],
+        row["name"],
+        row["starter"] == "1",
+        None if row["position"] in ("", "SUB") else row["position"],
+        None,
+        None,
+        True,
+        {
+            code: row[column]
+            for column, code in PLAYER_STATS.items()
+            # Outfield players carry a zero of saves: not a count of theirs.
+            if row[column] is not None and (keeper or column != "saves")
+        },
+    )
+
+
+def _matchday_matches(
+    connection: Connection, matchday: MatchdayData, fixtures: Mapping[int, _Fixture]
+) -> tuple[list[_Match], list[str]]:
+    """Every match of the player files and the team names that are not linked."""
+    covered = set(
+        connection.execute(
+            text(
+                "SELECT fixture_id FROM silver.snapshots "
+                "WHERE kind IN ('lineups', 'players') AND provider = ANY(:providers)"
+            ),
+            {"providers": list(higher_than(OPEN_MATCHDAY))},
+        ).scalars()
+    )
+    matches: list[_Match] = []
+    unlinked: list[str] = []
+    for league, rows in matchday.appearances.items():
+        aliases = matchday.aliases.get(league, {})
+        keys = {
+            name: team_key(league, aliases.get(name, name))
+            for row in rows
+            for name in (row["home"], row["away"])
+        }
+        # The links import-results made, by competition.
+        known = known_ids(connection, "team", OPEN_MATCHDAY, list(keys.values()))
+        teams = {name: known[key] for name, key in keys.items() if key in known}
+        unlinked += sorted(team_key(league, name) for name in keys.keys() - teams)
+        crossings: dict[tuple[int, int], list[dict[str, Any]]] = defaultdict(list)
+        for stored in season_fixtures(connection, league, str(matchday.season)):
+            crossings[stored["home_team_id"], stored["away_team_id"]].append(stored)
+        grouped: dict[tuple[str, str, str], list] = defaultdict(list)
+        for row in rows:
+            grouped[row["date"], row["home"], row["away"]].append(row)
+        for (day, home, away), players in sorted(grouped.items()):
+            pair = teams.get(home, 0), teams.get(away, 0)
+            one = only_fixture(crossings.get(pair, []), date.fromisoformat(day))
+            fixture = fixtures[one["fixture_id"]] if one else None
+            matches.append(
+                _Match(
+                    OPEN_MATCHDAY,
+                    {
+                        "fixture": f"{league}:{day}:{home}:{away}",
+                        "season": matchday.season,
+                        "release": matchday.release,
+                    },
+                    players,
+                    fixture,
+                    teams={n: teams[n] for n in (home, away) if n in teams},
+                    competition=str(league),
+                    covered=fixture is not None and fixture.fixture_id in covered,
+                )
+            )
+    # Two spellings of one match would be two sheets of it.
+    rows_of = Counter(m.fixture.fixture_id for m in matches if m.fixture)
+    for match in matches:
+        home, away = match.response[0]["home"], match.response[0]["away"]
+        try:
+            if len(match.teams) != 2:
+                raise InvalidFixture("DQ_TEAM", "a team name is not linked")
+            if match.fixture is None:
+                raise InvalidFixture("DQ_FIXTURE_MATCH", "not exactly one fixture")
+            if rows_of[match.fixture.fixture_id] > 1:
+                raise InvalidFixture("DQ_DUPLICATE", "the match is listed twice")
+            result = match.fixture.result
+            # The player files give no score: goals are counted against ours.
+            score = (
+                (result.ft_home or 0) + (result.et_home or 0),
+                (result.ft_away or 0) + (result.et_away or 0),
+            )
+            players = drop_uncollected(tuple(map(_matchday_player, match.response)))
+            identity = str(match.params["fixture"])
+            _judge(match, SourceSheet(identity, home, away, score, players))
+        except InvalidFixture as error:
+            match.error = error
+    return matches, unlinked
+
+
 class _Bronze:
     """One payload per match, stored only when its content changed."""
 
@@ -290,28 +406,24 @@ class _Bronze:
         self._observed_at = observed_at
         bound: Any = _SameTransaction(connection)
         self.raw = PostgresRawPayloadStore(bound)
-        self.run_id: UUID | None = None
-        self.stored = 0
+        self.runs: dict[str, tuple[UUID, int]] = {}  # run and payloads stored
 
-    def start(self) -> UUID:
-        if self.run_id is None:
-            self.run_id = self.raw.start_run(ELEVEN_FOOTY, _COMMAND)
-        return self.run_id
-
-    def save(self, matches: Sequence[_Match]) -> None:
-        latest = self._latest()
+    def save(self, provider: str, matches: Sequence[_Match]) -> None:
+        latest = self._latest(provider)
         changed = []
         for match in matches:
             content = canonical_json(match.response).encode()
-            stored = latest.get(canonical_json(match.params), (None,))[0]
+            stored = latest.get(self._key(provider, match.params), (None,))[0]
             if stored != hashlib.sha256(content).hexdigest():
                 changed.append(match)
         if changed:
+            run_id = self.raw.start_run(provider, _COMMAND)
+            self.runs[provider] = run_id, len(changed)
             self.raw.save_all(
-                self.start(),
+                run_id,
                 [
                     RawPayload(
-                        ELEVEN_FOOTY,
+                        provider,
                         ENDPOINT,
                         match.params,
                         self._observed_at,
@@ -322,23 +434,28 @@ class _Bronze:
                     for match in changed
                 ],
             )
-            self.stored = len(changed)
-            latest = self._latest()
+            latest = self._latest(provider)
         for match in matches:
-            match.payload_id = latest[canonical_json(match.params)][1]
+            match.payload_id = latest[self._key(provider, match.params)][1]
 
-    def _latest(self) -> dict[str, tuple[str, UUID]]:
+    @staticmethod
+    def _key(provider: str, params: Mapping[str, Any]) -> str:
+        # Open Matchday has a new commit every day: only new content is stored.
+        if provider == OPEN_MATCHDAY:
+            params = {k: v for k, v in params.items() if k != "release"}
+        return canonical_json(params)
+
+    def _latest(self, provider: str) -> dict[str, tuple[str, UUID]]:
         found = self._connection.execute(
             text(
-                "SELECT DISTINCT ON (canonical_params) canonical_params, sha256, "
-                "payload_id FROM bronze.raw_payloads "
+                "SELECT canonical_params, sha256, payload_id FROM bronze.raw_payloads "
                 "WHERE provider = :provider AND endpoint = :endpoint "
-                "ORDER BY canonical_params, observed_at DESC"
+                "ORDER BY observed_at"
             ),
-            {"provider": ELEVEN_FOOTY, "endpoint": ENDPOINT},
+            {"provider": provider, "endpoint": ENDPOINT},
         )
         return {
-            canonical_json(params): (sha256, payload_id)
+            self._key(provider, params): (sha256, payload_id)
             for params, sha256, payload_id in found
         }
 
@@ -382,6 +499,7 @@ class _SheetStore(PostgresSnapshotStore):
     def publish_names(
         self,
         connection: Connection,
+        provider: str,
         observed_at: datetime,
         matches: Sequence[_Match],
     ) -> tuple[dict[str, int], int]:
@@ -395,7 +513,7 @@ class _SheetStore(PostgresSnapshotStore):
                 key = player.external_id, player.name
                 sightings[key] = max(sightings.get(key, kickoff), kickoff)
         externals = list({external for external, _ in sightings})
-        ids = known_ids(connection, "player", ELEVEN_FOOTY, externals)
+        ids = known_ids(connection, "player", provider, externals)
         stored = set(
             connection.execute(
                 text(
@@ -403,7 +521,7 @@ class _SheetStore(PostgresSnapshotStore):
                     "JOIN silver.player_names n USING (player_id) "
                     "WHERE e.provider = :provider"
                 ),
-                {"provider": ELEVEN_FOOTY},
+                {"provider": provider},
             ).tuples()
         )
         # A name already on record is left as it was: a repeat changes nothing.
@@ -411,7 +529,7 @@ class _SheetStore(PostgresSnapshotStore):
         if not new:
             return ids, 0
         added, created = self._publish_names(
-            connection, "player", ELEVEN_FOOTY, observed_at, new
+            connection, "player", provider, observed_at, new
         )
         return ids | added, created
 
@@ -463,11 +581,11 @@ class _SheetStore(PostgresSnapshotStore):
             (SnapshotKind.LINEUPS, lineups),
             (SnapshotKind.PLAYERS, statistics),
         ):
-            version = f"{ELEVEN_FOOTY}-{kind.value}-1"
+            version = f"{match.provider}-{kind.value}-1"
             if records and (match.payload_id, version) not in published:
                 self._publish_snapshot(
                     connection,
-                    ELEVEN_FOOTY,
+                    match.provider,
                     version,
                     payload,
                     kind,
@@ -478,23 +596,30 @@ class _SheetStore(PostgresSnapshotStore):
                 added.add(kind)
         return added
 
-    def quarantine(self, connection: Connection, matches: Sequence[_Match]) -> None:
-        version = f"{ELEVEN_FOOTY}-sheets-1"
-        # What an earlier payload of the match left is judged by the new one.
+    def settle(
+        self, connection: Connection, provider: str, matches: Sequence[_Match]
+    ) -> None:
+        """Closes what earlier payloads of these matches left: the new one, or
+        the higher source that covers the match, takes their place."""
         connection.execute(
             text(
                 "UPDATE bronze.quarantine q SET resolved_at = clock_timestamp() "
                 "FROM bronze.raw_payloads p WHERE p.payload_id = q.payload_id "
                 "AND q.resolved_at IS NULL AND q.parser_version = :version "
                 "AND p.canonical_params->>'fixture' = ANY(:fixtures) "
-                "AND q.payload_id <> ALL(:payloads)"
+                "AND q.payload_id <> ALL(CAST(:payloads AS uuid[]))"
             ),
             {
-                "version": version,
+                "version": f"{provider}-sheets-1",
                 "fixtures": [str(m.params["fixture"]) for m in matches],
-                "payloads": [m.payload_id for m in matches],
+                "payloads": [m.payload_id for m in matches if m.payload_id],
             },
         )
+
+    def quarantine(
+        self, connection: Connection, provider: str, matches: Sequence[_Match]
+    ) -> None:
+        self.settle(connection, provider, matches)
         unresolved = set(
             connection.execute(
                 text(
@@ -514,7 +639,7 @@ class _SheetStore(PostgresSnapshotStore):
                 else [RejectedRow(None, error.rule_id, error.reason)]
             )
             payload = StoredPayload(match.payload_id, datetime.now(UTC), {}, 1, None)
-            self._quarantine(connection, version, payload, rejected)
+            self._quarantine(connection, f"{provider}-sheets-1", payload, rejected)
 
     def quality(
         self, connection: Connection, run_id: UUID, matches: Sequence[_Match]
@@ -529,10 +654,10 @@ class _SheetStore(PostgresSnapshotStore):
         self._record_quality(connection, run_id, parser, batch, rejected)
 
     def coverage(
-        self, connection: Connection, added: set[tuple[int, SnapshotKind]]
+        self, connection: Connection, added: set[tuple[str, int, SnapshotKind]]
     ) -> None:
-        for season_id, kind in sorted(added):
-            self._publish_coverage(connection, ELEVEN_FOOTY, season_id, kind)
+        for provider, season_id, kind in sorted(added):
+            self._publish_coverage(connection, provider, season_id, kind)
 
 
 def _link_stored(connection: Connection, decisions: Sequence[Decision]) -> int:
@@ -623,6 +748,63 @@ def _rename(connection: Connection, players: Sequence[int]) -> None:
     )
 
 
+def _link_matchday(
+    connection: Connection,
+    matches: Sequence[_Match],
+    eleven: Sequence[_Match],
+    ids: Mapping[str, int],
+    season: str,
+) -> dict[str, tuple[int, ...]]:
+    """Links by full name to the 11footy sheets of the same team and season.
+    Returns the namesakes of the players left apart."""
+    # Every player of the files counts for one to one, covered matches included.
+    seen: dict[str, tuple[str, set[int]]] = {}
+    written: set[str] = set()
+    for match in matches:
+        for row in match.response:
+            team = match.teams.get(row["home" if row["side"] == "H" else "away"])
+            if team is not None:
+                seen.setdefault(row["player_id"], (row["name"], set()))[1].add(team)
+        if match.sheet and not match.covered:
+            written.update(p.external_id for p in match.sheet.players)
+    known = known_ids(connection, "player", OPEN_MATCHDAY, list(seen))
+    taken = set(
+        connection.execute(
+            text(
+                "SELECT player_id FROM silver.player_external_ids "
+                "WHERE provider = :provider"
+            ),
+            {"provider": OPEN_MATCHDAY},
+        ).scalars()
+    )
+    squads: dict[int, dict[int, str]] = defaultdict(dict)  # of this season
+    earlier: dict[int, dict[int, str]] = defaultdict(dict)
+    for match in eleven:
+        if match.sheet:
+            of = squads if str(match.params["season"]) == season else earlier
+            for player in match.sheet.players:
+                team = match.teams[player.team_external_id]
+                of[team][ids[player.external_id]] = player.name
+    unknown = {key: value for key, value in seen.items() if key not in known}
+    linked, doubtful = link_by_name(unknown, squads, taken, earlier)
+    link_entities(
+        connection,
+        OPEN_MATCHDAY,
+        [
+            EntityLink(
+                "player",
+                key,
+                player_id,
+                "full_name",
+                {"team_ids": sorted(unknown[key][1]), "season": season},
+            )
+            for key, player_id in linked.items()
+            if key in written
+        ],
+    )
+    return {k: v for k, v in doubtful.items() if k in written}
+
+
 def _open_reviews(
     connection: Connection,
     pairs: Sequence[tuple[int, int, str, UUID]],  # two players, name, payload
@@ -655,7 +837,7 @@ def _open_reviews(
 
 
 def _sightings(
-    matches: Sequence[_Match], ids: Mapping[str, int]
+    matches: Sequence[_Match], ids: Mapping[str, Mapping[str, int]]
 ) -> dict[int, tuple[str, UUID]]:
     """Player to the name and payload of a sheet that lists them."""
     found: dict[int, tuple[str, UUID]] = {}
@@ -663,7 +845,7 @@ def _sightings(
         if match.sheet and match.payload_id:
             for player in match.sheet.players:
                 found.setdefault(
-                    ids[player.external_id],
+                    ids[match.provider][player.external_id],
                     (normalise_name(player.name), match.payload_id),
                 )
     return found
@@ -672,8 +854,9 @@ def _sightings(
 def _doubts(
     connection: Connection,
     decisions: Sequence[Decision],
+    namesakes: Mapping[str, tuple[int, ...]],  # by Open Matchday player
     matches: Sequence[_Match],
-    ids: Mapping[str, int],
+    ids: Mapping[str, Mapping[str, int]],
 ) -> int:
     """A doubtful player stays apart, with a review against each namesake."""
     api = set(
@@ -691,28 +874,31 @@ def _doubts(
         if decision.reason not in _DOUBTS:
             continue
         for candidate in decision.candidates:
-            other = ids.get(str(candidate))
+            other = ids[ELEVEN_FOOTY].get(str(candidate))
             if other in seen and other not in api and other != decision.player_id:
                 pairs.append((decision.player_id, other, *seen[other]))
+    for key, others in namesakes.items():
+        player_id = ids[OPEN_MATCHDAY][key]
+        pairs += [
+            (player_id, other, *seen[player_id])
+            for other in others
+            if other != player_id
+        ]
     return _open_reviews(connection, pairs)
 
 
 def _tally(
     connection: Connection,
     matches: Sequence[_Match],
-    ids: Mapping[str, int],
+    ids: Mapping[str, Mapping[str, int]],
     leagues: Mapping[str, int],
-) -> dict[tuple[str, str], Tally]:
+) -> dict[tuple[str, str, str], Tally]:
     """From the sheets and the stored state, so a repeat reports the same."""
-    api = set(
-        connection.execute(
-            text(
-                "SELECT player_id FROM silver.player_external_ids "
-                "WHERE provider = :provider"
-            ),
-            {"provider": API_FOOTBALL},
-        ).scalars()
-    )
+    holders: dict[str, set[int]] = defaultdict(set)  # provider to its players
+    for provider, player_id in connection.execute(
+        text("SELECT provider, player_id FROM silver.player_external_ids")
+    ):
+        holders[provider].add(player_id)
     reviewed = {
         player_id
         for pair in connection.execute(
@@ -734,11 +920,17 @@ def _tally(
         .tuples()
         .all()
     )
-    found: dict[tuple[str, str], Tally] = defaultdict(Tally)
+    found: dict[tuple[str, str, str], Tally] = defaultdict(Tally)
     for match in matches:
-        league = leagues.get(match.competition, 0)
+        if match.provider == OPEN_MATCHDAY:
+            league, higher = int(match.competition), ELEVEN_FOOTY
+        else:
+            league, higher = leagues.get(match.competition, 0), API_FOOTBALL
         competition = names.get(league, match.competition)
-        tally = found[competition, str(match.params["season"])]
+        tally = found[competition, str(match.params["season"]), match.provider]
+        if match.covered:
+            tally.covered += 1
+            continue
         if match.error:
             tally.quarantined[match.error.rule_id] += 1
             continue
@@ -748,8 +940,8 @@ def _tally(
         for player in match.sheet.players:
             if player.appeared:
                 tally.statistics += len(player.stats)
-            player_id = ids[player.external_id]
-            if player_id in api:
+            player_id = ids[match.provider][player.external_id]
+            if player_id in holders[higher]:
                 tally.linked.add(player_id)
             else:
                 tally.new.add(player_id)
@@ -761,6 +953,7 @@ def _tally(
 def import_sheets(
     engine: Engine,
     footy: FootyData,
+    matchday: MatchdayData | None,
     leagues: Mapping[str, int],
     decide: Callable[[Connection], Sequence[Decision]],
     observed_at: datetime,
@@ -786,35 +979,60 @@ def import_sheets(
                 text("SELECT payload_id, parser_version FROM silver.snapshots")
             ).tuples()
         )
-        added: set[tuple[int, SnapshotKind]] = set()
+        added: set[tuple[str, int, SnapshotKind]] = set()
+        ids: dict[str, Mapping[str, int]] = {}
+        created = 0
+
+        def publish(provider: str, matches: Sequence[_Match]) -> None:
+            nonlocal created
+            bronze.save(provider, matches)
+            ids[provider], new = store.publish_names(
+                connection, provider, observed_at, matches
+            )
+            created += new
+            for match in matches:
+                if match.error is None:
+                    assert match.fixture
+                    for kind in store.publish_sheet(
+                        connection, match, ids[provider], observed_at, published
+                    ):
+                        added.add((provider, match.fixture.season_id, kind))
+            store.quarantine(connection, provider, matches)
 
         fixtures = _fixtures(connection)
         decisions = decide(connection)
         links = _link_stored(connection, decisions)
-        matches = _eleven_matches(connection, footy, fixtures)
-        bronze.save(matches)
-        ids, created = store.publish_names(connection, observed_at, matches)
-        for match in matches:
-            if match.accepted:
-                assert match.fixture
-                for kind in store.publish_sheet(
-                    connection, match, ids, observed_at, published
-                ):
-                    added.add((match.fixture.season_id, kind))
+        eleven = _eleven_matches(connection, footy, fixtures)
+        publish(ELEVEN_FOOTY, eleven)
 
+        others: list[_Match] = []
+        unlinked: list[str] = []
+        namesakes: dict[str, tuple[int, ...]] = {}
+        if matchday is not None:
+            # After the 11footy sheets: it only fills the matches they lack.
+            others, unlinked = _matchday_matches(connection, matchday, fixtures)
+            namesakes = _link_matchday(
+                connection, others, eleven, ids[ELEVEN_FOOTY], str(matchday.season)
+            )
+            publish(OPEN_MATCHDAY, [m for m in others if not m.covered])
+            store.settle(connection, OPEN_MATCHDAY, [m for m in others if m.covered])
+
+        written = [*eleven, *(m for m in others if not m.covered)]
         _show_full_names(connection, footy, observed_at)
-        store.quarantine(connection, matches)
-        reviews = _doubts(connection, decisions, matches, ids)
+        reviews = _doubts(connection, decisions, namesakes, written, ids)
         store.flush(connection)
         store.coverage(connection, added)
-        if bronze.run_id is not None:
-            store.quality(connection, bronze.run_id, matches)
-            bronze.raw.finish_run(bronze.run_id, RunState.SUCCEEDED, 0, bronze.stored)
+        for provider, (run_id, stored) in bronze.runs.items():
+            store.quality(
+                connection, run_id, [m for m in written if m.provider == provider]
+            )
+            bronze.raw.finish_run(run_id, RunState.SUCCEEDED, 0, stored)
         report = SheetReport(
-            _tally(connection, matches, ids, leagues),
+            _tally(connection, [*eleven, *others], ids, leagues),
             links,
             created,
             reviews,
+            unlinked,
         )
         if apply:
             transaction.commit()
@@ -840,8 +1058,10 @@ def unlink_player(engine: Engine, player_id: int, *, apply: bool) -> tuple[int, 
             ),
             {"id": player_id},
         ).all()
-        # The stored player keeps only what API-Football said.
-        moving = [ELEVEN_FOOTY]
+        # The stored player keeps only what its highest source said.
+        moving = [ELEVEN_FOOTY, OPEN_MATCHDAY]
+        if API_FOOTBALL not in {provider for provider, _ in externals}:
+            moving = moving[1:]
         moved = [external for external in externals if external[0] in moving]
         if not moved or len(moved) == len(externals):
             transaction.rollback()
@@ -857,11 +1077,11 @@ def unlink_player(engine: Engine, player_id: int, *, apply: bool) -> tuple[int, 
             ),
             params,
         ).scalar_one()
-        params |= {"new": new, "rank": priority_rank(ELEVEN_FOOTY)}
+        params |= {"new": new, "rank": priority_rank(moving[0])}
         for statement in (
             # The names only the lower sources gave leave with them.
-            "UPDATE silver.player_names SET player_id = :new "
-            "WHERE player_id = :id AND name_rank <> 0",
+            "UPDATE silver.player_names SET player_id = :new WHERE player_id = :id "
+            "AND (name_rank < 0 OR name_rank >= :rank)",
             # On its own player, a full name ranks as any of its source.
             "UPDATE silver.player_names SET name_rank = :rank "
             "WHERE player_id = :new AND name_rank < 0",

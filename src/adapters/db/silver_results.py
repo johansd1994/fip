@@ -63,6 +63,16 @@ class Resolved:
     rejected: dict[int, InvalidFixture]  # by row index
 
 
+def only_fixture(
+    candidates: Sequence[dict[str, Any]], day: date
+) -> dict[str, Any] | None:
+    """The stored match of a row, out of those between its two teams."""
+    near = [f for f in candidates if abs(f["kickoff_at"].date() - day) <= _SAME_DAY]
+    if not near:  # a league season crosses a pair once, on whatever date
+        near = [f for f in candidates if f["stage"] == Stage.REGULAR_SEASON]
+    return near[0] if len(near) == 1 else None
+
+
 def resolve(
     connection: Connection,
     league: int,
@@ -90,18 +100,13 @@ def resolve(
                 "DQ_TEAM_MATCH", "team name is not linked"
             )
             continue
-        candidates = pairs.get((home, away), [])
-        near = [
-            f for f in candidates if abs(f["kickoff_at"].date() - row.day) <= _SAME_DAY
-        ]
-        if not near:  # a league season crosses a pair once, on whatever date
-            near = [f for f in candidates if f["stage"] == Stage.REGULAR_SEASON]
-        if len(near) != 1:
+        fixture = only_fixture(pairs.get((home, away), []), row.day)
+        if fixture is None:
             rejected[row.index] = InvalidFixture(
                 "DQ_FIXTURE_MATCH", "not exactly one stored fixture"
             )
             continue
-        found[near[0]["fixture_id"]].append(row)
+        found[fixture["fixture_id"]].append(row)
     matched = []
     for fixture in stored:
         same = found.get(fixture["fixture_id"])

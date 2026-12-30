@@ -22,6 +22,7 @@ from src.adapters.db.result_import import ResultReport, Results, import_results
 from src.adapters.db.sheet_import import (
     SEASONS,
     FootyData,
+    MatchdayData,
     SheetReport,
     import_sheets,
     unlink_player,
@@ -47,7 +48,7 @@ from src.adapters.providers.eleven_footy import (
     read_sheet_details,
     read_sheets,
 )
-from src.adapters.providers.open_matchday import read_results
+from src.adapters.providers.open_matchday import read_appearances, read_results
 from src.adapters.providers.openfootball import denied_results, read_control
 from src.config.datasets import (
     DATASETS_PATH,
@@ -60,6 +61,7 @@ from src.config.datasets import (
     load_datasets,
 )
 from src.config.settings import Settings, get_settings
+from src.domain.providers import OPEN_MATCHDAY
 from src.pipelines.cli_support import (
     CONFIG_ERROR,
     EXIT_CONFIG,
@@ -203,9 +205,16 @@ def _refresh(
     return EXIT_OK
 
 
-def _newest_download(source: DailyDataset, root: Path) -> tuple[Results, str, datetime]:
-    """The complete download made last: its rows, commit and time."""
-    wanted = {f"{folder}.csv" for folder in source.folders}
+class _NoDownload(DatasetError):
+    """Nothing complete was downloaded; altered files are another error."""
+
+
+def _newest(
+    source: DailyDataset, root: Path, suffix: str
+) -> tuple[dict[int, Path], str, datetime]:
+    """The verified files of the complete download made last, by league id, with
+    its commit and time."""
+    wanted = {f"{folder}{suffix}" for folder in source.folders}
     found = []
     for directory in (root / _DAILY).glob("*"):
         entries = {e["name"]: e for e in manifest_entries(directory)}
@@ -215,21 +224,27 @@ def _newest_download(source: DailyDataset, root: Path) -> tuple[Results, str, da
             )
             found.append((at, directory, entries))
     if not found:
-        raise DatasetError(
+        raise _NoDownload(
             "no hay una descarga completa; ejecuta "
             "uv run python -m src.pipelines.datasets.cli refresh"
         )
     observed_at, directory, entries = max(found, key=lambda f: f[0])
-    results = {}
+    paths = {}
     for folder, league in source.folders.items():
-        name = f"{folder}.csv"
+        name = f"{folder}{suffix}"
         if not is_intact(directory / name, entries[name]["sha256"]):
             raise DatasetError(
                 f"{name} falta o está alterado; ejecuta "
                 "uv run python -m src.pipelines.datasets.cli refresh"
             )
-        results[league] = read_results(directory / name)
-    return results, directory.name, observed_at
+        paths[league] = directory / name
+    return paths, directory.name, observed_at
+
+
+def _newest_download(source: DailyDataset, root: Path) -> tuple[Results, str, datetime]:
+    paths, commit, observed_at = _newest(source, root, ".csv")
+    results = {league: read_results(path) for league, path in paths.items()}
+    return results, commit, observed_at
 
 
 def _print_results(report: ResultReport, apply: bool) -> None:
@@ -430,18 +445,36 @@ def _footy_data(datasets: Datasets, root: Path) -> tuple[FootyData, FootySources
     )
 
 
+def _matchday_data(datasets: Datasets, root: Path) -> MatchdayData | None:
+    source = datasets.open_matchday
+    if source is None or source.players_template is None:
+        return None
+    try:
+        paths, commit, _ = _newest(source, root, "_players.csv")
+    except _NoDownload as missing:
+        print(f"Open Matchday no se importa: {missing}.")
+        return None
+    appearances = {league: read_appearances(path) for league, path in paths.items()}
+    return MatchdayData(appearances, source.season, commit, source.aliases)
+
+
 def _print_sheets(report: SheetReport, apply: bool) -> None:
     if not apply:
         print("Simulación: no se escribió nada. Usa --apply para importar.")
-    for (competition, season), tally in report.tallies.items():
+    for (competition, season, provider), tally in report.tallies.items():
         rules = ", ".join(f"{k}: {n}" for k, n in sorted(tally.quarantined.items()))
+        other = ""
+        if provider == OPEN_MATCHDAY:
+            other = f" (Open Matchday; {tally.covered} de otra fuente)"
         print(
-            f"{competition} {season}: {tally.matches} partidos con "
+            f"{competition} {season}{other}: {tally.matches} partidos con "
             f"planilla; jugadores vinculados {len(tally.linked)}, nuevos "
             f"{len(tally.new)}, dudosos {len(tally.doubtful)}; filas de "
             f"estadística {tally.statistics}; goles que no cuadran: "
             f"{tally.goal_mismatches}; cuarentena: {rules or 'ninguna'}."
         )
+    if report.unlinked:
+        print(f"Nombres de equipo sin vincular: {', '.join(report.unlinked)}.")
 
 
 def _import_players(engine: Engine, datasets: Datasets, root: Path, apply: bool) -> int:
@@ -450,6 +483,7 @@ def _import_players(engine: Engine, datasets: Datasets, root: Path, apply: bool)
         report = import_sheets(
             engine,
             footy,
+            _matchday_data(datasets, root),
             datasets.leagues,
             lambda connection: stored_links(connection, sources, datasets.leagues),
             datetime.now(UTC),

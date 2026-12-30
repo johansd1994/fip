@@ -13,6 +13,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 
+from src.adapters.db.league_queries import PostgresLeagueQueries
 from src.adapters.db.match_queries import PostgresMatchQueries
 from src.adapters.db.player_queries import PostgresPlayerQueries
 from src.adapters.db.raw_payload_store import PostgresRawPayloadStore
@@ -20,12 +21,13 @@ from src.adapters.db.silver_snapshot_store import PostgresSnapshotStore
 from src.adapters.providers.api_football import LINEUPS_ENDPOINT
 from src.adapters.providers.api_football_details import ApiFootballLineupParser
 from src.application.ports import PayloadSource, RawPayload, RunState
+from src.application.queries.leagues import CoverageFilters
 from src.application.queries.teams import MetricFilters
 from src.application.transform import TransformPayloads
 from src.config.settings import ROOT, Settings
 from src.pipelines.datasets import cli
 from tests.eleven_rows import line, players_database, sheet_tables
-from tests.integration.test_dataset_import import api_rows, build, footy_rows
+from tests.integration.test_dataset_import import api_rows, build, day, footy_rows
 from tests.integration.test_quota_ledger import (
     database,  # noqa: F401  (fixture: guarded, migrated test database)
 )
@@ -35,6 +37,14 @@ from tests.integration.test_silver_providers import (
     silver_engine,  # noqa: F401
 )
 from tests.integration.test_silver_store import query
+from tests.matchday_rows import (
+    FOLDERS,
+    PLAYER_COLUMNS,
+    appearance,
+    config_text,
+    csv_bytes,
+    server,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -67,6 +77,25 @@ LINES = [
     # Club 1 - Club 3 of 2026, 2-0.
     line(20262, 901, 101, goals=2),
     line(20262, 903, 106, shots=1),
+]
+
+
+def appeared(number, home, away, side, key, name, **values):
+    return appearance(home, away, day(2026, number)[:10], side, key, name, **values)
+
+
+# Club 1 - Club 3 (11footy has it), Club 3 - Club 1 3-0 and Club 2 - Club 3 4-0.
+MATCHDAY = [
+    appeared(2, "Club 1", "Club 3", "H", 501, "Bea Dos", goals=9),
+    appeared(3, "Club Tres", "Club 1", "A", 501, "Beá Dos"),
+    appeared(
+        3, "Club Tres", "Club 1", "H", 502, "Dan New", goals=3, position="G", saves=2
+    ),
+    appeared(3, "Club Tres", "Club 1", "H", 504, "Caio Tres"),
+    appeared(3, "Club Tres", "Club 1", "H", 505, "Caio Tres"),
+    appeared(4, "Club 2", "Club 3", "H", 503, "Ada Uno", goals=1),
+    appeared(4, "Club 2", "Club 3", "A", 502, "Dan New"),
+    appeared(5, "Club Nine", "Club 3", "H", 506, "Eva Cinco"),
 ]
 
 
@@ -140,6 +169,33 @@ class Source:
         )
         self.config.write_text(document, encoding="utf-8")
 
+    def matchday(self, commit="a" * 40, rows=MATCHDAY, download=True):
+        """Links the team names, as import-results does, and downloads the files."""
+        with self.engine.begin() as connection:
+            for number in (1, 2, 3):
+                connection.execute(
+                    text(
+                        "INSERT INTO silver.team_external_ids "
+                        "SELECT 'open_matchday', :external, team_id "
+                        "FROM silver.team_external_ids WHERE provider = "
+                        "'api_football' AND external_id = :api "
+                        "ON CONFLICT DO NOTHING"
+                    ),
+                    {"external": f"39:Club {number}", "api": str(number)},
+                )
+        document = self.config.read_text("utf-8").split("open_matchday:")[0]
+        daily = config_text(players=True, aliases="{39: {Club Tres: Club 3}}")
+        self.config.write_text(document + daily, encoding="utf-8")
+        if not download:
+            return
+        files = {folder: csv_bytes([]) for folder in FOLDERS}
+        for folder in FOLDERS:
+            played = rows if "ENG" in folder else []
+            files[f"{folder}/players"] = csv_bytes(played, PLAYER_COLUMNS)
+        transport = server(files, commit)
+        paths = {"config": self.config, "external": self.root}
+        assert cli.main(["refresh"], transport=transport, **paths) == 0
+
     def run(self, *args):
         return cli.main(
             list(args),
@@ -162,11 +218,11 @@ def source(engine, tmp_path):
     return source
 
 
-def player(engine, external):
+def player(engine, external, provider="eleven_footy"):
     found = query(
         engine,
         "SELECT player_id FROM silver.player_external_ids "
-        f"WHERE provider = 'eleven_footy' AND external_id = '{external}'",
+        f"WHERE provider = '{provider}' AND external_id = '{external}'",
     )
     return found[0]["player_id"] if found else None
 
@@ -415,6 +471,115 @@ def test_a_link_can_be_undone_and_stays_undone(source):
     assert imported(ada) == [0, 0] and imported(other) == held
     [name] = query(engine, f"SELECT name FROM silver.players WHERE player_id={other}")
     assert name["name"] == "Ada Uno"
+    after = state(engine)
+    assert source.run("import-players", "--apply") == 0
+    assert state(engine) == after
+
+
+def test_open_matchday_fills_only_the_matches_without_detail(source, capsys):
+    engine = source.engine
+    source.matchday()
+    capsys.readouterr()
+    before = state(engine)
+    assert source.run("import-players") == 0
+    printed = capsys.readouterr().out
+    assert state(engine) == before
+    assert source.run("import-players", "--apply") == 0
+    assert capsys.readouterr().out.splitlines() == printed.splitlines()[1:]
+
+    [line_] = [row for row in printed.splitlines() if "(Open Matchday;" in row]
+    assert "1 de otra fuente): 2 partidos" in line_
+    assert "goles que no cuadran: 1; cuarentena: DQ_TEAM: 1." in line_
+    assert "sin vincular: 39:Club Nine." in printed
+    bea, caio = player(engine, 101), player(engine, 106)
+    om = {key: player(engine, key, "open_matchday") for key in range(501, 507)}
+    assert om[501] == bea and om[506] is None
+    # Two claims on one name, and a namesake of another season, stay apart.
+    ada = player(engine, 100)
+    assert caio not in (om[504], om[505]) and om[503] != ada
+    reviews = query(engine, "SELECT first_id, second_id FROM metadata.mapping_reviews")
+    found = {frozenset((r["first_id"], r["second_id"])) for r in reviews}
+    assert {
+        frozenset((om[504], caio)),
+        frozenset((om[505], caio)),
+        frozenset((om[503], ada)),
+    } <= found
+
+    assert {p for p, _ in statistics(engine, 20262)} == {"eleven_footy"}
+    assert statistics(engine, 20263)["open_matchday", om[502]] == 3
+    assert statistics(engine, 20263, "goals.saves") == {("open_matchday", om[502]): 2}
+    [covered], _ = PostgresLeagueQueries(engine).list_coverage(
+        CoverageFilters(None, "2026"), None, 5
+    )
+    assert covered.coverage["players"].covered == 3
+
+    # A new commit with the same rows changes nothing.
+    after = state(engine)
+    source.matchday(commit="b" * 40)
+    assert source.run("import-players", "--apply") == 0
+    assert state(engine) == after
+
+    # Bea is 11footy's: only Open Matchday's id leaves, and stays apart.
+    assert source.run("unlink-player", "--player-id", str(bea), "--apply") == 0
+    other = player(engine, 501, "open_matchday")
+    assert other != bea and player(engine, 101) == bea
+    assert statistics(engine, 20263)["open_matchday", other] == 0
+    undone = state(engine)
+    assert source.run("import-players", "--apply") == 0
+    assert state(engine) == undone
+
+    # 11footy arriving later for a match is the one read.
+    source.release("v2", [*LINES, line(20263, 903, 106), line(20263, 901, 101)])
+    assert source.run("import-players", "--apply") == 0
+    assert {p for p, _ in statistics(engine, 20263, "goals.total")} == {"eleven_footy"}
+
+
+def test_eleven_footy_does_not_wait_for_an_open_matchday_download(source, capsys):
+    source.matchday(download=False)
+    capsys.readouterr()
+    assert source.run("import-players", "--apply") == 0
+    printed = capsys.readouterr().out
+    assert "Open Matchday no se importa: no hay una descarga completa" in printed
+    assert player(source.engine, 101)
+
+    # What was downloaded and then altered is not skipped in silence.
+    source.matchday()
+    [altered] = (source.root / "open_matchday").glob("*/ENG*_players.csv")
+    altered.write_bytes(b"altered")
+    before = state(source.engine)
+    assert source.run("import-players", "--apply") == 1
+    assert state(source.engine) == before
+
+
+def test_a_refused_match_is_settled_when_eleven_footy_covers_it(source):
+    engine = source.engine
+    one_side = appeared(1, "Club 2", "Club 1", "H", 507, "Fay Seis")
+    source.matchday(rows=[*MATCHDAY, one_side])
+    assert source.run("import-players", "--apply") == 0
+    refused = f"39:{day(2026, 1)[:10]}:Club 2:Club 1"
+    assert open_quarantine(engine, refused) == ["DQ_TEAM"]
+
+    source.release("v2", [*LINES, line(20261, 902, 100), line(20261, 901, 101)])
+    source.matchday(commit="b" * 40, rows=[*MATCHDAY, one_side])
+    assert source.run("import-players", "--apply") == 0
+    assert open_quarantine(engine, refused) == []
+
+
+def test_undoing_a_link_moves_both_lower_sources(source):
+    engine = source.engine
+    source.release("v2", [*LINES, line(20260, 902, 100), line(20260, 901, 101)])
+    source.matchday()
+    assert source.run("import-players", "--apply") == 0
+    ada = player(engine, 100)
+    assert player(engine, 503, "open_matchday") == ada
+    assert player(engine, 10, "api_football") == ada
+
+    assert source.run("unlink-player", "--player-id", str(ada), "--apply") == 0
+    other = player(engine, 100)
+    assert other != ada and player(engine, 503, "open_matchday") == other
+    assert player(engine, 10, "api_football") == ada
+    assert statistics(engine, 20264)["open_matchday", other] == 1
+    assert ("eleven_footy", other) in statistics(engine, 20260)
     after = state(engine)
     assert source.run("import-players", "--apply") == 0
     assert state(engine) == after

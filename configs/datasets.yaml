@@ -36,6 +36,19 @@ open_matchday:
     FRA_1_ligue-1: 61
     UEFA_1_champions-league: 2
     UEFA_1_europa-league: 3
+  # Reviewed by hand, by league: second spellings the player files use for a
+  # club, each on a results row that repeats a row of the linked spelling.
+  aliases:
+    2:
+      Bayern Munich: Bayern München
+      Fenerbahce: Fenerbahçe
+      Sabah FK: Sabah
+      Slavia Prague: Slavia Praha
+    3:
+      AFC Bournemouth: Bournemouth
+      Lillestrom: Lillestrøm
+      RB Salzburg: Salzburg
+      Sparta Prague: Sparta Praha
 # Reviewed by hand (11footy id: API-Football id): too few shared matches.
 teams: {10: 175, 758: 1660, 35: 2273}
 # 11footy competition code to API-Football league id.

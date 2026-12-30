@@ -1,7 +1,7 @@
 """Competitions, their seasons and metadata.coverage."""
 
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from sqlalchemy import Connection, Engine, text
 
@@ -67,6 +67,18 @@ ORDER BY season_id, capability, observed_at DESC, provider
 """
 
 
+# Sheets and statistics may come from several providers, one per match: the
+# season's total is theirs together, named after the latest collection.
+_PREFERRED = """
+SELECT f.season_id, c.kind, count(*)
+FROM silver.preferred_fixture_detail p
+JOIN silver.current_snapshots c USING (fixture_id, provider)
+JOIN silver.fixtures f USING (fixture_id)
+WHERE c.kind IN ('lineups', 'players') AND f.season_id = ANY(:season_ids)
+GROUP BY f.season_id, c.kind
+"""
+
+
 _OF_LEAGUE = f"""
     (CAST(:league_id AS bigint) IS NULL OR s.league_id = :league_id)
     AND {_SEASON}
@@ -119,10 +131,16 @@ def _coverage(
     found = connection.execute(
         text(_COVERAGE), {"season_ids": season_ids, "provider": provider}
     )
-    return {
+    counts = {
         (season_id, capability): CoverageCount(covered, total, observed_at, source)
         for season_id, capability, covered, total, observed_at, source in found
     }
+    if provider is None:
+        together = connection.execute(text(_PREFERRED), {"season_ids": season_ids})
+        for season_id, capability, covered in together:
+            if (stored := counts.get((season_id, capability))) is not None:
+                counts[season_id, capability] = replace(stored, covered=covered)
+    return counts
 
 
 def _capabilities(

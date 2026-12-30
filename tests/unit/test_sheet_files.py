@@ -2,17 +2,52 @@
 
 import json
 
+import pytest
+
+from src.adapters.providers.dataset_files import DatasetError
 from src.adapters.providers.eleven_footy import read_sheet_details
+from src.adapters.providers.open_matchday import read_appearances
 from src.pipelines.datasets import cli
 from tests.eleven_rows import database, line, match, sheet_tables
 from tests.matchday_rows import (
     COMMIT,
     FOLDERS,
+    PLAYER_COLUMNS,
+    appearance,
     config_text,
     csv_bytes,
     result,
     server,
 )
+
+ROW = appearance("Uno FC", "Dos FC", "2026-09-01", "H", 11, "Ada Uno")
+
+
+def read(tmp_path, rows, columns=PLAYER_COLUMNS):
+    path = tmp_path / "p.csv"
+    path.write_bytes(csv_bytes(rows, columns))
+    return read_appearances(path)
+
+
+def test_appearances_keep_the_columns_in_use_and_blank_is_unknown(tmp_path):
+    [found] = read(tmp_path, [ROW | {"shots": "", "position": ""}])
+
+    assert found["shots"] is None and found["position"] == ""
+    assert found["minutes"] == 90 and found["side"] == "H"
+    assert not {"team", "xg", "shots_faced", "gw"} & found.keys()
+
+
+@pytest.mark.parametrize(
+    "change", [{"player_id": "x"}, {"goals": "-1"}, {"side": "X"}, {"date": "1/9"}]
+)
+def test_a_bad_appearance_refuses_the_file(tmp_path, change):
+    with pytest.raises(DatasetError, match="línea 2"):
+        read(tmp_path, [ROW | change])
+
+
+def test_a_missing_player_column_refuses_the_file(tmp_path):
+    with pytest.raises(DatasetError, match="side"):
+        read(tmp_path, [ROW], [c for c in PLAYER_COLUMNS if c != "side"])
 
 
 def test_sheets_of_the_seasons_asked_for(tmp_path):

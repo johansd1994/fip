@@ -1,9 +1,12 @@
-"""Team sheets of one provider, and what contradicts the stored match."""
+"""Team sheets of one provider: what contradicts the stored match, and linking
+a source that shares no player id with the others."""
 
-from collections.abc import Mapping
+from collections import Counter, defaultdict
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 
 from src.domain.fixtures import FINISHED_STATUSES, InvalidFixture
+from src.domain.player_links import Name, name_words
 
 # What the source gathers in one pass: without it, their zeros say nothing.
 _COLLECTED_TOGETHER = frozenset(
@@ -119,3 +122,47 @@ def goals_agree(sheet: SourceSheet) -> bool | None:
         scored[sheet.away] + own[sheet.home],
     )
     return given == sheet.score
+
+
+def link_by_name(
+    unknown: Mapping[str, tuple[str, Collection[int]]],
+    squads: Mapping[int, Mapping[int, str]],
+    taken: Collection[int],
+    earlier: Mapping[int, Mapping[int, str]],
+) -> tuple[dict[str, int], dict[str, tuple[int, ...]]]:
+    """Full name within the same team, one to one.
+
+    unknown: source id to (name, our team ids). squads: team to {player id: name}.
+    taken: players this source already names. earlier: squads of other seasons,
+    which never link. Returns the links and, for the rest, the namesakes that
+    cast a doubt.
+    """
+    matches = _namesakes(unknown, squads)
+    past = _namesakes(unknown, earlier)
+    claims = Counter(i for found in matches.values() for i in found)
+    linked = {
+        key: found[0]
+        for key, found in matches.items()
+        if len(found) == 1 and claims[found[0]] == 1 and found[0] not in taken
+    }
+    doubtful = {
+        k: tuple(sorted({*v, *past[k]}))
+        for k, v in matches.items()
+        if k not in linked and (v or past[k])
+    }
+    return linked, doubtful
+
+
+def _namesakes(
+    unknown: Mapping[str, tuple[str, Collection[int]]],
+    squads: Mapping[int, Mapping[int, str]],
+) -> dict[str, tuple[int, ...]]:
+    named: dict[tuple[int, Name], set[int]] = defaultdict(set)
+    for team, players in squads.items():
+        for player_id, name in players.items():
+            named[team, name_words(name)].add(player_id)
+    return {
+        key: tuple(sorted({i for t in teams for i in named.get((t, words), ())}))
+        for key, (name, teams) in unknown.items()
+        for words in [name_words(name)]
+    }
