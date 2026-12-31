@@ -130,6 +130,14 @@ Sin `--write`, `upcoming` sólo muestra el resultado; conviene mirarlo antes. Ca
 - Las filas no se pueden modificar ni borrar. El downgrade de 0016 se niega mientras haya alguna.
 - El aviso «el código de los modelos no es el registrado» no detiene el comando: compara el hash de `src/ml`, `src/domain/features.py` y `src/pipelines/models/data.py` con el de la versión.
 
+## Pronóstico de tarjetas (ml/03, T1)
+
+```bash
+uv run python -m src.pipelines.cards.cli evaluate
+```
+
+Sólo lee 2022/23 y 2023/24 y no escribe en la base. Deja `evaluation.json` y `summary.md` en `artifacts/cards/` (`--out` para otra carpeta) y tarda menos de un minuto. Con los mismos datos, los archivos son idénticos.
+
 ## Backup antes de migración (Git Bash)
 Los backups pueden incluir datos con restricciones. Verifica permisos, destino privado, espacio y retención; no subir al Git.
 ```bash

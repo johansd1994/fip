@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Tarjetas, entrega T1 (ml/03): `cards.cli evaluate` calcula y mide en 2023/24 las amarillas por equipo y por titular, en sólo lectura. Sin pantalla, API, migración ni dependencias.
 - `datasets.cli refresh` pide a GitHub sólo el identificador del último commit: con un commit grande la respuesta completa superaba el tope y la descarga se detenía.
 - ADR 013, entrega B3 (jugadores): `import-players` añade planillas y estadísticas de 11footy de 2022/23 a 2024/25 a los partidos ya guardados, sin cambiarlos; las paradas y los goles encajados en 0 que el propio partido desmiente quedan desconocidos; tres parejas de equipos revisadas más. Las consultas de jugadores y plantillas se reescribieron para el nuevo volumen, con las mismas respuestas. Cargada en la base principal el 2026-12-31. Sin migraciones ni dependencias. Los eventos quedan pendientes.
 - ADR 013, entrega B2 (equipo actual y plantillas): `GET /players` y `/players/{id}/metrics` cambian `teams` por `current_team` (última planilla de la temporada en curso) y `previous_teams` con temporadas; nuevo `GET /teams/{id}/squad`; Jugadores muestra el equipo actual y el historial, y Equipos la plantilla. La lista de jugadores responde más rápido. La tabla de estadísticas rotula `goals.own`. Sin migraciones ni dependencias; probado en una copia.

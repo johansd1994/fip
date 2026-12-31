@@ -63,4 +63,6 @@ Fecha inicial: 2026-12-22. Versión de diseño: 0.1.0.
 | Tamaño, ventana, split y baselines de evaluación | S03/S04 |
 | Duración de sprint, objetivo computacional y GNN CPU/GPU | S00/S12 |
 
+Pronóstico de tarjetas ([diseño](ml/03-cards.md), aprobado el 2026-12-31): T1 implementada y medida en 2023/24; equipo y titulares mejoran lo anterior ([resultados](ml/03-cards.md#evaluación-de-t1)). Pendiente: revisión y autorización del commit y de T2.
+
 Sprints 00 a 08 completados ([review de S08](sprints/08-frontend-dashboards/REVIEW.md)); S09 en curso, con [diseño aprobado](sprints/09-real-time-analytics/DESIGN.md); S10–S12 pendientes. Actualizar al comienzo y cierre de cada sprint con fecha, tareas, evidencia, cambios de alcance y aprobación.

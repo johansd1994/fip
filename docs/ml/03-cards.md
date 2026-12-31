@@ -1,6 +1,6 @@
 # Pronóstico de tarjetas
 
-Estado: aprobado por el usuario el 2026-12-31. La entrega T1 está autorizada; la base principal y cada commit se autorizan por separado.
+Estado: aprobado por el usuario el 2026-12-31. T1 implementada, medida ([resultados](#evaluación-de-t1)) y revisada; T2 autorizada sobre una copia. La base principal y cada commit se autorizan por separado.
 
 ## Objetivo
 Mostrar antes de cada partido de las cinco ligas cuántas amarillas se esperan y qué titulares tienen más riesgo de recibir una. Guardarlo antes del inicio para medirlo después.
@@ -51,3 +51,62 @@ Las tarjetas esperadas no cambian las probabilidades del campeón. Una roja infl
 
 ## Decisión aprobada
 Amarillas por equipo y por titular; rojas sólo como frecuencia de la liga.
+
+## Evaluación de T1
+Comando: `python -m src.pipelines.cards.cli evaluate` (sólo lectura). Informe en `artifacts/cards/` (ignorado por Git). Semilla 42, huella de datos `66e32978b6c2`; dos corridas dan archivos idénticos.
+
+### Reglas
+- Sólo 2022/23 y 2023/24; la consulta lo impone y la carga rechaza otra temporada.
+- Partidos de fase regular de las cinco ligas. El corte es 60 minutos antes del inicio y las tarjetas de un partido se conocen cuando su resultado ([ADR 011](../adr/011-historical-availability.md)): inicio más 24 horas. Ningún partido del mismo día entra.
+- La fuente no cuenta la segunda amarilla: queda como 1 amarilla y 1 roja (comprobado con los eventos de la Premier League). El total de un equipo son sus **jugadores amonestados**.
+- Un equipo-partido con alguien que jugó sin dato de tarjetas es desconocido y se excluye.
+- Un ID visto en dos clubes con menos de 36 horas queda fuera desde que eso se conoce; las copas cuentan para detectarlo.
+- Titulares probables: los de la última planilla **de liga** del equipo.
+
+### Candidatos, fijados antes de medir
+| Pieza | Candidatos | Elegido en 2022/23 |
+|---|---|---|
+| Equipo: fuerza del promedio | 5, 10, 20, 40, 80 partidos | 20 |
+| Equipo: vida media | sin decaimiento, 180 días | 180 días |
+| Titular: fuerza del promedio | 450, 900, 1.800, 3.600, 7.200 minutos | 3.600 |
+| Titular: vida media | sin decaimiento, 180 días | sin decaimiento |
+| Titular: promedio de partida | liga, posición | posición |
+| Titular: peso de la alineación frente al equipo | 0, 0,5, 1 | 0,5 |
+| Total del equipo: ese peso | 0, 0,5, 1 | 0 |
+
+El ajuste usa titulares probables y los partidos con al menos 100 equipos-partido previos en su liga (3.104 equipos-partido y 26.000 titulares).
+
+El promedio por posición no estaba en la tabla de Cálculo aprobada: entró como candidato y ganó (LogLoss del titular en 2022/23: 0,4150 frente a 0,4185).
+
+### Resultados en 2023/24
+2023/24 se midió con una sola configuración. LogLoss; ganancia positiva es mejor; IC 95 % por bloques de fecha.
+
+| Objetivo (titulares probables) | n | Liga | Equipo | Titulares | Ganancia aceptada (IC 95 %) |
+|---|---|---|---|---|---|
+| Amarillas por equipo | 3.497 | 1,6955 | 1,6791 | 1,6791 | equipo sobre liga: 0,0163 (0,0110 a 0,0215) |
+| Total del partido | 1.745 | 2,1463 | 2,1277 | 2,1277 | equipo sobre liga: 0,0186 (0,0097 a 0,0276) |
+| 5 o más en el partido | 1.745 | 0,6809 | 0,6689 | 0,6689 | equipo sobre liga: 0,0120 (0,0060 a 0,0192) |
+| Amarilla de cada titular | 29.206 | 0,4454 | 0,4440 | 0,4325 | titulares sobre equipo: 0,0115 (0,0100 a 0,0130) |
+
+Con la alineación anunciada (38.449 titulares): 0,4432, 0,4419 y 0,4313; titulares sobre equipo 0,0106 (0,0093 a 0,0119).
+
+| Brier (titulares probables) | Liga | Equipo | Titulares |
+|---|---|---|---|
+| Amarilla de cada titular (n = 29.206) | 0,1367 | 0,1364 | 0,1335 |
+| 5 o más en el partido (n = 1.745) | 0,2436 | 0,2378 | 0,2378 |
+
+### Decisión
+- **Equipo: aceptado** para las amarillas esperadas y el total.
+- **Titulares: aceptado** para la probabilidad de cada titular, con titulares probables y con la alineación anunciada. La ganancia incluye la posición: en un desglose posterior, sólo descriptivo, la posición sola gana 0,0075 (0,0063 a 0,0086) sobre el equipo y el historial propio suma 0,0040 (0,0030 a 0,0050), con n = 29.206.
+- **Alineación en el total del equipo: no aceptada.** En 2022/23 ganó peso 0 (por 0,00002 frente a 0,5), así que las piezas «equipo» y «titulares» del total son iguales y en 2023/24 la alineación no se probó aparte. No se probó otra variante.
+
+### Calibración y límites
+- Titulares: por décimas, pronosticado de 5,4 % a 25,8 % y observado de 5,8 % a 26,3 %.
+- La probabilidad es **si el jugador es titular**. De 38.306 titulares probables, 29.206 lo fueron; contando a los 38.306 se observa 13,3 % frente a 16,3 % pronosticado.
+- Amarillas por equipo: pronosticado 2,10 y observado 2,11; dispersión de Pearson 0,87 (algo menos dispersas que Poisson).
+- Total: dispersión 1,02. Los dos equipos de un partido están correlacionados (0,16) y la suma de dos Poisson no lo recoge.
+- «5 o más»: pronosticado 41,1 % y observado 42,1 %; en la décima más baja, 23 % frente a 30 %.
+- Por liga, la ganancia del equipo no es concluyente en Ligue 1 (0,0053; -0,0042 a 0,0147, n = 609), que además queda por debajo (1,76 esperadas y 1,91 observadas). La del titular es concluyente en las cinco.
+- Rojas: frecuencia de la liga 9,4 % y observado 9,0 % (n = 3.497 equipos-partido).
+- Excluidos: 26 equipos-partido sin tarjetas (ambas temporadas), 56 del arranque de 2022/23 y 18 titulares de 2023/24 con ID mezclado. 327 titulares sin historial usan el promedio; 13 equipos-partido no tenían planilla anterior.
+- Los titulares probables usan el mismo corte que la alineación anunciada. Calcular días antes usa además algo menos de historial; no se midió.
