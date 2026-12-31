@@ -99,7 +99,12 @@ def server(files, commit=COMMIT, requests=None):
         if requests is not None:
             requests.append(request)
         if request.url.host == "api.github.com":
-            return httpx.Response(200, json={"sha": commit})
+            # Asked for the commit alone; otherwise the answer carries every
+            # change of it, and a large commit is over the download limit.
+            if request.headers["accept"] == "application/vnd.github.sha":
+                return httpx.Response(200, text=commit or "")
+            changes = "x" * (2 << 20)
+            return httpx.Response(200, json={"sha": commit, "files": changes})
         folder, name = request.url.path.split("/")[-2:]
         found = files.get(f"{folder}/players" if "players" in name else folder)
         if found is None:

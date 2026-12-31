@@ -27,7 +27,10 @@ _MAX_REDIRECTS = 5
 _CHUNK = 1 << 20
 # Nothing about the user or the machine; GitHub requires one.
 _HEADERS = {"accept-encoding": "identity", "user-agent": "fip-datasets"}
-_MAX_ANSWER = 1 << 20
+# GitHub's answer with the 40 characters of the commit and nothing else: the
+# usual one also carries all its changes, megabytes for a large commit.
+_ONLY_COMMIT = {"accept": "application/vnd.github.sha"}
+_MAX_ANSWER = 1 << 10
 
 
 class DatasetError(Exception):
@@ -69,7 +72,9 @@ def _redirected(current: httpx.URL, response: httpx.Response) -> httpx.URL:
 
 @contextmanager
 def _answer(
-    url: str, transport: httpx.BaseTransport | None
+    url: str,
+    transport: httpx.BaseTransport | None,
+    extra: dict[str, str] | None = None,
 ) -> Iterator[httpx.Response]:
     """The 200 answer of an allowed host, following redirects between them."""
     # trust_env off: no netrc credentials or proxy settings are picked up.
@@ -79,7 +84,9 @@ def _answer(
             if current.scheme != "https" or current.host not in _HOSTS:
                 raise DatasetError("dirección no permitida")
             try:
-                with client.stream("GET", current, headers=_HEADERS) as response:
+                with client.stream(
+                    "GET", current, headers=_HEADERS | (extra or {})
+                ) as response:
                     if response.is_redirect:
                         current = _redirected(current, response)
                         continue
@@ -110,15 +117,12 @@ def download(
 
 def latest_commit(url: str, *, transport: httpx.BaseTransport | None = None) -> str:
     body = io.BytesIO()
-    with _answer(url, transport) as response:
+    with _answer(url, transport, _ONLY_COMMIT) as response:
         _capped(body, response.iter_bytes(), _MAX_ANSWER)
-    try:
-        commit = json.loads(body.getvalue())["sha"]
-        if re.fullmatch(r"[0-9a-f]{40}", commit):
-            return commit
-    except (ValueError, KeyError, TypeError):
-        pass
-    raise DatasetError("la respuesta no trae un commit válido")
+    commit = body.getvalue().decode("ascii", "replace").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise DatasetError("la respuesta no trae un commit válido")
+    return commit
 
 
 def is_intact(path: Path, sha256: str) -> bool:
