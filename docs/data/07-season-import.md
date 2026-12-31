@@ -143,7 +143,7 @@ La evaluación en vivo del Sprint 09 mantiene sus reglas: ajuste con 2022/23 y v
 | A | Lectores de 11footy y openfootball, migración 0015, equipos y resultados de 2025/26 y 2026/27 | — |
 | B1 | Regla de vínculo de jugadores y muestra de 100 para revisar, sin escribir en la base | A |
 | B2 | Jugadores, alineaciones y estadísticas de 2025/26 y 2026/27 con 11footy y, desde el 8 de noviembre, Open Matchday (incluye C2); equipo actual en la API y en las pantallas de jugadores y equipos | B1 |
-| B3 | Lo mismo para 2022/23 a 2024/25 (jugadores ensayados en copia), y eventos de todas las temporadas | B2 |
+| B3 | Lo mismo para 2022/23 a 2024/25 (jugadores cargados), y eventos de todas las temporadas | B2 |
 | C1 | Resultados de 2026/27 con Open Matchday: comando que baja la última versión y anota su commit y SHA-256 | A |
 | D | Resto de las pantallas y atribución | B3 |
 | F | Prueba de variables de jugadores en los modelos, con 2022/23 y 2023/24 | B3 y diseño aparte |
@@ -301,6 +301,14 @@ Límites:
 - 11footy a veces da un mismo ID a dos personas: aparecen en dos clubes en días casi iguales. Se vieron 8 casos (entre ellos Andrea Carboni, Mohamed Ali Camara e Ibrahima Sissoko), y puede haber más sin partidos tan cercanos. `unlink-player` separa fuentes, no esas dos personas.
 - Jugadores con el mismo nombre en el mismo equipo y temporada: de 9 pares antes a 16 después; 4 tienen revisión abierta.
 - Se leyó el historial de 40 jugadores con planillas a ambos lados de 2025 (`artifacts/player_links/`, ignorada por Git): los recorridos son verosímiles; esto no prueba que cada unión sea correcta.
+
+### Carga de la entrega B3, jugadores, en la base principal (2026-12-31)
+Autorizada por el usuario. Respaldo restaurado antes en una copia idéntica (47 tablas) y ensayo completo sobre esa copia; la carga dio el mismo informe y los mismos conteos.
+
+- 5.026 jugadores nuevos (14.130 en total) y 6.653 partidos vinculados. La base pasa de 283 a 715 MB.
+- Partidos, revisiones, equipos, métricas, features y predicciones quedaron idénticos, igual que el equipo actual de los 5.271 jugadores que tienen uno.
+- Una planilla de 11footy que contradice a un partido cubierto por API-Football queda en cuarentena, con su motivo. No hubo ningún caso.
+- Con el servidor real: lista y búsqueda por nombre en unos 0,3 s, detalle y plantilla en 0,2 s, y búsqueda de dos letras en 0,6 s.
 
 ## Pruebas
 - Lectores con archivos sintéticos: columnas faltantes, vacíos, prórroga, penales, partido suspendido y archivo alterado.
