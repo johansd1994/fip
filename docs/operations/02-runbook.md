@@ -119,9 +119,10 @@ uv run python -m src.pipelines.datasets.cli import-results --apply
 uv run python -m src.pipelines.datasets.cli import-players --apply
 uv run python -m src.pipelines.transformation.cli metrics
 uv run python -m src.pipelines.models.cli upcoming --write
+uv run python -m src.pipelines.cards.cli upcoming --write
 ```
 
-`import-players` actualiza planillas y equipo actual; las predicciones no usan esos datos.
+`import-players` actualiza planillas y equipo actual; las predicciones de resultado no usan esos datos, las de tarjetas sí.
 
 Sin `--write`, `upcoming` sólo muestra el resultado; conviene mirarlo antes. Cada línea tiene la hora de Bogotá, los equipos, las probabilidades del campeón (local/empate/visitante), los goles esperados y tres marcadores de M3 y los avisos; al final, los partidos omitidos y el motivo (`already_started`, `not_scheduled`, `has_result`, `not_regular_season`, `rescheduled`, `not_in_fit_data`).
 
@@ -154,3 +155,17 @@ Comprobar conteos, hashes, migration revision, permisos y consultas. Nunca resta
 
 ## Observabilidad
 Log JSON con timestamp UTC, level, run_id/request_id, job type, provider, endpoint sin secretos, latency_ms, counts, state, error_code. Métricas: quota_remaining, failed_runs, latest_success_at, stale_age, DQ critical, candidate/champion y drift, p95 API. No raw secrets ni URL passwords. Rotación local y retención (propuesta 14 días logs, confirmar términos de raw y política de retención). Scheduler se detiene ante critical/quota, conserva cursor; lock PostgreSQL impide doble ejecución.
+
+### Próximos partidos (T2)
+
+Requiere la migración 0018 (respaldo antes de aplicarla a una base con datos). Va al final de la rutina diaria de predicciones, después de `import-players`:
+
+```bash
+uv run python -m src.pipelines.cards.cli upcoming          # ensayo, no escribe
+uv run python -m src.pipelines.cards.cli upcoming --write
+```
+
+Tarda cerca de 30 segundos. Cada partido muestra las amarillas esperadas (y el promedio de la liga), «5 o más», la frecuencia de rojas, los avisos y los tres titulares probables con más riesgo de cada equipo, con la fecha de su planilla. Los omitidos usan los motivos de `models cli upcoming`, más `no_card_data`.
+
+- Con `stale_sheets`, ejecuta antes `refresh`, `import-results --apply` e `import-players --apply`.
+- Las filas no se pueden modificar ni borrar; repetir agrega otras y cuenta la última anterior al inicio. El downgrade de 0018 se niega mientras haya alguna.

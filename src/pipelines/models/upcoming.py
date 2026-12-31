@@ -256,23 +256,24 @@ class _Fit:
         )
 
 
-def _sorted_out(
-    inputs: UpcomingInputs,
+def sorted_out(
+    candidates: Sequence[UpcomingCandidate], instant: datetime
 ) -> tuple[dict[int, UpcomingCandidate], list[Skipped]]:
+    """The matches to predict, by kickoff, and why the others are not."""
     predicted, skipped = {}, []
-    for found in sorted(inputs.candidates, key=lambda c: (c.kickoff, c.fixture_id)):
+    for found in sorted(candidates, key=lambda c: (c.kickoff, c.fixture_id)):
         reason = skip_reason(
-            found.status, found.kickoff, found.stage, found.has_score, inputs.instant
+            found.status, found.kickoff, found.stage, found.has_score, instant
         )
         if reason is None:
             predicted[found.fixture_id] = found
         else:
             detail = found.status if reason == "not_scheduled" else ""
-            skipped.append(_skipped(found, reason, detail))
+            skipped.append(skipped_match(found, reason, detail))
     return predicted, skipped
 
 
-def _skipped(match: UpcomingCandidate, reason: str, detail: str = "") -> Skipped:
+def skipped_match(match: UpcomingCandidate, reason: str, detail: str = "") -> Skipped:
     return Skipped(
         match.fixture_id,
         match.home_name,
@@ -285,14 +286,14 @@ def _skipped(match: UpcomingCandidate, reason: str, detail: str = "") -> Skipped
 
 def compute(inputs: UpcomingInputs, *, code_revision: str | None) -> Computed:
     versions = registered(inputs.versions)
-    matches, skipped = _sorted_out(inputs)
+    matches, skipped = sorted_out(inputs.candidates, inputs.instant)
     rows: list[UpcomingPrediction] = []
     if matches:
         data = assemble(inputs)
         block = tuple(m for m in data.matches if m.fixture_id in matches)
         fitted = {m.fixture_id for m in block}
         skipped += [
-            _skipped(found, "not_in_fit_data")
+            skipped_match(found, "not_in_fit_data")
             for fixture_id, found in matches.items()
             if fixture_id not in fitted
         ]

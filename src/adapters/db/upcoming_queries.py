@@ -5,10 +5,12 @@ from datetime import datetime
 
 from sqlalchemy import Connection, Engine, RowMapping, text
 
+from src.adapters.db.card_api_queries import counting_cards, measured_cards
 from src.adapters.db.query_scope import read_scope
 from src.adapters.db.read_engine import snapshot
 from src.analytics.cohort import COHORT
 from src.application.ports import PHASE, TARGET
+from src.application.queries.cards import CardPerformanceSource, StoredCards
 from src.application.queries.common import Key, Scope
 from src.application.queries.fixtures import Ref
 from src.application.queries.upcoming import (
@@ -129,7 +131,9 @@ def counting_rows(
     return found
 
 
-def _upcoming_row(row: RowMapping, stored: CountingRows | None) -> UpcomingRow:
+def _upcoming_row(
+    row: RowMapping, stored: CountingRows | None, cards: StoredCards | None
+) -> UpcomingRow:
     return UpcomingRow(
         row["fixture_id"],
         row["kickoff_at"],
@@ -139,6 +143,7 @@ def _upcoming_row(row: RowMapping, stored: CountingRows | None) -> UpcomingRow:
         Ref(row["home_id"], row["home"]),
         Ref(row["away_id"], row["away"]),
         stored,
+        cards,
     )
 
 
@@ -185,11 +190,22 @@ class PostgresUpcomingQueries:
                 .mappings()
                 .all()
             )
-            stored = counting_rows(connection, [r["fixture_id"] for r in found])
+            ids = [r["fixture_id"] for r in found]
+            stored, cards = counting_rows(connection, ids), counting_cards(
+                connection, ids
+            )
             scope = read_scope(
                 connection, _SCOPE.format(matches=_MATCHES, where=where), params
             )
-        return [_upcoming_row(r, stored.get(r["fixture_id"])) for r in found], scope
+        rows = [
+            _upcoming_row(r, stored.get(r["fixture_id"]), cards.get(r["fixture_id"]))
+            for r in found
+        ]
+        return rows, scope
+
+    def card_performance(self) -> CardPerformanceSource:
+        with snapshot(self._engine) as connection:
+            return measured_cards(connection)
 
     def performance(self) -> PerformanceSource:
         with snapshot(self._engine) as connection:

@@ -229,6 +229,44 @@ _UPCOMING = {
     "models_agree": True,
 }
 
+_CARDS_TEAM = {
+    "expected_yellows": 2.1,
+    "league_mean": 1.9,
+    "sheet_date": "2025-01-11T15:00:00Z",
+    "players_at_risk": [
+        {"player": {"id": 201, "name": "Jugador Sintético"}, "probability": 0.27}
+    ],
+}
+_CARDS = {
+    "model_version": "c1",
+    "computed_at": _OBSERVED,
+    "published_at": _OBSERVED,
+    "home": _CARDS_TEAM,
+    "away": {**_CARDS_TEAM, "expected_yellows": 2.4, "league_mean": 2.2},
+    "expected_total": 4.5,
+    "five_or_more": 0.47,
+    "league_red_rate": 0.09,
+    "warnings": ["low_history"],
+}
+CARD_PERFORMANCE = {
+    "model_version": "c1",
+    "matches": 2,
+    "enough_sample": False,
+    "team_yellows": {
+        "n": 4,
+        "excluded_unknown": 0,
+        "log_loss": 1.68,
+        "league_mean_log_loss": 1.7,
+    },
+    "starters": {
+        "n": 36,
+        "excluded_unknown": 0,
+        "brier": 0.133,
+        "league_share_brier": 0.137,
+    },
+    **_META,
+}
+
 UPCOMING = {
     "items": [
         {
@@ -240,6 +278,7 @@ UPCOMING = {
             "away": _AWAY,
             "prediction": _UPCOMING,
             "unavailable_reason": None,
+            "cards": _CARDS,
         },
         {
             "id": 102,
@@ -250,6 +289,7 @@ UPCOMING = {
             "away": _HOME,
             "prediction": None,
             "unavailable_reason": "not_computed",
+            "cards": None,
         },
     ],
     "next_cursor": None,

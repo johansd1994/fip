@@ -1,7 +1,7 @@
 """Stored rows as CardMatch, with the historical availability of ADR 011."""
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import Engine
@@ -25,10 +25,14 @@ def assemble(
     revisions: Sequence[Mapping[str, Any]],
     current: Sequence[Mapping[str, Any]],
     sheets: Sequence[Mapping[str, Any]],
+    seasons: Collection[str] = SEASONS,
 ) -> list[CardMatch]:
-    """A match's cards are known when its result is (ADR 011)."""
+    """A match's cards are known when its result is (ADR 011).
+
+    Only serving passes other seasons: the evaluation keeps the guard.
+    """
     for row in (*revisions, *current):
-        if row["season"] not in SEASONS:
+        if row["season"] not in seasons:
             raise SeasonNotAllowed(row["season"])
     known_at = result_known_at(
         [

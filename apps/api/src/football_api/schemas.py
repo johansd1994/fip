@@ -493,6 +493,64 @@ class UpcomingPrediction(Response):
     )
 
 
+class CardRisk(Response):
+    player: Ref
+    probability: float = Field(description="De recibir amarilla, si es titular.")
+
+
+class CardsTeam(Response):
+    expected_yellows: float = Field(description="Jugadores amonestados esperados.")
+    league_mean: float = Field(description="Promedio de la liga en esa localía.")
+    sheet_date: datetime | None = Field(
+        description="Inicio del partido de cuya planilla salen los titulares "
+        "probables; null sin planilla."
+    )
+    players_at_risk: list[CardRisk] = Field(
+        description="Los tres titulares probables con más riesgo."
+    )
+
+
+class Cards(Response):
+    model_version: str
+    computed_at: datetime = Field(description="Instante del cálculo.")
+    published_at: datetime = Field(description="Instante en que se guardó.")
+    home: CardsTeam
+    away: CardsTeam
+    expected_total: float
+    five_or_more: float = Field(description="Probabilidad de 5 amarillas o más.")
+    league_red_rate: float = Field(
+        description="Equipos-partido de la liga con roja; no es un pronóstico."
+    )
+    warnings: list[str] = Field(
+        description="stale_sheets, no_sheet, low_history o ligue1_inconclusive."
+    )
+
+
+class TeamYellowScores(Response):
+    n: int = Field(description="Equipos-partido medidos.")
+    excluded_unknown: int = Field(description="Sin tarjetas conocidas.")
+    log_loss: float | None
+    league_mean_log_loss: float | None
+
+
+class CardStarterScores(Response):
+    n: int = Field(description="Titulares previstos que fueron titulares.")
+    excluded_unknown: int
+    brier: float | None
+    league_share_brier: float | None
+
+
+class CardPerformance(Response):
+    model_version: str
+    matches: int = Field(description="Partidos terminados medidos.")
+    enough_sample: bool = Field(description="false con menos de 100 partidos.")
+    team_yellows: TeamYellowScores
+    starters: CardStarterScores
+    as_of: datetime | None
+    source: list[str]
+    freshness: Freshness
+
+
 class UpcomingFixture(Response):
     id: int
     kickoff_at: datetime
@@ -503,6 +561,9 @@ class UpcomingFixture(Response):
     prediction: UpcomingPrediction | None
     unavailable_reason: str | None = Field(
         description="competition_not_modelled, not_computed o kickoff_changed."
+    )
+    cards: Cards | None = Field(
+        description="Tarjetas guardadas antes del inicio; null sin cálculo."
     )
 
 
@@ -548,12 +609,18 @@ class FixturePredictions(Response):
         "sin model_version.",
     )
 
-    # Without one the answer keeps its previous shape, key for key.
+    cards: Cards | None = Field(
+        None,
+        description="Tarjetas guardadas antes del inicio; sólo sin model_version.",
+    )
+
+    # Without them the answer keeps its previous shape, key for key.
     @model_serializer(mode="wrap")
     def _omit_absent_upcoming(self, serialize: SerializerFunctionWrapHandler):
         found = serialize(self)
-        if self.upcoming is None:
-            del found["upcoming"]
+        for name in ("upcoming", "cards"):
+            if getattr(self, name) is None:
+                del found[name]
         return found
 
 

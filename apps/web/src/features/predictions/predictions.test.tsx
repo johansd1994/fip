@@ -4,6 +4,7 @@ import { createQueryClient } from '../../lib/query';
 import { failure, renderApp, stubApi, type Handler } from '../../test/api';
 import * as matchPayloads from '../../test/match';
 import {
+  cardPerformance,
   performance,
   upcomingCollection,
   upcomingMatch,
@@ -12,6 +13,7 @@ import {
 
 const UPCOMING = '/api/v1/predictions/upcoming';
 const PERFORMANCE = '/api/v1/predictions/performance';
+const CARD_PERFORMANCE = '/api/v1/predictions/cards/performance';
 
 const stub = (handler: Handler = () => undefined) =>
   stubApi((url) => {
@@ -19,6 +21,7 @@ const stub = (handler: Handler = () => undefined) =>
     if (own) return own;
     if (url.pathname === UPCOMING) return { body: upcomingCollection([upcomingMatch(1)]) };
     if (url.pathname === PERFORMANCE) return { body: performance() };
+    if (url.pathname === CARD_PERFORMANCE) return { body: cardPerformance() };
     return undefined;
   });
 const listing = (...items: Parameters<typeof upcomingCollection>) =>
@@ -58,7 +61,7 @@ test('the page says where each number comes from and how far to trust it', async
   expect(found.textContent).toContain('Último resultado usado: partido del 27/12/2098, 14:00');
   const main = screen.getByRole('main').textContent!;
   expect(main).toContain('el favorito gana cerca de la mitad de las veces');
-  expect(main).toContain('No usan lesiones ni alineaciones');
+  expect(main).toContain('El ganador y los goles no usan lesiones ni alineaciones');
   expect(main).not.toMatch(/apuesta|cuota|apost/i);
 });
 
@@ -200,7 +203,7 @@ test('performance compares each model with the league frequencies', async () => 
   scored(140);
   renderApp('/predictions');
   const region = await how();
-  const table = await within(region).findByRole('table');
+  const table = await within(region).findByRole('table', { name: /predicciones/ });
   const rows = within(table)
     .getAllByRole('row')
     .map((row) => [...row.children].map((cell) => cell.textContent));
@@ -219,7 +222,7 @@ test('with fewer than 100 matches it is too early to conclude', async () => {
   scored(12);
   renderApp('/predictions');
   const region = await how();
-  await within(region).findByRole('table');
+  await within(region).findByRole('table', { name: /predicciones/ });
   expect(region.textContent).toContain('Todavía son pocos partidos para concluir');
 });
 
@@ -228,7 +231,7 @@ test('with no measured match there are no figures', async () => {
   renderApp('/predictions');
   const region = await how();
   expect(await within(region).findByText(/^Todavía no hay partidos medidos/)).toBeTruthy();
-  expect(within(region).queryByRole('table')).toBeNull();
+  expect(within(region).queryByRole('table', { name: /predicciones/ })).toBeNull();
   expect(region.textContent).not.toMatch(/0,000|0 de 0/);
 });
 

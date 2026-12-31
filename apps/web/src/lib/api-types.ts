@@ -381,6 +381,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/predictions/cards/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cómo van los pronósticos de tarjetas guardados
+         * @description Sobre los partidos terminados, con el último pronóstico publicado antes de su inicio: LogLoss de las amarillas de cada equipo y Brier de cada titular previsto que fue titular, contra la liga. Una tarjeta desconocida se excluye y se cuenta. Con menos de 100 partidos no permite concluir.
+         */
+        get: operations["getCardPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/predictions/performance": {
         parameters: {
             query?: never;
@@ -577,6 +597,110 @@ export interface components {
              * @description Terminados sin marcador a 90 minutos.
              */
             without_result: number;
+        };
+        /** CardPerformance */
+        CardPerformance: {
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Enough Sample
+             * @description false con menos de 100 partidos.
+             */
+            enough_sample: boolean;
+            freshness: components["schemas"]["Freshness"];
+            /**
+             * Matches
+             * @description Partidos terminados medidos.
+             */
+            matches: number;
+            /** Model Version */
+            model_version: string;
+            /** Source */
+            source: string[];
+            starters: components["schemas"]["CardStarterScores"];
+            team_yellows: components["schemas"]["TeamYellowScores"];
+        };
+        /** CardRisk */
+        CardRisk: {
+            player: components["schemas"]["Ref"];
+            /**
+             * Probability
+             * @description De recibir amarilla, si es titular.
+             */
+            probability: number;
+        };
+        /** CardStarterScores */
+        CardStarterScores: {
+            /** Brier */
+            brier: number | null;
+            /** Excluded Unknown */
+            excluded_unknown: number;
+            /** League Share Brier */
+            league_share_brier: number | null;
+            /**
+             * N
+             * @description Titulares previstos que fueron titulares.
+             */
+            n: number;
+        };
+        /** Cards */
+        Cards: {
+            away: components["schemas"]["CardsTeam"];
+            /**
+             * Computed At
+             * Format: date-time
+             * @description Instante del cálculo.
+             */
+            computed_at: string;
+            /** Expected Total */
+            expected_total: number;
+            /**
+             * Five Or More
+             * @description Probabilidad de 5 amarillas o más.
+             */
+            five_or_more: number;
+            home: components["schemas"]["CardsTeam"];
+            /**
+             * League Red Rate
+             * @description Equipos-partido de la liga con roja; no es un pronóstico.
+             */
+            league_red_rate: number;
+            /** Model Version */
+            model_version: string;
+            /**
+             * Published At
+             * Format: date-time
+             * @description Instante en que se guardó.
+             */
+            published_at: string;
+            /**
+             * Warnings
+             * @description stale_sheets, no_sheet, low_history o ligue1_inconclusive.
+             */
+            warnings: string[];
+        };
+        /** CardsTeam */
+        CardsTeam: {
+            /**
+             * Expected Yellows
+             * @description Jugadores amonestados esperados.
+             */
+            expected_yellows: number;
+            /**
+             * League Mean
+             * @description Promedio de la liga en esa localía.
+             */
+            league_mean: number;
+            /**
+             * Players At Risk
+             * @description Los tres titulares probables con más riesgo.
+             */
+            players_at_risk: components["schemas"]["CardRisk"][];
+            /**
+             * Sheet Date
+             * @description Inicio del partido de cuya planilla salen los titulares probables; null sin planilla.
+             */
+            sheet_date: string | null;
         };
         /** ChampionNumbers */
         ChampionNumbers: {
@@ -776,6 +900,8 @@ export interface components {
         };
         /** FixturePredictions */
         FixturePredictions: {
+            /** @description Tarjetas guardadas antes del inicio; sólo sin model_version. */
+            cards?: components["schemas"]["Cards"] | null;
             /** Fixture Id */
             fixture_id: number;
             prediction: components["schemas"]["Prediction"] | null;
@@ -1689,6 +1815,23 @@ export interface components {
             source: string[];
             team: components["schemas"]["Ref"];
         };
+        /** TeamYellowScores */
+        TeamYellowScores: {
+            /**
+             * Excluded Unknown
+             * @description Sin tarjetas conocidas.
+             */
+            excluded_unknown: number;
+            /** League Mean Log Loss */
+            league_mean_log_loss: number | null;
+            /** Log Loss */
+            log_loss: number | null;
+            /**
+             * N
+             * @description Equipos-partido medidos.
+             */
+            n: number;
+        };
         /** UpcomingCollection */
         UpcomingCollection: {
             /** As Of */
@@ -1704,6 +1847,8 @@ export interface components {
         /** UpcomingFixture */
         UpcomingFixture: {
             away: components["schemas"]["Ref"];
+            /** @description Tarjetas guardadas antes del inicio; null sin cálculo. */
+            cards: components["schemas"]["Cards"] | null;
             home: components["schemas"]["Ref"];
             /** Id */
             id: number;
@@ -3007,6 +3152,62 @@ export interface operations {
             };
             /** @description El recurso solicitado no existe. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La solicitud tiene parámetros no válidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ocurrió un error interno. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La base de datos no está disponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getCardPerformance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardPerformance"];
+                };
+            };
+            /** @description El encabezado Host no está permitido. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

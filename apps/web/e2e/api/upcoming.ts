@@ -1,6 +1,12 @@
 // The invented next week of the end-to-end API. Dates follow today, so none has started.
 import type { Schemas } from '../../src/lib/api';
-import { performance, upcomingMatch, upcomingPrediction } from '../../src/test/upcoming.ts';
+import {
+  cardForecast,
+  cardPerformance,
+  performance,
+  upcomingMatch,
+  upcomingPrediction,
+} from '../../src/test/upcoming.ts';
 import { CUP, LEAGUE, META, teams } from './league.ts';
 
 const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
@@ -13,8 +19,11 @@ export const prediction = (extra: Partial<Schemas['UpcomingPrediction']> = {}) =
     ...extra,
   });
 
+export const cards = (extra: Partial<Schemas['Cards']> = {}) =>
+  cardForecast({ computed_at: at(0), published_at: at(0), ...extra });
+
 export const upcoming: Schemas['UpcomingFixture'][] = [
-  upcomingMatch(1, { kickoff_at: at(1), home: teams[0], away: teams[1], prediction: prediction() }),
+  upcomingMatch(1, { kickoff_at: at(1), home: teams[0], away: teams[1], prediction: prediction(), cards: cards() }),
   upcomingMatch(2, {
     kickoff_at: at(1.01),
     home: teams[2],
@@ -24,6 +33,7 @@ export const upcoming: Schemas['UpcomingFixture'][] = [
       models_agree: false,
       warnings: ['low_history', 'stale_results'],
     }),
+    cards: cards({ warnings: ['low_history', 'stale_sheets'] }),
   }),
   upcomingMatch(3, {
     kickoff_at: at(2),
@@ -50,3 +60,7 @@ export function upcomingReply(url: URL): Schemas['UpcomingCollection'] {
 }
 
 export const performanceReply = (): Schemas['Performance'] => ({ ...performance(40), ...META });
+export const cardPerformanceReply = (): Schemas['CardPerformance'] => ({
+  ...cardPerformance(40),
+  ...META,
+});

@@ -8,7 +8,7 @@ import { failure, type Reply } from '../../src/test/payloads.ts';
 import { playerMetrics } from '../../src/test/players.ts';
 import { series, teamMetrics } from '../../src/test/teams.ts';
 import { CUP, LEAGUE, leagues, matches, META, teams } from './league.ts';
-import { performanceReply, upcomingReply } from './upcoming.ts';
+import { cardPerformanceReply, performanceReply, upcomingReply } from './upcoming.ts';
 
 const ok = (body: unknown): Reply => ({ body });
 const unknown = failure(404, 'not_found');
@@ -198,6 +198,7 @@ export function answer(url: URL, method: string, body: string): Reply {
   if (path === '/fixtures') return ok(paged(url, filtered(url)));
   if (path === '/predictions/upcoming') return ok(upcomingReply(url));
   if (path === '/predictions/performance') return ok(performanceReply());
+  if (path === '/predictions/cards/performance') return ok(cardPerformanceReply());
   if (path === '/teams') {
     const text = (url.searchParams.get('search') ?? '').toLowerCase();
     return ok(paged(url, teams.filter((one) => one.name.toLowerCase().includes(text))));

@@ -132,6 +132,229 @@
         "title": "CalibrationCounts",
         "type": "object"
       },
+      "CardPerformance": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "enough_sample": {
+            "description": "false con menos de 100 partidos.",
+            "title": "Enough Sample",
+            "type": "boolean"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "matches": {
+            "description": "Partidos terminados medidos.",
+            "title": "Matches",
+            "type": "integer"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          },
+          "starters": {
+            "$ref": "#/components/schemas/CardStarterScores"
+          },
+          "team_yellows": {
+            "$ref": "#/components/schemas/TeamYellowScores"
+          }
+        },
+        "required": [
+          "model_version",
+          "matches",
+          "enough_sample",
+          "team_yellows",
+          "starters",
+          "as_of",
+          "source",
+          "freshness"
+        ],
+        "title": "CardPerformance",
+        "type": "object"
+      },
+      "CardRisk": {
+        "properties": {
+          "player": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "probability": {
+            "description": "De recibir amarilla, si es titular.",
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "player",
+          "probability"
+        ],
+        "title": "CardRisk",
+        "type": "object"
+      },
+      "CardStarterScores": {
+        "properties": {
+          "brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier"
+          },
+          "excluded_unknown": {
+            "title": "Excluded Unknown",
+            "type": "integer"
+          },
+          "league_share_brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "League Share Brier"
+          },
+          "n": {
+            "description": "Titulares previstos que fueron titulares.",
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "excluded_unknown",
+          "brier",
+          "league_share_brier"
+        ],
+        "title": "CardStarterScores",
+        "type": "object"
+      },
+      "Cards": {
+        "properties": {
+          "away": {
+            "$ref": "#/components/schemas/CardsTeam"
+          },
+          "computed_at": {
+            "description": "Instante del cálculo.",
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "expected_total": {
+            "title": "Expected Total",
+            "type": "number"
+          },
+          "five_or_more": {
+            "description": "Probabilidad de 5 amarillas o más.",
+            "title": "Five Or More",
+            "type": "number"
+          },
+          "home": {
+            "$ref": "#/components/schemas/CardsTeam"
+          },
+          "league_red_rate": {
+            "description": "Equipos-partido de la liga con roja; no es un pronóstico.",
+            "title": "League Red Rate",
+            "type": "number"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "published_at": {
+            "description": "Instante en que se guardó.",
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "warnings": {
+            "description": "stale_sheets, no_sheet, low_history o ligue1_inconclusive.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_version",
+          "computed_at",
+          "published_at",
+          "home",
+          "away",
+          "expected_total",
+          "five_or_more",
+          "league_red_rate",
+          "warnings"
+        ],
+        "title": "Cards",
+        "type": "object"
+      },
+      "CardsTeam": {
+        "properties": {
+          "expected_yellows": {
+            "description": "Jugadores amonestados esperados.",
+            "title": "Expected Yellows",
+            "type": "number"
+          },
+          "league_mean": {
+            "description": "Promedio de la liga en esa localía.",
+            "title": "League Mean",
+            "type": "number"
+          },
+          "players_at_risk": {
+            "description": "Los tres titulares probables con más riesgo.",
+            "items": {
+              "$ref": "#/components/schemas/CardRisk"
+            },
+            "title": "Players At Risk",
+            "type": "array"
+          },
+          "sheet_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inicio del partido de cuya planilla salen los titulares probables; null sin planilla.",
+            "title": "Sheet Date"
+          }
+        },
+        "required": [
+          "expected_yellows",
+          "league_mean",
+          "sheet_date",
+          "players_at_risk"
+        ],
+        "title": "CardsTeam",
+        "type": "object"
+      },
       "ChampionNumbers": {
         "properties": {
           "family": {
@@ -753,6 +976,17 @@
       },
       "FixturePredictions": {
         "properties": {
+          "cards": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cards"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tarjetas guardadas antes del inicio; sólo sin model_version."
+          },
           "fixture_id": {
             "title": "Fixture Id",
             "type": "integer"
@@ -3421,6 +3655,50 @@
         "title": "TeamSquad",
         "type": "object"
       },
+      "TeamYellowScores": {
+        "properties": {
+          "excluded_unknown": {
+            "description": "Sin tarjetas conocidas.",
+            "title": "Excluded Unknown",
+            "type": "integer"
+          },
+          "league_mean_log_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "League Mean Log Loss"
+          },
+          "log_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Loss"
+          },
+          "n": {
+            "description": "Equipos-partido medidos.",
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "excluded_unknown",
+          "log_loss",
+          "league_mean_log_loss"
+        ],
+        "title": "TeamYellowScores",
+        "type": "object"
+      },
       "UpcomingCollection": {
         "properties": {
           "as_of": {
@@ -3479,6 +3757,17 @@
           "away": {
             "$ref": "#/components/schemas/Ref"
           },
+          "cards": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cards"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tarjetas guardadas antes del inicio; null sin cálculo."
+          },
           "home": {
             "$ref": "#/components/schemas/Ref"
           },
@@ -3529,7 +3818,8 @@
           "home",
           "away",
           "prediction",
-          "unavailable_reason"
+          "unavailable_reason",
+          "cards"
         ],
         "title": "UpcomingFixture",
         "type": "object"
@@ -7820,6 +8110,146 @@
         ]
       }
     },
+    "/api/v1/predictions/cards/performance": {
+      "get": {
+        "description": "Sobre los partidos terminados, con el último pronóstico publicado antes de su inicio: LogLoss de las amarillas de cada equipo y Brier de cada titular previsto que fue titular, contra la liga. Una tarjeta desconocida se excluye y se cuenta. Con menos de 100 partidos no permite concluir.",
+        "operationId": "getCardPerformance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "enough_sample": false,
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "matches": 2,
+                      "model_version": "c1",
+                      "source": [
+                        "api_football"
+                      ],
+                      "starters": {
+                        "brier": 0.133,
+                        "excluded_unknown": 0,
+                        "league_share_brier": 0.137,
+                        "n": 36
+                      },
+                      "team_yellows": {
+                        "excluded_unknown": 0,
+                        "league_mean_log_loss": 1.7,
+                        "log_loss": 1.68,
+                        "n": 4
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CardPerformance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Cómo van los pronósticos de tarjetas guardados",
+        "tags": [
+          "Predicciones"
+        ]
+      }
+    },
     "/api/v1/predictions/performance": {
       "get": {
         "description": "Sobre los partidos terminados, con la última predicción publicada antes de su inicio. Con menos de 100 partidos no permite concluir.",
@@ -8044,6 +8474,45 @@
                             "id": 11,
                             "name": "Club Sintético B"
                           },
+                          "cards": {
+                            "away": {
+                              "expected_yellows": 2.4,
+                              "league_mean": 2.2,
+                              "players_at_risk": [
+                                {
+                                  "player": {
+                                    "id": 201,
+                                    "name": "Jugador Sintético"
+                                  },
+                                  "probability": 0.27
+                                }
+                              ],
+                              "sheet_date": "2025-01-11T15:00:00Z"
+                            },
+                            "computed_at": "2025-01-15T12:00:00Z",
+                            "expected_total": 4.5,
+                            "five_or_more": 0.47,
+                            "home": {
+                              "expected_yellows": 2.1,
+                              "league_mean": 1.9,
+                              "players_at_risk": [
+                                {
+                                  "player": {
+                                    "id": 201,
+                                    "name": "Jugador Sintético"
+                                  },
+                                  "probability": 0.27
+                                }
+                              ],
+                              "sheet_date": "2025-01-11T15:00:00Z"
+                            },
+                            "league_red_rate": 0.09,
+                            "model_version": "c1",
+                            "published_at": "2025-01-15T12:00:00Z",
+                            "warnings": [
+                              "low_history"
+                            ]
+                          },
                           "home": {
                             "id": 10,
                             "name": "Club Sintético A"
@@ -8112,6 +8581,7 @@
                             "id": 10,
                             "name": "Club Sintético A"
                           },
+                          "cards": null,
                           "home": {
                             "id": 11,
                             "name": "Club Sintético B"

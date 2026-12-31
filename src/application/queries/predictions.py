@@ -7,6 +7,7 @@ from typing import Protocol
 
 from src.analytics.cohort import COHORT
 from src.application.errors import ResourceNotFound
+from src.application.queries.cards import Cards, StoredCards, describe_cards
 from src.application.queries.upcoming import (
     CountingRows,
     UpcomingPrediction,
@@ -55,6 +56,7 @@ class PredictionLookup:
     published: tuple[datetime, datetime] | None = None
     # Predicted before kickoff, for a match without an evaluated prediction.
     upcoming: CountingRows | None = None
+    cards: StoredCards | None = None
 
 
 class PredictionQueries(Protocol):
@@ -123,6 +125,7 @@ class FixturePredictions:
     prediction: Prediction | None
     unavailable_reason: str | None
     upcoming: UpcomingPrediction | None = None
+    cards: Cards | None = None
 
 
 def _prediction(found: StoredPrediction, champion: str | None) -> Prediction:
@@ -190,7 +193,8 @@ class GetPrediction:
             reason = "outside_published_period"
         else:
             reason = "not_published"
-        upcoming = None
-        if version_id is None and found.upcoming and found.competition in _MODELLED:
-            upcoming = describe(found.upcoming)
-        return FixturePredictions(fixture_id, None, reason, upcoming)
+        upcoming = cards = None
+        if version_id is None and found.competition in _MODELLED:
+            upcoming = describe(found.upcoming) if found.upcoming else None
+            cards = describe_cards(found.cards) if found.cards else None
+        return FixturePredictions(fixture_id, None, reason, upcoming, cards)

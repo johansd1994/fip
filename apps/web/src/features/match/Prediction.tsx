@@ -1,6 +1,7 @@
 import { Loaded } from '../../components/states';
 import type { Schemas } from '../../lib/api';
 import { formatDateTime, formatPercent, isFinished, sourceLabel } from '../../lib/format';
+import { Cards } from '../predictions/Cards';
 import { Caveat, Forecast } from '../predictions/Forecast';
 import { familyLabel, noPrediction, SPLITS, warningLabel } from './labels';
 import { useModels, usePrediction } from './queries';
@@ -137,23 +138,35 @@ export function Prediction({ fixture }: { fixture: Fixture }) {
       <section aria-labelledby="prediccion">
         <h2 id="prediccion">Predicción</h2>
         <Loaded query={prediction} name="predicción">
-          {(data) =>
-            data.prediction ? (
-              <Probabilities fixture={fixture} found={data.prediction} />
-            ) : data.upcoming ? (
-              <>
-                <Forecast
+          {(data) => (
+            <>
+              {data.prediction ? (
+                <Probabilities fixture={fixture} found={data.prediction} />
+              ) : data.upcoming ? (
+                <>
+                  <Forecast
+                    home={fixture.home}
+                    away={fixture.away}
+                    kickoff={fixture.revision?.kickoff_at}
+                    found={data.upcoming}
+                  />
+                  <Caveat />
+                </>
+              ) : (
+                <p className="state">{noPrediction(data.unavailable_reason)}</p>
+              )}
+              {data.cards && (
+                <Cards
                   home={fixture.home}
                   away={fixture.away}
+                  cards={data.cards}
                   kickoff={fixture.revision?.kickoff_at}
-                  found={data.upcoming}
+                  level={3}
+                  startSaid={Boolean(data.upcoming)}
                 />
-                <Caveat />
-              </>
-            ) : (
-              <p className="state">{noPrediction(data.unavailable_reason)}</p>
-            )
-          }
+              )}
+            </>
+          )}
         </Loaded>
       </section>
       {found && <ScoreMatrix fixture={fixture} score={played(fixture)} shown={found} />}

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Sin publicar
+- Tarjetas, entrega T2, parte 2 (ml/03, web): bloque «Tarjetas» en Predicciones y en la página del partido, y su medición en «Cómo va». Sin dependencias nuevas.
+- Tarjetas, entrega T2, parte 1 (ml/03, backend): `cards.cli upcoming [--write]` con la configuración de T1 congelada (`c1`), migración 0018 (`ml.upcoming_cards`, sólo inserción), bloque `cards` en `GET /predictions/upcoming` y en la predicción de un partido, y `GET /predictions/cards/performance`. Ensayada en una copia; la base principal no se tocó. Sin dependencias nuevas; la web aún no lo muestra.
 - Tarjetas, entrega T1 (ml/03): `cards.cli evaluate` calcula y mide en 2023/24 las amarillas por equipo y por titular, en sólo lectura. Sin pantalla, API, migración ni dependencias.
 - `datasets.cli refresh` pide a GitHub sólo el identificador del último commit: con un commit grande la respuesta completa superaba el tope y la descarga se detenía.
 - ADR 013, entrega B3 (jugadores): `import-players` añade planillas y estadísticas de 11footy de 2022/23 a 2024/25 a los partidos ya guardados, sin cambiarlos; las paradas y los goles encajados en 0 que el propio partido desmiente quedan desconocidos; tres parejas de equipos revisadas más. Las consultas de jugadores y plantillas se reescribieron para el nuevo volumen, con las mismas respuestas. Cargada en la base principal el 2026-12-31. Sin migraciones ni dependencias. Los eventos quedan pendientes.

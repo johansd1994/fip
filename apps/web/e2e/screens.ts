@@ -29,6 +29,7 @@ export const SCREENS: { name: string; path: string; ready: (page: Page) => Promi
     ready: async (page) => {
       await expect(page.getByRole('article')).toHaveCount(4);
       await table(page, 'Aciertos y errores de las predicciones');
+      await table(page, 'Errores de los pronósticos de tarjetas');
     },
   },
   {

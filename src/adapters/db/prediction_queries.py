@@ -2,6 +2,7 @@
 
 from sqlalchemy import Engine, RowMapping, text
 
+from src.adapters.db.card_api_queries import counting_cards
 from src.adapters.db.read_engine import snapshot
 from src.adapters.db.upcoming_queries import counting_rows
 from src.analytics.cohort import COHORT
@@ -85,9 +86,10 @@ class PostgresPredictionQueries:
                 return None
             asked = params | {"version": version_id or found["champion"]}
             row = connection.execute(text(_PREDICTION), asked).mappings().first()
-            published = upcoming = None
+            published = upcoming = cards = None
             if row is None:
                 upcoming = counting_rows(connection, [fixture_id]).get(fixture_id)
+                cards = counting_cards(connection, [fixture_id]).get(fixture_id)
                 first, last = connection.execute(text(_PUBLISHED), asked).one()
                 published = None if first is None else (first, last)
         return PredictionLookup(
@@ -98,4 +100,5 @@ class PostgresPredictionQueries:
             found["kickoff_at"],
             published,
             upcoming,
+            cards,
         )

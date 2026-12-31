@@ -16,6 +16,7 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /fixtures/{id}/predictions | model_version | predicción publicada o motivo | 07 |
 | GET /predictions/upcoming | league,cursor,limit | próximos 7 días con su predicción o motivo | ml/02 |
 | GET /predictions/performance | — | aciertos, LogLoss y Brier de lo predicho | ml/02 |
+| GET /predictions/cards/performance | — | LogLoss y Brier de las tarjetas pronosticadas | ml/03 |
 | GET /teams | search,league_id,season,cursor,limit | equipos | 07 |
 | GET /teams/{id}/metrics | season,from,to | KPIs, series y coverage | 07 |
 | GET /teams/{id}/squad | — | plantilla actual | ADR 013 |
@@ -192,6 +193,31 @@ Sin parámetros. Sobre los partidos `FT`, `AET` o `PEN` con marcador a 90 minuto
 
 ### `upcoming` en `GET /fixtures/{id}/predictions`
 Campo opcional añadido, con la forma de `prediction` de arriba; si no aplica, la clave no aparece y la respuesta es la de antes. Sólo cuando `prediction` es null, sin `model_version`, en una liga y con predicción que cuenta; incluye partidos ya empezados o terminados. `prediction` y `unavailable_reason` no cambian.
+
+## Tarjetas (ml/03)
+Sólo lectura, con la migración 0018. La API **no calcula**: sirve lo que guardó `cards.cli upcoming --write`. Cuenta la última fila publicada para el inicio vigente; un partido reprogramado queda sin pronóstico.
+
+### `cards`
+En cada elemento de `GET /predictions/upcoming` (null sin cálculo y en copas) y en `GET /fixtures/{id}/predictions` (la clave no aparece sin cálculo, con `model_version` o en un partido con predicción evaluada).
+
+| Campo | Contenido |
+|---|---|
+| `model_version`, `computed_at`, `published_at` | `c1` e instantes de cálculo y guardado |
+| `home`, `away` | `expected_yellows`, `league_mean` (promedio de la liga en esa localía), `sheet_date` (partido de cuya planilla salen los titulares probables; null sin planilla) y `players_at_risk` (hasta tres: `player`, `probability` si es titular) |
+| `expected_total`, `five_or_more` | Suma de ambos equipos y probabilidad de 5 amarillas o más (suma de dos Poisson) |
+| `league_red_rate` | Frecuencia de la liga; no es un pronóstico |
+| `warnings` | `stale_sheets`, `no_sheet`, `low_history`, `ligue1_inconclusive` |
+
+### `GET /predictions/cards/performance`
+Sin parámetros. Partidos terminados con pronóstico guardado para su inicio.
+
+| Campo | Contenido |
+|---|---|
+| `model_version`, `matches`, `enough_sample` | `matches`: con al menos un equipo de tarjetas conocidas; `enough_sample` es false con menos de 100 |
+| `team_yellows` | `n` (equipos-partido), `excluded_unknown`, `log_loss`, `league_mean_log_loss` |
+| `starters` | Titulares previstos que fueron titulares: `n`, `excluded_unknown`, `brier`, `league_share_brier` |
+
+Sin datos, las métricas son null (nunca 0) y la frescura es `unknown`.
 
 ## Calibración (Sprint 08, entrega 4)
 `GET /models/{id}/calibration?split=validation|test` (`split` obligatorio). Sólo lectura, sin migración: agrega las predicciones ya publicadas contra el resultado a 90 minutos de la revisión vigente. No calcula ningún modelo ni carga librerías de ML.

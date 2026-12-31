@@ -15,6 +15,16 @@ SEPARATION = timedelta(hours=36)  # two clubs closer than this: two people, one 
 PRIOR_STARTS = 5.0  # shrinkage of a player's minutes per start; not tuned
 _ORIGIN = datetime.fromisoformat("2022-01-01T00:00:00+00:00")
 
+# The configuration chosen in 2022/23 by T1, frozen: nothing is tuned again.
+FORECAST_VERSION = "c1"
+TEAM_STRENGTH = 20.0  # matches
+TEAM_HALF_LIFE = 180.0  # days
+PLAYER_STRENGTH = 3600.0  # minutes
+PLAYER_HALF_LIFE: float | None = None
+BY_POSITION = True
+LINEUP_WEIGHT = 0.5  # of the eleven, in each starter's probability
+TOTAL_WEIGHT = 0.0  # of the eleven, in the team total
+
 
 @dataclass(frozen=True)
 class Appearance:
@@ -150,6 +160,26 @@ def booking_probability(share: float, ratio: float) -> float:
     return 1 - exp(log(1 - share) * ratio) if share < 1 else 1.0
 
 
+def starter_probability(
+    context: Context,
+    team_strength: float,
+    known: Player,
+    strength: float,
+    by_position: bool,
+    weight: float,
+) -> float:
+    """Probability of a yellow of one starter, given he starts."""
+    own, rival = context.factors(team_strength)
+    ratio = (
+        rival
+        * own ** (1 - weight)
+        * known.rate_factor(strength, by_position)
+        * known.expected_minutes
+        / known.league_minutes
+    )
+    return booking_probability(context.starter_share, ratio)
+
+
 def poisson(count: int, mean: float) -> float:
     return exp(count * log(mean) - mean - lgamma(count + 1))
 
@@ -173,7 +203,8 @@ class History:
         self._player: dict[int, list[float]] = defaultdict(lambda: [0.0] * 4)
         self._positions: dict[int, dict[str, int]] = defaultdict(dict)
         self._seen: dict[int, list[tuple[datetime, int]]] = defaultdict(list)
-        self._eleven: dict[int, tuple[datetime, tuple[int, ...]]] = {}
+        # Kickoff, match and starters of each team's latest league sheet.
+        self._eleven: dict[int, tuple[datetime, int, tuple[int, ...]]] = {}
 
     def _weight(self, when: datetime) -> float:
         if self.half_life is None:
@@ -207,7 +238,7 @@ class History:
         eleven = tuple(p.player for p in sheet if p.starter)
         last = self._eleven.get(team)
         if eleven and (last is None or last[0] < match.kickoff):
-            self._eleven[team] = match.kickoff, eleven
+            self._eleven[team] = match.kickoff, match.fixture_id, eleven
         total = booked(sheet)
         if total is None:
             return
@@ -290,7 +321,10 @@ class History:
             league_minutes=minutes,
         )
 
+    def previous_sheet(self, team: int) -> tuple[datetime, int, tuple] | None:
+        """Kickoff, match and starters of the team's latest known league sheet."""
+        return self._eleven.get(team)
+
     def previous_eleven(self, team: int) -> tuple[int, ...] | None:
-        """The starters of the team's latest known league sheet."""
-        found = self._eleven.get(team)
-        return None if found is None else found[1]
+        found = self.previous_sheet(team)
+        return None if found is None else found[2]

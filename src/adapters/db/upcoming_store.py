@@ -4,6 +4,7 @@ import json
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from itertools import groupby
+from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import IntegrityError
@@ -112,18 +113,11 @@ def _read(connection: Connection, instant: datetime) -> UpcomingInputs:
         "provider": cohort.provider,
         "leagues": [c.external_id for c in COHORT.competitions if not c.cup],
         "seasons": list(cohort.open_seasons),
-        "instant": instant,
-        "since": instant - REPORTED_AFTER_KICKOFF,
-        "until": instant + HORIZON,
         "overdue": instant - RESULT_OVERDUE_AFTER,
         "stage": Stage.REGULAR_SEASON.value,
-        "finished": sorted(FINISHED_STATUSES),
         "settled": sorted(CLOSED_STATUSES | {"PST"}),
     }
-    candidates = [
-        UpcomingCandidate(**{**row, "kickoff": row["kickoff"].astimezone(UTC)})
-        for row in connection.execute(text(_CANDIDATES), params).mappings()
-    ]
+    candidates = read_candidates(connection, instant)
     overdue = connection.execute(text(_OVERDUE), params).scalars()
     return UpcomingInputs(
         instant=instant,
@@ -134,6 +128,24 @@ def _read(connection: Connection, instant: datetime) -> UpcomingInputs:
         overdue_leagues=frozenset(overdue),
         versions=stored_versions(connection),
     )
+
+
+def read_candidates(
+    connection: Connection, instant: datetime
+) -> list[UpcomingCandidate]:
+    """The league matches of the week ahead, and the unplayed ones of today."""
+    params = {
+        "provider": COHORT.provider,
+        "leagues": [c.external_id for c in COHORT.competitions if not c.cup],
+        "instant": instant,
+        "since": instant - REPORTED_AFTER_KICKOFF,
+        "until": instant + HORIZON,
+        "finished": sorted(FINISHED_STATUSES),
+    }
+    return [
+        UpcomingCandidate(**{**row, "kickoff": row["kickoff"].astimezone(UTC)})
+        for row in connection.execute(text(_CANDIDATES), params).mappings()
+    ]
 
 
 def _record(row: UpcomingPrediction) -> dict:
@@ -150,7 +162,7 @@ def _record(row: UpcomingPrediction) -> dict:
     }
 
 
-def _refusal(connection: Connection, row: UpcomingPrediction) -> str | None:
+def refusal(connection: Connection, row: Any) -> str | None:
     """Why this fixture is no longer the one that was predicted."""
     found = connection.execute(text(_CURRENT), {"fixture": row.fixture_id}).one()
     if found.has_score:
@@ -162,14 +174,16 @@ def _refusal(connection: Connection, row: UpcomingPrediction) -> str | None:
     return None if found.ahead else "already_started"
 
 
-def _insert(connection: Connection, rows: list[UpcomingPrediction]) -> str | None:
-    """Both versions of one fixture, or neither."""
+def insert_before_kickoff(
+    connection: Connection, statement: str, records: list[dict], constraint: str
+) -> str | None:
+    """All the records of one fixture, or none when its kickoff has passed."""
     savepoint = connection.begin_nested()
     try:
-        connection.execute(text(_INSERT), [_record(r) for r in rows])
+        connection.execute(text(statement), records)
     except IntegrityError as error:
         savepoint.rollback()
-        if error.orig.diag.constraint_name != _LATE:  # type: ignore[union-attr]
+        if error.orig.diag.constraint_name != constraint:  # type: ignore[union-attr]
             raise
         return "already_started"
     savepoint.commit()
@@ -187,7 +201,9 @@ class PostgresUpcomingStore:
         with silver_locked(self._engine) as connection:
             for fixture_id, group in groupby(ordered, key=lambda r: r.fixture_id):
                 found = list(group)
-                reason = _refusal(connection, found[0]) or _insert(connection, found)
+                reason = refusal(connection, found[0]) or insert_before_kickoff(
+                    connection, _INSERT, [_record(r) for r in found], _LATE
+                )
                 if reason:
                     refused[fixture_id] = reason
         return refused

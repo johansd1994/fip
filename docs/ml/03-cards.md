@@ -1,6 +1,6 @@
 # Pronóstico de tarjetas
 
-Estado: aprobado por el usuario el 2026-12-31. T1 implementada, medida ([resultados](#evaluación-de-t1)) y revisada; T2 autorizada sobre una copia. La base principal y cada commit se autorizan por separado.
+Estado: aprobado por el usuario el 2026-12-31. T1 implementada, medida ([resultados](#evaluación-de-t1)) y revisada; T2 implementada y revisada, con la carga en la base principal autorizada. Cada commit y cada carga se autorizan por separado.
 
 ## Objetivo
 Mostrar antes de cada partido de las cinco ligas cuántas amarillas se esperan y qué titulares tienen más riesgo de recibir una. Guardarlo antes del inicio para medirlo después.
@@ -127,3 +127,46 @@ Con la alineación anunciada (38.449 titulares): 0,4432, 0,4419 y 0,4313; titula
 - Rojas: frecuencia de la liga 9,4 % y observado 9,0 % (n = 3.497 equipos-partido).
 - Excluidos: 26 equipos-partido sin tarjetas (ambas temporadas), 56 del arranque de 2022/23 y 18 titulares de 2023/24 con ID mezclado. 327 titulares sin historial usan el promedio; 13 equipos-partido no tenían planilla anterior.
 - Los titulares probables usan el mismo corte que la alineación anunciada. Calcular días antes usa además algo menos de historial; no se midió.
+
+## Estado de T2, parte 1
+Implementado el 2026-12-31 el backend: migración 0018, cálculo, comando y API ([contrato](../api/01-contract.md#tarjetas-ml03)). La pantalla es la [parte 2](#estado-de-t2-parte-2).
+
+| Tema | Decisión | Motivo |
+|---|---|---|
+| Titulares guardados | Las dos alineaciones probables completas, en `jsonb` | Se escriben y leen enteras; una tabla hija repetiría las defensas de sólo inserción |
+| Alineación anunciada | No se usa | El diseño de T2 pide la última planilla de liga; las anunciadas no se descargan antes del partido |
+| Jugador en los dos once | Queda en el equipo de la planilla más reciente | Cambió de club entre ambas |
+| «Menos de 20 partidos» | Partidos de liga del equipo con tarjetas conocidas desde 2022/23 | Son los que informan su tendencia |
+| Avisos | `stale_sheets`, `no_sheet` (sin planilla de liga, o con más de once titulares), `low_history`, `ligue1_inconclusive`; son del partido | |
+| Medición | Un equipo-partido desconocido excluye también a sus titulares | Igual que en la evaluación de T1 |
+| API | Bloque `cards` en las rutas existentes y ruta propia para la medición | La pantalla no necesita una segunda petición |
+
+Ensayo en una copia de la base principal (2026-12-31):
+
+| Comprobación | Resultado |
+|---|---|
+| Migración y escritura | 0017 a 0018; 56 partidos por corrida, ninguno omitido; sólo cambió `ml.upcoming_cards` |
+| Tiempo del comando | 29 a 36 s |
+| Amarillas esperadas frente a la liga | Entre 0,66 y 1,27 veces el promedio; titulares entre 2 % y 33 %, media 15 % |
+| Tres con más riesgo | Ninguno visto después en otro club ni como portero; 325 de 336 con 3 o más titularidades en 2026/27 |
+| Titulares sin planilla anterior a 2026/27 | 108 de 1.230: parten del promedio de la liga y, si se conoce, de su posición |
+| Alineaciones incompletas | 2 de 112, con 10 titulares (ID mezclado) |
+| Fuga | Quitando 283.119 filas de planilla observadas después del instante, el resultado es idéntico |
+| API | Lista 100 a 260 ms, partido 90 ms, medición 30 a 40 ms |
+| Downgrade con filas | Se niega |
+| Evaluación de T1 tras el cambio | Informe idéntico (huella `66e32978b6c2`) |
+
+No medido: la calidad de `c1` fuera de 2023/24. Se medirá sólo con los partidos de 2026/27 guardados antes de su inicio.
+
+## Estado de T2, parte 2
+Implementada el 2026-12-31 la pantalla. Sin cambios en el backend ni dependencias nuevas.
+
+| Pantalla | Qué muestra |
+|---|---|
+| Predicciones, cada partido | Bloque «Tarjetas»: amarillas esperadas por equipo frente a la liga, total, «5 o más», rojas rotuladas como promedio de la liga y avisos. Los titulares probables van plegados |
+| Página del partido | El mismo bloque, todo abierto, con o sin pronóstico del ganador |
+| «Cómo va» | LogLoss de las amarillas por equipo y Brier del titular, contra la liga, con casos, excluidos y aviso de pocos partidos. Se lee aparte: si falla, la tabla de resultados sigue |
+
+- Con pronóstico del ganador pero sin tarjetas, la lista lo dice en una línea; el partido no dice nada. Las competiciones sin modelo no dicen nada.
+- Los avisos empiezan por «Tarjetas:» para no confundirlos con los del ganador.
+- Comprobado en Edge contra la copia del ensayo (escritorio, 375 y 320 px): sin errores de consola ni desplazamiento horizontal. La copia no tiene partidos medidos en tarjetas: la tabla con cifras sólo se vio con datos inventados.

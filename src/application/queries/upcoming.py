@@ -10,6 +10,12 @@ from typing import Protocol
 
 from src.analytics.cohort import COHORT
 from src.application.errors import InvalidCursor
+from src.application.queries.cards import (
+    CardPerformanceSource,
+    Cards,
+    StoredCards,
+    describe_cards,
+)
 from src.application.queries.common import (
     Clock,
     Freshness,
@@ -70,6 +76,7 @@ class UpcomingRow:
     home: Ref
     away: Ref
     stored: CountingRows | None
+    cards: StoredCards | None = None
 
 
 @dataclass(frozen=True)
@@ -109,6 +116,8 @@ class UpcomingQueries(Protocol):
         ...
 
     def performance(self) -> PerformanceSource: ...
+
+    def card_performance(self) -> CardPerformanceSource: ...
 
 
 @dataclass(frozen=True)
@@ -170,6 +179,7 @@ class UpcomingItem:
     away: Ref
     prediction: UpcomingPrediction | None
     unavailable_reason: str | None
+    cards: Cards | None
 
 
 def _goals_numbers(found: StoredUpcoming) -> GoalsNumbers:
@@ -232,6 +242,7 @@ def _item(row: UpcomingRow) -> UpcomingItem:
         row.away,
         prediction,
         reason,
+        describe_cards(row.cards) if row.cards else None,
     )
 
 

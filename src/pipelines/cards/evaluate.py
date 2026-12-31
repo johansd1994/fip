@@ -20,6 +20,7 @@ from src.domain.cards import (
     expected_yellows,
     lineup_factor,
     poisson,
+    starter_probability,
 )
 from src.ml.evaluation.bootstrap import date_mean
 from src.ml.evaluation.decision import decide
@@ -164,19 +165,18 @@ def mean_yellows(row: Row, team: Team, lineup: Lineup, variant: str) -> dict:
 def chances(starter: Starter, row: Row, team: Team, lineup: Lineup) -> dict:
     """Probability of a yellow of one starter, by piece."""
     own, rival = row.context.factors(team.strength)
-    known = starter.known
-    player = (
-        rival
-        * own ** (1 - lineup.weight)
-        * known.rate_factor(lineup.strength, lineup.by_position)
-        * known.expected_minutes
-        / known.league_minutes
-    )
     share = row.context.starter_share
     return {
         "league": share,
         "team": booking_probability(share, rival * own),
-        "starters": booking_probability(share, player),
+        "starters": starter_probability(
+            row.context,
+            team.strength,
+            starter.known,
+            lineup.strength,
+            lineup.by_position,
+            lineup.weight,
+        ),
     }
 
 

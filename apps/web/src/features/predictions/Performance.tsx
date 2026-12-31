@@ -2,7 +2,7 @@ import { Empty, Loaded, Provenance } from '../../components/states';
 import type { Schemas } from '../../lib/api';
 import { formatNumber, formatPercent } from '../../lib/format';
 import { familyLabel } from '../match/labels';
-import { usePerformance } from './queries';
+import { useCardPerformance, usePerformance } from './queries';
 
 type Found = Schemas['Performance'];
 type Scores = Schemas['Scores'];
@@ -76,8 +76,64 @@ function Measured({ found }: { found: Found }) {
   );
 }
 
+function CardFigures({ found }: { found: Schemas['CardPerformance'] }) {
+  if (found.matches === 0) {
+    return (
+      <Empty>
+        Todavía no hay partidos medidos en tarjetas: ninguno con pronóstico previo tiene tarjetas
+        guardadas.
+      </Empty>
+    );
+  }
+  const { team_yellows: teams, starters } = found;
+  const rows = [
+    ['Amarillas por equipo (LogLoss)', teams.log_loss, teams.league_mean_log_loss, teams],
+    ['Amarilla del titular (Brier)', starters.brier, starters.league_share_brier, starters],
+  ] as const;
+  return (
+    <>
+      <p>Partidos medidos en tarjetas: {formatNumber(found.matches)}</p>
+      {!found.enough_sample && (
+        <p className="notice">Tarjetas: todavía son pocos partidos para concluir</p>
+      )}
+      <div className="scroll" role="region" aria-label="Tabla de tarjetas" tabIndex={0}>
+        <table className="figures dense" aria-label="Errores de los pronósticos de tarjetas">
+          <thead>
+            <tr>
+              {['Medida', 'Pronóstico', 'Liga', 'Casos', 'Sin dato'].map((head) => (
+                <th key={head} scope="col">
+                  {head}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, own, league, counted]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{loss(own)}</td>
+                <td>{loss(league)}</td>
+                <td>{formatNumber(counted.n)}</td>
+                <td>{formatNumber(counted.excluded_unknown)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="meta">
+        Cuanto más bajo, mejor. «Liga» es la referencia sin historial de equipos ni jugadores: el
+        promedio de amarillas y la proporción de titulares amonestados. Los titulares son los
+        previstos que de verdad lo fueron. «Sin dato»: tarjetas desconocidas, que no se cuentan como
+        cero.
+      </p>
+      <Provenance source={found.source} asOf={found.as_of} freshness={found.freshness} />
+    </>
+  );
+}
+
 export function Performance() {
   const performance = usePerformance();
+  const cards = useCardPerformance();
   return (
     <section aria-labelledby="como-va">
       <h2 id="como-va">Cómo va</h2>
@@ -88,6 +144,12 @@ export function Performance() {
       <Loaded query={performance} name="rendimiento">
         {(found) => <Measured found={found} />}
       </Loaded>
+      <div className="booking">
+        <h3>Tarjetas</h3>
+        <Loaded query={cards} name="rendimiento de tarjetas">
+          {(found) => <CardFigures found={found} />}
+        </Loaded>
+      </div>
     </section>
   );
 }

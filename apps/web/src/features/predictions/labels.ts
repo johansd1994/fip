@@ -20,3 +20,18 @@ const WARNINGS: Record<string, string> = {
 
 export const upcomingWarning = (code: string) =>
   WARNINGS[code] ?? `Aviso del cálculo sin descripción (${code}).`;
+
+// Each one names the cards: the winner prediction has warnings of its own.
+const CARD_WARNINGS: Record<string, string> = {
+  stale_sheets:
+    'Tarjetas: la última planilla de un equipo es anterior a su último partido terminado; los titulares probables pueden haber cambiado.',
+  no_sheet:
+    'Tarjetas: un equipo no tiene planilla de liga, así que no hay titulares probables suyos.',
+  low_history:
+    'Tarjetas: un equipo tiene menos de 20 partidos de liga con tarjetas conocidas; el cálculo es menos fiable.',
+  ligue1_inconclusive:
+    'Tarjetas: en la Ligue 1 no fue concluyente que el cálculo por equipo mejore el promedio de la liga.',
+};
+
+export const cardWarning = (code: string) =>
+  CARD_WARNINGS[code] ?? `Aviso de tarjetas sin descripción (${code}).`;

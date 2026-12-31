@@ -1,6 +1,6 @@
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -507,4 +507,61 @@ class UpcomingSourcePort(Protocol):
 class UpcomingStorePort(Protocol):
     def append(self, rows: Sequence[UpcomingPrediction]) -> dict[int, str]:
         """Each fixture all or nothing. Returns why each refused one was not."""
+        ...
+
+
+@dataclass(frozen=True)
+class CardInputs:
+    """Everything one card forecast reads, from a single look at the database.
+
+    Rows of revisions, current fixtures and sheets of every season served.
+    """
+
+    instant: datetime  # the database clock, taken before reading
+    revisions: Sequence[Mapping[str, Any]]
+    current: Sequence[Mapping[str, Any]]
+    sheets: Sequence[Mapping[str, Any]]
+    candidates: Sequence[UpcomingCandidate]
+    names: Mapping[int, str] = field(default_factory=dict)  # of the players
+
+
+@dataclass(frozen=True)
+class CardStarter:
+    player_id: int
+    probability: float
+    baseline: float  # the league share of booked starters of this venue
+
+
+@dataclass(frozen=True)
+class CardSide:
+    expected_yellows: float
+    league_mean: float  # of this venue
+    sheet_fixture_id: int | None  # where the probable eleven comes from
+    sheet_kickoff_at: datetime | None
+    starters: tuple[CardStarter, ...]  # most at risk first
+
+
+@dataclass(frozen=True)
+class CardForecast:
+    fixture_id: int
+    version: str
+    computed_at: datetime
+    kickoff_at: datetime
+    home: CardSide
+    away: CardSide
+    league_red_rate: float  # share of team-matches with a red card
+    trained_team_matches: int  # of the league, with card data
+    trained_through: datetime | None
+    inputs_sha256: str
+    code_revision: str | None
+    warnings: tuple[str, ...]
+
+
+class CardSourcePort(Protocol):
+    def read(self) -> CardInputs: ...
+
+
+class CardStorePort(Protocol):
+    def append(self, rows: Sequence[CardForecast]) -> dict[int, str]:
+        """Returns why each refused fixture was not stored."""
         ...

@@ -5,6 +5,11 @@ from datetime import UTC, datetime, timedelta
 
 from src.application.jobs import Job, JobState
 from src.application.queries.calibration import CalibrationSource
+from src.application.queries.cards import (
+    CardPerformanceSource,
+    StoredCards,
+    StoredCardSide,
+)
 from src.application.queries.common import Scope
 from src.application.queries.data import QuotaUsage, RunRow
 from src.application.queries.fixtures import (
@@ -250,6 +255,17 @@ def counting_rows():
     return CountingRows(stored_upcoming(), goals)
 
 
+def stored_cards():
+    home = StoredCardSide(
+        2.0,
+        1.9,
+        NOW - timedelta(days=7),
+        tuple((Ref(n, f"Jugador Sintético {n}"), (4 - n) / 10) for n in (1, 2, 3, 4)),
+    )
+    away = StoredCardSide(2.5, 2.2, None, ())
+    return StoredCards("c1", NOW, NOW, home, away, 0.09, ("low_history",))
+
+
 _COUNTING = object()
 
 
@@ -342,6 +358,8 @@ class FakeQueries:
         # The same kickoff on purpose: the id breaks the tie.
         self.upcoming = [upcoming_row(n) for n in (1, 2, 3)]
         self.counting = None
+        self.cards = None
+        self.card_matches = []
         self.champion_ref = ModelRef("m1-sintetico", "m1")
         self.goals_ref = ModelRef("m3-sintetico", "m3")
         self.measured = []
@@ -419,6 +437,7 @@ class FakeQueries:
             KICKOFF,
             self.published,
             self.counting,
+            self.cards,
         )
 
     def upcoming_fixtures(self, after, until, league_id, key, limit):
@@ -430,6 +449,11 @@ class FakeQueries:
             if after < row.kickoff_at <= until and league_id in (None, row.league.id)
         ]
         return after_key(rows, order, key, limit), self.scope
+
+    def card_performance(self):
+        self._called("card_performance")
+        scope = self.scope if self.card_matches else Scope(0, 0, None, None, ())
+        return CardPerformanceSource(tuple(self.card_matches), scope)
 
     def performance(self):
         self._called("performance")

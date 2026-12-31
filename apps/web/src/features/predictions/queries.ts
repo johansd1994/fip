@@ -27,6 +27,13 @@ export function useUpcoming(leagueId: number | null) {
   });
 }
 
+export function useCardPerformance() {
+  return useQuery({
+    queryKey: ['card-performance'],
+    queryFn: ({ signal }) => apiGet('/api/v1/predictions/cards/performance', { signal }),
+  });
+}
+
 export function usePerformance() {
   return useQuery({
     queryKey: ['performance'],

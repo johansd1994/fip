@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { failure } from '../../src/test/payloads.ts';
-import { performance, upcomingCollection } from '../../src/test/upcoming.ts';
+import { cardPerformance, performance, upcomingCollection } from '../../src/test/upcoming.ts';
 import { META } from '../api/league.ts';
-import { prediction, upcoming } from '../api/upcoming.ts';
+import { cards as booking, prediction, upcoming } from '../api/upcoming.ts';
 import { expect, noOverflow, override, test } from '../fixtures.ts';
 
 const PATH = '/predictions/upcoming';
@@ -39,14 +39,29 @@ test('the match page shows the upcoming prediction', async ({ page }) => {
         prediction: null,
         unavailable_reason: 'not_published',
         upcoming: prediction({ clear_favourite: false }),
+        cards: booking(),
       },
     }),
   );
   await page.goto('/fixtures/1');
   const section = page.getByRole('region', { name: 'Predicción' });
-  await expect(section.getByRole('listitem')).toHaveText([/51,2 %$/, /26,3 %$/, /22,5 %$/]);
+  const outcomes = section.getByRole('list', { name: /^Probabilidades/ });
+  await expect(outcomes.getByRole('listitem')).toHaveText([/51,2 %$/, /26,3 %$/, /22,5 %$/]);
   await expect(section).toContainText('Sin favorito claro');
   await expect(section).toContainText('Ganador: M1 · Elo');
+  await expect(section.getByRole('heading', { name: 'Tarjetas' })).toBeVisible();
+  await expect(section.getByRole('link', { name: 'Titular Inventado 1' })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await noOverflow(page);
+});
+
+test('the likely starters of a match open with the keyboard', async ({ page }) => {
+  await page.goto('/predictions');
+  const first = cards(page).first();
+  const player = first.getByRole('link', { name: 'Titular Inventado 1' });
+  await expect(player).toBeHidden();
+  await first.getByText('Titulares probables con más riesgo').press('Enter');
+  await expect(player).toBeVisible();
   await page.setViewportSize({ width: 320, height: 800 });
   await noOverflow(page);
 });
@@ -65,9 +80,12 @@ test('an empty week and no measured match are said', async ({ page }) => {
   await override(page, '/predictions/performance', (route) =>
     route.fulfill({ json: performance(0) }),
   );
+  await override(page, '/predictions/cards/performance', (route) =>
+    route.fulfill({ json: cardPerformance(0) }),
+  );
   await page.goto('/predictions');
   await expect(page.getByText('No hay partidos programados en los próximos 7 días')).toBeVisible();
-  await expect(page.getByText('Todavía no hay partidos medidos')).toBeVisible();
+  await expect(page.getByText(/^Todavía no hay partidos medidos/)).toHaveCount(2);
   await expect(page.getByRole('table')).toHaveCount(0);
 });
 
@@ -93,7 +111,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
     test('the predictions fit without sideways scroll', async ({ page }) => {
       await page.goto('/predictions');
       await expect(cards(page)).toHaveCount(4);
-      await expect(page.getByRole('table')).toBeVisible();
+      await expect(page.getByRole('table')).toHaveCount(2);
+      for (const summary of await page.locator('summary').all()) await summary.click();
       await noOverflow(page);
     });
   });

@@ -14,7 +14,7 @@ const hasStarted = (kickoff: string | undefined) =>
 
 const LONGEST_TIMEOUT = 2 ** 31 - 1; // A longer one would fire at once.
 
-function useHasStarted(kickoff: string | undefined) {
+export function useHasStarted(kickoff: string | undefined) {
   const [, render] = useState(0);
   useEffect(() => {
     const wait = Date.parse(kickoff ?? '') - Date.now();
@@ -25,11 +25,17 @@ function useHasStarted(kickoff: string | undefined) {
   return hasStarted(kickoff);
 }
 
+/** `what` names what was computed, so it is clear what the start leaves behind. */
+export function StartedNotice({ what }: { what: string }) {
+  return <p className="notice">Este partido ya empezó. {what} antes del inicio.</p>;
+}
+
 export function Caveat() {
   return (
     <p className="meta">
-      Son probabilidades, no certezas: el favorito gana cerca de la mitad de las veces. No usan
-      lesiones ni alineaciones.
+      Son probabilidades, no certezas: el favorito gana cerca de la mitad de las veces. El ganador y
+      los goles no usan lesiones ni alineaciones; las tarjetas usan el once de la última planilla
+      conocida de cada equipo.
     </p>
   );
 }
@@ -125,11 +131,7 @@ export function Forecast(props: Teams & { kickoff: string | undefined; found: Fo
   const started = useHasStarted(props.kickoff);
   return (
     <>
-      {started && (
-        <p className="notice">
-          Este partido ya empezó. Esta predicción se calculó antes del inicio.
-        </p>
-      )}
+      {started && <StartedNotice what="Esta predicción se calculó" />}
       <Notices found={found} />
       <Outcomes home={home} away={away} found={found} />
       <GoalFigures home={home} away={away} goals={found.goals_model} />

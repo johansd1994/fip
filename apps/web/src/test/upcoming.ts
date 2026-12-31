@@ -48,6 +48,7 @@ export function upcomingMatch(
     away: { id: 11, name: `Visita Sintética ${id}` },
     prediction: upcomingPrediction(),
     unavailable_reason: null,
+    cards: null,
     ...extra,
   };
 }
@@ -80,5 +81,54 @@ export function performance(matches = 140): Schemas['Performance'] {
     champion: { model_version: 'm1-x', family: 'm1', ...of(0.5, 0.988, 0.587) },
     goals_model: { model_version: 'm3-x', family: 'm3', ...of(0.49, 0.99, 0.589) },
     league_frequencies: of(0.43, 1.079, 0.652),
+  };
+}
+
+export function cardForecast(extra: Partial<Schemas['Cards']> = {}): Schemas['Cards'] {
+  const team = (first: number, expected: number, mean: number) => ({
+    expected_yellows: expected,
+    league_mean: mean,
+    sheet_date: '2098-12-27T19:00:00Z',
+    players_at_risk: [0.31, 0.24, 0.2].map((probability, index) => ({
+      player: { id: first + index, name: `Titular Inventado ${first + index}` },
+      probability,
+    })),
+  });
+  return {
+    model_version: 'c1',
+    computed_at: COMPUTED,
+    published_at: COMPUTED,
+    home: team(1, 1.84, 1.91),
+    away: team(4, 2.35, 2.12),
+    expected_total: 4.19,
+    five_or_more: 0.402,
+    league_red_rate: 0.062,
+    warnings: [],
+    ...extra,
+  };
+}
+
+export function cardPerformance(matches = 140): Schemas['CardPerformance'] {
+  const none = matches === 0;
+  const of = (value: number) => (none ? null : value);
+  return {
+    as_of: none ? null : COMPUTED,
+    source: none ? [] : ['eleven_footy'],
+    freshness: { status: none ? 'unknown' : 'fresh', observed_at: none ? null : COMPUTED },
+    model_version: 'c1',
+    matches,
+    enough_sample: matches >= 100,
+    team_yellows: {
+      n: matches * 2,
+      excluded_unknown: none ? 0 : 3,
+      log_loss: of(1.679),
+      league_mean_log_loss: of(1.696),
+    },
+    starters: {
+      n: matches * 17,
+      excluded_unknown: none ? 0 : 5,
+      brier: of(0.134),
+      league_share_brier: of(0.137),
+    },
   };
 }

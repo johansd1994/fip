@@ -1,5 +1,10 @@
-"""What the card forecast reads: team sheets of 2022/23 and 2023/24, nothing else."""
+"""What the card forecast reads: team sheets.
 
+The evaluation reads 2022/23 and 2023/24, nothing else. Serving passes its own
+seasons, only to fit: it reports on no season.
+"""
+
+from collections.abc import Sequence
 from datetime import UTC
 from typing import Any
 
@@ -32,33 +37,38 @@ JOIN silver.current_fixture_revisions r USING (fixture_id)
 ORDER BY r.kickoff_at, o.fixture_id
 """
 _IDS = f"SELECT fixture_id FROM ({_FIXTURES}) o"
-_SHEETS = f"""
+
+
+def sheets_of(fixtures: str) -> str:
+    """The preferred sheet rows of the matches of a query written here."""
+    return f"""
 WITH statistics AS (
-    SELECT fixture_id, team_id, player_id,
+    SELECT fixture_id, team_id, player_id, max(available_at) AS available_at,
         max(value) FILTER (WHERE stat_code = 'games.minutes') AS minutes,
         max(value) FILTER (WHERE stat_code = 'cards.yellow') AS yellow,
         max(value) FILTER (WHERE stat_code = 'cards.red') AS red
     FROM silver.preferred_player_statistics
-    WHERE fixture_id IN ({_IDS})
+    WHERE fixture_id IN ({fixtures})
     GROUP BY fixture_id, team_id, player_id
 )
 SELECT l.fixture_id, l.team_id, l.player_id, l.is_starter, l.position,
-    s.minutes, s.yellow, s.red
+    s.minutes, s.yellow, s.red,
+    greatest(l.available_at, s.available_at) AS available_at
 FROM silver.preferred_fixture_lineups l
 LEFT JOIN statistics s USING (fixture_id, team_id, player_id)
-WHERE l.fixture_id IN ({_IDS})
+WHERE l.fixture_id IN ({fixtures})
 ORDER BY l.fixture_id, l.team_id, l.player_id
 """
 
 
 def read_card_rows(
-    connection: Connection, provider: str
+    connection: Connection, provider: str, seasons: Sequence[str] = SEASONS
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Revisions, current fixtures and sheet rows of the allowed seasons."""
-    params = {"provider": provider, "seasons": list(SEASONS)}
+    """Revisions, current fixtures and sheet rows of the seasons."""
+    params = {"provider": provider, "seasons": list(seasons)}
     revisions, current, sheets = (
         [_utc(r) for r in connection.execute(text(query), params).mappings()]
-        for query in (_REVISIONS, _CURRENT, _SHEETS)
+        for query in (_REVISIONS, _CURRENT, sheets_of(_IDS))
     )
     return revisions, current, sheets
 
