@@ -5,11 +5,12 @@ from typing import Any
 
 from sqlalchemy import Engine, text
 
-from src.adapters.db.player_teams import SEEN, seen_with
+from src.adapters.db.player_teams import chosen, seen_with
 from src.adapters.db.query_scope import read_scope
 from src.adapters.db.read_engine import snapshot
 from src.application.queries.common import Key, Scope
 from src.application.queries.players import PlayerRow
+from src.domain.providers import ELEVEN_FOOTY, OPEN_MATCHDAY
 
 # The stored keys are normalise_name of every name a player has had, so searching
 # them means exactly what it means for teams. position() rather than LIKE, so
@@ -24,11 +25,30 @@ _FOUND = """
 # Events are left out: every match with events has lineups.
 _EVERYONE = """
     f.fixture_id IN (
-        SELECT fixture_id FROM silver.preferred_fixture_detail
+        SELECT fixture_id FROM silver.snapshots
+        WHERE kind IN ('lineups', 'players')
         UNION SELECT fixture_id FROM silver.current_injury_observations)
 """
 
-_OF_THE_FOUND = f"f.fixture_id IN ({SEEN} SELECT fixture_id FROM seen)"
+# Only which matches, for thousands of players at once: their sheets, plus
+# statistics. An imported source publishes each player with statistics on its
+# sheet too, so only the others' statistics are read. The players are a hashed
+# subquery: ANY(array) would search the list again for every row.
+_AMONG = "player_id IN (SELECT unnest(CAST(:players AS bigint[])))"
+
+_OF_THE_FOUND = f"""
+    f.fixture_id IN (
+        WITH chosen AS MATERIALIZED ({chosen()})
+        SELECT l.fixture_id
+        FROM silver.fixture_lineups l JOIN chosen USING (snapshot_id)
+        WHERE l.{_AMONG}
+        UNION SELECT fixture_id FROM silver.player_statistics
+        WHERE {_AMONG} AND snapshot_id = ANY(ARRAY(
+            SELECT snapshot_id FROM chosen WHERE kind = 'players'
+                AND provider NOT IN ('{ELEVEN_FOOTY}', '{OPEN_MATCHDAY}')))
+        UNION SELECT fixture_id FROM silver.current_injury_observations
+        WHERE {_AMONG})
+"""
 
 _PLAYERS = f"""
 SELECT p.player_id, p.name, n.normalized_name AS sort_key

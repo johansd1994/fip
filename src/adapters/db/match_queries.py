@@ -6,7 +6,7 @@ from datetime import datetime
 
 from sqlalchemy import Connection, Engine, RowMapping, text
 
-from src.adapters.db.player_teams import seen_with
+from src.adapters.db.player_teams import chosen, seen_with
 from src.adapters.db.query_scope import FIXTURE_ROWS, read_scope
 from src.adapters.db.read_engine import snapshot
 from src.application.queries.fixtures import Ref
@@ -129,17 +129,27 @@ _OF_MATCH = """
     AND (CAST(:end AS timestamptz) IS NULL OR r.kickoff_at <= :end)
 """
 
-_WITH_PLAYER = f"""
-    {_OF_MATCH} AND f.fixture_id IN (
-        SELECT fixture_id FROM silver.preferred_player_statistics
-        WHERE player_id = :player)
+# The player's rows first: the preferred_player_statistics view reads every
+# match before it gets to them.
+_OF_PLAYER = f"""
+WITH mine AS MATERIALIZED (
+    SELECT fixture_id, snapshot_id, stat_code, value, unit
+    FROM silver.player_statistics WHERE player_id = :player
+), chosen AS MATERIALIZED ({chosen("SELECT fixture_id FROM mine")})
 """
 
-_PLAYER_STATS = f"""
-SELECT o.fixture_id, o.stat_code, o.value, o.unit, o.provider
+_WITH_PLAYER = f"""
+    {_OF_MATCH} AND f.fixture_id IN (
+        {_OF_PLAYER}
+        SELECT fixture_id FROM mine JOIN chosen USING (snapshot_id, fixture_id))
+"""
+
+_PLAYER_STATS = f"""{_OF_PLAYER}
+SELECT o.fixture_id, o.stat_code, o.value, o.unit, c.provider
 FROM {FIXTURE_ROWS}
-JOIN silver.preferred_player_statistics o ON o.fixture_id = f.fixture_id
-WHERE o.player_id = :player AND {_OF_MATCH}
+JOIN mine o ON o.fixture_id = f.fixture_id
+JOIN chosen c ON c.snapshot_id = o.snapshot_id AND c.fixture_id = o.fixture_id
+WHERE {_OF_MATCH}
 ORDER BY o.fixture_id, o.stat_code
 """
 

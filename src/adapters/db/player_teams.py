@@ -1,9 +1,9 @@
 """Which teams players were seen with: the preferred sheets and statistics of
 each match, and the injury reports.
 
-It reads the player's rows first and then keeps those of the preferred provider,
-like the silver.preferred_* views: through the views the planner does not use
-the player index and each of these queries takes hundreds of milliseconds.
+It reads the player's rows first and then keeps those of the preferred provider
+of their matches, like the silver.preferred_* views: through the views the
+planner does not use the player index and reads every match of every season.
 """
 
 from sqlalchemy import Connection, text
@@ -11,17 +11,30 @@ from sqlalchemy import Connection, text
 from src.application.queries.fixtures import Ref
 from src.application.queries.player_teams import SeenWith
 
-# Rows of the players in :players. MATERIALIZED keeps the planner from expanding
-# the views row by row.
-CHOSEN = """
-    SELECT c.content_snapshot_id AS snapshot_id, c.provider
+
+def chosen(fixtures: str | None = None) -> str:
+    """The snapshots read for each match, or for those of a query (SQL written
+    here, never caller input). The ids are given to both views: the planner does
+    not carry them across the join."""
+    wanted = (
+        ""
+        if fixtures is None
+        else f"""
+        AND c.fixture_id = ANY(ARRAY({fixtures}))
+        AND p.fixture_id = ANY(ARRAY({fixtures}))"""
+    )
+    return f"""
+    SELECT c.content_snapshot_id AS snapshot_id, c.provider, c.fixture_id, c.kind
     FROM silver.current_snapshots c
     JOIN silver.preferred_fixture_detail p USING (fixture_id, provider)
-    WHERE c.kind IN ('lineups', 'players')
+    WHERE c.kind IN ('lineups', 'players'){wanted}
 """
 
+
+# Rows of the players in :players. MATERIALIZED keeps the planner from expanding
+# the views row by row.
 SEEN = f"""
-WITH chosen AS MATERIALIZED ({CHOSEN}), sheets AS MATERIALIZED (
+WITH sheets AS MATERIALIZED (
     SELECT player_id, team_id, fixture_id, snapshot_id
     FROM silver.fixture_lineups WHERE player_id = ANY(:players)
 ), statistics AS MATERIALIZED (
@@ -29,13 +42,15 @@ WITH chosen AS MATERIALIZED ({CHOSEN}), sheets AS MATERIALIZED (
         max(value) FILTER (WHERE stat_code = 'games.minutes') AS minutes
     FROM silver.player_statistics WHERE player_id = ANY(:players)
     GROUP BY player_id, team_id, fixture_id, snapshot_id
-), seen AS (
+), chosen AS MATERIALIZED ({chosen(
+    "SELECT fixture_id FROM sheets UNION SELECT fixture_id FROM statistics"
+)}), seen AS (
     SELECT player_id, team_id, fixture_id, true AS sheet, false AS played,
         NULL::numeric AS minutes, provider
-    FROM sheets JOIN chosen USING (snapshot_id)
+    FROM sheets JOIN chosen USING (snapshot_id, fixture_id)
     UNION ALL
     SELECT player_id, team_id, fixture_id, false, true, minutes, provider
-    FROM statistics JOIN chosen USING (snapshot_id)
+    FROM statistics JOIN chosen USING (snapshot_id, fixture_id)
     UNION ALL
     SELECT player_id, team_id, fixture_id, false, false, NULL, provider
     FROM silver.current_injury_observations WHERE player_id = ANY(:players)

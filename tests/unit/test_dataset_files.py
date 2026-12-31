@@ -105,7 +105,14 @@ def test_the_pinned_datasets_load():
         "L1",
     ]
     assert pinned.leagues["CLQ"] == 2
-    assert pinned.teams == {"10": 175, "758": 1660, "35": 2273}
+    assert pinned.teams == {
+        "10": 175,
+        "758": 1660,
+        "35": 2273,
+        "34": 2249,
+        "142": 700,
+        "257": 3345,
+    }
     assert all(len(f.sha256) == 64 for f in pinned.eleven_footy.files)
 
 

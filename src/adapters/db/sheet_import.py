@@ -15,7 +15,12 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Engine, text
 
-from src.adapters.db.dataset_import import Matches, _SameTransaction
+from src.adapters.db.dataset_import import (
+    Matches,
+    _link_reviewed,
+    _SameTransaction,
+)
+from src.adapters.db.player_link_queries import stored_fixtures
 from src.adapters.db.raw_payload_store import PostgresRawPayloadStore, canonical_json
 from src.adapters.db.silver_common import SILVER_LOCK_KEY, execute_many, known_ids
 from src.adapters.db.silver_links import EntityLink, link_entities
@@ -32,13 +37,19 @@ from src.application.ports import (
 )
 from src.domain.fixtures import InvalidFixture, normalise_name
 from src.domain.match_detail import SnapshotKind
-from src.domain.player_links import Decision, Reason
+from src.domain.player_links import (
+    Decision,
+    Reason,
+    SourceMatch,
+    pair_matches,
+)
 from src.domain.players import is_abbreviated
 from src.domain.providers import (
     API_FOOTBALL,
     ELEVEN_FOOTY,
     OPEN_MATCHDAY,
     higher_than,
+    may_create,
     priority_rank,
 )
 from src.domain.sheets import (
@@ -51,7 +62,7 @@ from src.domain.sheets import (
     link_by_name,
 )
 
-SEASONS = ("2025", "2026")  # 2022 to 2024 are another delivery
+SEASONS = ("2022", "2023", "2024", "2025", "2026")
 ENDPOINT = "sheets"
 _COMMAND = "datasets import-players"
 _DOUBTS = {
@@ -131,6 +142,7 @@ class Tally:
 class SheetReport:
     tallies: dict[tuple[str, str, str], Tally]  # competition, season, provider
     links: int  # stored players linked in this run
+    matches_linked: int  # stored matches given the source's id
     created: int
     reviews: int
     unlinked: list[str]  # Open Matchday team names, as league id:name
@@ -163,6 +175,10 @@ class _Match:
     competition: str = ""
     payload_id: UUID | None = None
     covered: bool = False  # a higher provider has its detail: nothing is written
+
+
+def _uncovered(matches: Sequence[_Match]) -> list[_Match]:
+    return [m for m in matches if not m.covered]
 
 
 _FIXTURES = """
@@ -200,20 +216,103 @@ def _fixtures(connection: Connection) -> dict[int, _Fixture]:
 
 
 def _judge(found: _Match, sheet: SourceSheet) -> None:
+    home = found.teams.get(sheet.home)
+    away = found.teams.get(sheet.away)
+    if home is None or away is None:
+        raise InvalidFixture("DQ_TEAM", "a team is not linked")
     fixture = found.fixture
     if fixture is None:
         raise InvalidFixture("DQ_FIXTURE_MATCH", "the match is not stored")
-    home = found.teams.get(sheet.home)
-    away = found.teams.get(sheet.away)
     if (home, away) != (fixture.home_id, fixture.away_id):
         raise InvalidFixture("DQ_TEAM", "the teams differ from the stored match")
     check_sheet(sheet, fixture.result)
     found.sheet = sheet
 
 
+def _pair_evaluated(
+    connection: Connection, footy: FootyData, rows: Mapping[int, tuple]
+) -> dict[int, int]:
+    """The stored match of each sheet of an evaluated season that has no id yet.
+
+    The match import never links those seasons: only their id is added here.
+    """
+    wanted = {
+        match_id: found
+        for match_id, found in rows.items()
+        if match_id in footy.sheets and not may_create(found[1], ELEVEN_FOOTY)
+    }
+    linked = known_ids(connection, "fixture", ELEVEN_FOOTY, [str(i) for i in wanted])
+    teams = known_ids(
+        connection,
+        "team",
+        ELEVEN_FOOTY,
+        list(
+            {
+                str(row[f"{s}_team_id"])
+                for _, _, row in wanted.values()
+                for s in ("home", "away")
+            }
+        ),
+    )
+    leagues = known_ids(
+        connection, "league", ELEVEN_FOOTY, list({c for c, _, _ in wanted.values()})
+    )
+    source = []
+    for match_id, (code, season, row) in wanted.items():
+        try:
+            found = to_fixture(row)
+        except InvalidFixture:
+            continue  # judged, and refused, with its sheet
+        home = teams.get(found.home.external_id)
+        away = teams.get(found.away.external_id)
+        if str(match_id) not in linked and code in leagues and home and away:
+            source.append(
+                SourceMatch(
+                    match_id,
+                    leagues[code],
+                    season,
+                    home,
+                    away,
+                    found.kickoff_at,
+                    found.stage,
+                )
+            )
+    taken = set(
+        connection.execute(
+            text(
+                "SELECT fixture_id FROM silver.fixture_external_ids "
+                "WHERE provider = :provider"
+            ),
+            {"provider": ELEVEN_FOOTY},
+        ).scalars()
+    )
+    stored = stored_fixtures(connection, {match.season for match in source})
+    return pair_matches(source, [f for f in stored if f.fixture_id not in taken])
+
+
+def _link_paired(
+    connection: Connection, matches: Sequence[_Match], paired: Mapping[int, int]
+) -> int:
+    """Only a sheet that agrees with its match gives it the id."""
+    links = [
+        EntityLink(
+            "fixture",
+            str(match.params["fixture"]),
+            match.fixture.fixture_id,
+            "season_and_teams",
+            {"season": match.params["season"]},
+        )
+        for match in matches
+        if match.fixture and not match.error and int(match.params["fixture"]) in paired
+    ]
+    link_entities(connection, ELEVEN_FOOTY, links)
+    return len(links)
+
+
 def _eleven_matches(
     connection: Connection, footy: FootyData, fixtures: Mapping[int, _Fixture]
-) -> list[_Match]:
+) -> tuple[list[_Match], int]:
+    """Every sheet of the files and how many stored matches gained an id."""
     rows = {
         row["match_id"]: (code, str(season), row)
         for (code, season), found in footy.matches.items()
@@ -222,6 +321,18 @@ def _eleven_matches(
     }
     ids = [str(i) for i in footy.sheets if i in rows]
     stored = known_ids(connection, "fixture", ELEVEN_FOOTY, ids)
+    paired = _pair_evaluated(connection, footy, rows)
+    stored |= {str(match_id): fixture for match_id, fixture in paired.items()}
+    # Player statistics of a higher provider keep the match to themselves.
+    covered = set(
+        connection.execute(
+            text(
+                "SELECT fixture_id FROM silver.snapshots "
+                "WHERE kind = 'players' AND provider = ANY(:providers)"
+            ),
+            {"providers": list(higher_than(ELEVEN_FOOTY))},
+        ).scalars()
+    )
     teams = known_ids(
         connection,
         "team",
@@ -239,10 +350,10 @@ def _eleven_matches(
         if match_id not in rows:
             continue  # another season
         code, season, row = rows[match_id]
-        players = [
-            p | {"name": footy.names[footy.merges.get(p["player_id"], p["player_id"])]}
-            for p in footy.sheets[match_id]
-        ]
+        # Named in place: a copy of every row costs hundreds of megabytes.
+        players = footy.sheets[match_id]
+        for p in players:
+            p["name"] = footy.names[footy.merges.get(p["player_id"], p["player_id"])]
         found = _Match(
             ELEVEN_FOOTY,
             {
@@ -256,12 +367,14 @@ def _eleven_matches(
             teams=teams,
             competition=code,
         )
+        found.covered = bool(found.fixture and found.fixture.fixture_id in covered)
         try:
             _judge(found, _eleven_sheet(match_id, row, players, footy.merges))
         except InvalidFixture as error:
             found.error = error
+            found.covered = False  # refused like any other, so the reason is kept
         matches.append(found)
-    return matches
+    return matches, _link_paired(connection, matches, paired)
 
 
 def _eleven_sheet(
@@ -955,6 +1068,7 @@ def import_sheets(
     footy: FootyData,
     matchday: MatchdayData | None,
     leagues: Mapping[str, int],
+    pairs: Mapping[str, int],
     decide: Callable[[Connection], Sequence[Decision]],
     observed_at: datetime,
     *,
@@ -962,6 +1076,7 @@ def import_sheets(
 ) -> SheetReport:
     """Without apply everything is done and then rolled back.
 
+    pairs: reviewed team pairs, 11footy id to API-Football id.
     decide: the reviewed link rule over the stored players.
     """
     with engine.connect().execution_options(
@@ -999,11 +1114,13 @@ def import_sheets(
                         added.add((provider, match.fixture.season_id, kind))
             store.quarantine(connection, provider, matches)
 
+        _link_reviewed(connection, pairs)
         fixtures = _fixtures(connection)
         decisions = decide(connection)
         links = _link_stored(connection, decisions)
-        eleven = _eleven_matches(connection, footy, fixtures)
-        publish(ELEVEN_FOOTY, eleven)
+        eleven, matches_linked = _eleven_matches(connection, footy, fixtures)
+        publish(ELEVEN_FOOTY, _uncovered(eleven))
+        store.settle(connection, ELEVEN_FOOTY, [m for m in eleven if m.covered])
 
         others: list[_Match] = []
         unlinked: list[str] = []
@@ -1012,12 +1129,16 @@ def import_sheets(
             # After the 11footy sheets: it only fills the matches they lack.
             others, unlinked = _matchday_matches(connection, matchday, fixtures)
             namesakes = _link_matchday(
-                connection, others, eleven, ids[ELEVEN_FOOTY], str(matchday.season)
+                connection,
+                others,
+                _uncovered(eleven),
+                ids[ELEVEN_FOOTY],
+                str(matchday.season),
             )
-            publish(OPEN_MATCHDAY, [m for m in others if not m.covered])
+            publish(OPEN_MATCHDAY, _uncovered(others))
             store.settle(connection, OPEN_MATCHDAY, [m for m in others if m.covered])
 
-        written = [*eleven, *(m for m in others if not m.covered)]
+        written = _uncovered([*eleven, *others])
         _show_full_names(connection, footy, observed_at)
         reviews = _doubts(connection, decisions, namesakes, written, ids)
         store.flush(connection)
@@ -1030,6 +1151,7 @@ def import_sheets(
         report = SheetReport(
             _tally(connection, [*eleven, *others], ids, leagues),
             links,
+            matches_linked,
             created,
             reviews,
             unlinked,

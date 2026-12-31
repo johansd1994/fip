@@ -105,3 +105,33 @@ def test_names_link_within_a_team_one_to_one_only():
 
     assert linked == {"a": 7}
     assert doubtful == {"b": (8, 9), "d": (5,), "e": (5,), "f": (4,), "g": (3,)}
+
+
+@pytest.mark.parametrize(
+    "stopped, kept",
+    [
+        ({"shots_on": 3, "goals_total": 1}, False),  # two shots nobody stopped
+        ({"shots_on": 1, "goals_total": 1}, True),  # nothing to stop
+    ],
+)
+def test_saves_of_zero_are_unknown_when_the_rival_had_shots_to_stop(stopped, kept):
+    keeper = counted("1", goals_saves=0, shots_total=1)
+    rival = counted("2", "a", shots_total=3, **stopped)
+    found = drop_uncollected((keeper, rival))
+    assert ("goals.saves" in found[0].stats) is kept
+
+
+def test_a_team_that_conceded_nothing_of_a_rival_goal_has_unknown_conceded():
+    home = counted("1", goals_conceded=0, goals_own=0, shots_total=1)
+    away = counted("2", "a", goals_total=1, shots_total=1, goals_conceded=0)
+    found = drop_uncollected((home, away))
+    assert "goals.conceded" not in found[0].stats
+    assert found[1].stats["goals.conceded"] == 0  # the home side did not score
+
+
+def test_an_own_goal_is_conceded_by_the_team_that_scored_it():
+    home = counted("1", goals_conceded=0, goals_own=1, shots_total=1)
+    away = counted("2", "a", goals_total=0, shots_total=1, goals_conceded=0)
+    found = drop_uncollected((home, away))
+    assert "goals.conceded" not in found[0].stats
+    assert found[1].stats["goals.conceded"] == 0

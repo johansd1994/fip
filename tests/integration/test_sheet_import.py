@@ -18,8 +18,11 @@ from src.adapters.db.match_queries import PostgresMatchQueries
 from src.adapters.db.player_queries import PostgresPlayerQueries
 from src.adapters.db.raw_payload_store import PostgresRawPayloadStore
 from src.adapters.db.silver_snapshot_store import PostgresSnapshotStore
-from src.adapters.providers.api_football import LINEUPS_ENDPOINT
-from src.adapters.providers.api_football_details import ApiFootballLineupParser
+from src.adapters.providers.api_football import LINEUPS_ENDPOINT, PLAYERS_ENDPOINT
+from src.adapters.providers.api_football_details import (
+    ApiFootballLineupParser,
+    ApiFootballPlayerParser,
+)
 from src.application.ports import PayloadSource, RawPayload, RunState
 from src.application.queries.common import utc_now
 from src.application.queries.leagues import CoverageFilters
@@ -28,7 +31,9 @@ from src.application.queries.teams import MetricFilters
 from src.application.transform import TransformPayloads
 from src.config.settings import ROOT, Settings
 from src.pipelines.datasets import cli
-from tests.eleven_rows import line, players_database, sheet_tables
+from tests.detail_rows import player_stats, team_players
+from tests.eleven_rows import line, match, players_database, sheet_tables
+from tests.fixture_rows import fixture_row
 from tests.integration.test_dataset_import import api_rows, build, day, footy_rows
 from tests.integration.test_quota_ledger import (
     database,  # noqa: F401  (fixture: guarded, migrated test database)
@@ -115,13 +120,25 @@ def api_lineups(engine, fixture, *teams):
         }
         for team, *people in teams
     ]
+    api_detail(engine, LINEUPS_ENDPOINT, ApiFootballLineupParser(), fixture, response)
+
+
+def api_statistics(engine, fixture, *teams):
+    """teams: (team, player id, ...)."""
+    response = [
+        team_players(team, *(player_stats(i) for i in ids)) for team, *ids in teams
+    ]
+    api_detail(engine, PLAYERS_ENDPOINT, ApiFootballPlayerParser(), fixture, response)
+
+
+def api_detail(engine, endpoint, parser, fixture, response):
     raw = PostgresRawPayloadStore(engine)
     run_id = raw.start_run("api_football", "test")
     raw.save(
         run_id,
         RawPayload(
             "api_football",
-            LINEUPS_ENDPOINT,
+            endpoint,
             {"fixture": fixture},
             datetime.now(UTC),
             PayloadSource.API,
@@ -129,9 +146,9 @@ def api_lineups(engine, fixture, *teams):
             response,
         ),
     )
-    TransformPayloads(
-        raw, PostgresSnapshotStore(engine), (ApiFootballLineupParser(),)
-    ).execute("api_football", "test")
+    TransformPayloads(raw, PostgresSnapshotStore(engine), (parser,)).execute(
+        "api_football", "test"
+    )
     raw.finish_run(run_id, RunState.SUCCEEDED, 0, 0)
 
 
@@ -139,7 +156,11 @@ class Source:
     def __init__(self, engine, tmp_path):
         self.engine = engine
         self.tmp_path = tmp_path
-        self.config, self.root = build(tmp_path, *footy_rows(2026))
+        # A 2023 match of a club nothing links to a stored team.
+        stranger = match(
+            20230, season=2023, home=901, away=909, home_goals=0, away_goals=0
+        )
+        self.config, self.root = build(tmp_path, *footy_rows(2026), stranger)
         self.document = self.config.read_text("utf-8")
         self.matches = (tmp_path / "pl.db").read_bytes()
         self.settings = Settings(
@@ -425,23 +446,23 @@ def test_each_match_reads_the_detail_of_one_provider(source):
     queries = PostgresMatchQueries(engine)
     found = queries.player_matches(bea, MetricFilters(None, None, None))
     assert "eleven_footy" in found.scope.sources
-    assert found.fixtures_collected == 3
+    assert found.fixtures_collected == 4
     players = ListPlayers(PostgresPlayerQueries(engine), utc_now)
     rows = players.execute("bea dos", None, 5).items
-    assert [(r.id, r.statistics_matches) for r in rows] == [(bea, 3)]
+    assert [(r.id, r.statistics_matches) for r in rows] == [(bea, 4)]
     # A sheet of the main provider without statistics hides nothing.
     api_lineups(engine, 20262, (1, (20, "B. Dos")), (3, (30, "Z. Otro")))
     assert statistics(engine, 20262)["eleven_footy", bea] == 2
     found = queries.player_matches(bea, MetricFilters(None, None, None))
-    assert found.fixtures_collected == 3
-    assert len({r.fixture_id for r in found.rows}) == 3
+    assert found.fixtures_collected == 4
+    assert len({r.fixture_id for r in found.rows}) == 4
     # Without statistics of anyone, the main provider's sheet is the one read.
-    api_lineups(engine, 20221, (2, (10, "A. Uno")), (1, (21, "C. Dos")))
+    api_lineups(engine, 20220, (1, (10, "A. Uno")), (2, (21, "C. Dos")))
     shown = query(
         engine,
         "SELECT DISTINCT l.provider FROM silver.preferred_fixture_lineups l "
         "JOIN silver.fixture_external_ids x USING (fixture_id) "
-        "WHERE x.external_id = '20221'",
+        "WHERE x.external_id = '20220'",
     )
     assert [r["provider"] for r in shown] == ["api_football"]
 
@@ -594,3 +615,126 @@ def test_the_views_are_not_dropped_while_there_is_imported_detail(source, databa
     config.attributes["database_url"] = source.settings.database_url
     with pytest.raises(RuntimeError, match="imported detail"):
         command.downgrade(config, "0016")
+
+
+def test_the_evaluated_seasons_only_gain_an_id_and_their_sheets(source, capsys):
+    engine = source.engine
+    api_statistics(engine, 20223, (3, 30), (1, 20))
+    # A later result of the main provider that the sheet of 20224 contradicts.
+    changed = fixture_row(
+        20224,
+        home=2,
+        away=3,
+        season=2022,
+        kickoff=day(2022, 4) + "+00:00",
+        fulltime=(9, 0),
+    )
+    publish(engine, "api_football", changed, days=1)
+    source.release(
+        "v2",
+        [
+            *LINES,
+            line(20223, 903, 106),
+            line(20223, 901, 101),
+            line(20224, 902, 100),
+            line(20224, 903, 106),
+            line(20230, 901, 101),
+            line(20230, 909, 106),
+        ],
+    )
+    kept = (
+        "silver.fixtures",
+        "silver.fixture_revisions",
+        "silver.teams",
+        "silver.team_names",
+        "silver.team_external_ids",
+    )
+
+    def untouched():
+        return [query(engine, f"SELECT * FROM {t} x ORDER BY x::text") for t in kept]
+
+    before, ids = untouched(), state(engine)
+    assert source.run("import-players") == 0
+    assert state(engine) == ids
+    capsys.readouterr()
+    assert source.run("import-players", "--apply") == 0
+    printed = capsys.readouterr().out
+
+    assert untouched() == before
+    assert "Partidos vinculados: 2." in printed
+    assert "2022 (1 de otra fuente): 1 partidos" in printed
+    linked = query(
+        engine,
+        "SELECT x.external_id, l.method FROM silver.fixture_external_ids x "
+        "JOIN metadata.entity_links l ON l.provider = x.provider "
+        "AND l.entity_type = 'fixture' AND l.external_id = x.external_id "
+        "AND l.entity_id = x.fixture_id "
+        "WHERE x.external_id LIKE '202_' || '_' AND x.external_id < '2025' "
+        "AND x.provider = 'eleven_footy' ORDER BY 1",
+    )
+    assert [(r["external_id"], r["method"]) for r in linked] == [
+        ("20221", "season_and_teams"),
+        ("20223", "season_and_teams"),
+    ]
+    assert {p for p, _ in statistics(engine, 20221)} == {"eleven_footy"}
+    # The main provider's players keep the match, and no second sheet is stored.
+    read = statistics(engine, 20223, "games.minutes")
+    assert {p for p, _ in read} == {"api_football"}
+    assert open_quarantine(engine, 20223) == []
+    assert open_quarantine(engine, 20224) == ["DQ_SCORE"]
+    assert open_quarantine(engine, 20230) == ["DQ_TEAM"]
+    after = state(engine)
+    assert source.run("import-players", "--apply") == 0
+    assert state(engine) == after
+
+
+def test_a_reviewed_pair_gives_a_team_its_id(source):
+    engine = source.engine
+    stored = fixture_row(
+        20230,
+        home=1,
+        away=9,
+        season=2023,
+        kickoff="2023-08-17T14:00:00+00:00",
+        fulltime=(0, 0),
+    )
+    publish(engine, "api_football", stored)
+    source.release("v2", [*LINES, line(20230, 901, 101), line(20230, 909, 106)])
+    assert source.run("import-players", "--apply") == 0
+    assert open_quarantine(engine, 20230) == ["DQ_TEAM"]
+    teams = query(engine, "SELECT * FROM silver.teams ORDER BY team_id")
+
+    with source.config.open("a", encoding="utf-8") as config:
+        config.write("teams: {909: 9}\n")
+    assert source.run("import-players", "--apply") == 0
+
+    assert open_quarantine(engine, 20230) == []
+    assert {p for p, _ in statistics(engine, 20230)} == {"eleven_footy"}
+    assert query(engine, "SELECT * FROM silver.teams ORDER BY team_id") == teams
+    after = state(engine)
+    assert source.run("import-players", "--apply") == 0
+    assert state(engine) == after
+
+
+def test_a_covered_match_whose_sheet_disagrees_says_why_it_has_no_id(source):
+    engine = source.engine
+    api_statistics(engine, 20224, (2, 20), (3, 30))
+    changed = fixture_row(
+        20224,
+        home=2,
+        away=3,
+        season=2022,
+        kickoff=day(2022, 4) + "+00:00",
+        fulltime=(9, 0),
+    )
+    publish(engine, "api_football", changed, days=1)
+    source.release("v2", [*LINES, line(20224, 902, 100), line(20224, 903, 106)])
+
+    assert source.run("import-players", "--apply") == 0
+
+    assert open_quarantine(engine, 20224) == ["DQ_SCORE"]
+    read = statistics(engine, 20224, "games.minutes")
+    assert {p for p, _ in read} == {"api_football"}
+    after = state(engine)
+    assert source.run("import-players", "--apply") == 0
+    assert state(engine) == after

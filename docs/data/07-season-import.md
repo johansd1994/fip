@@ -143,7 +143,7 @@ La evaluación en vivo del Sprint 09 mantiene sus reglas: ajuste con 2022/23 y v
 | A | Lectores de 11footy y openfootball, migración 0015, equipos y resultados de 2025/26 y 2026/27 | — |
 | B1 | Regla de vínculo de jugadores y muestra de 100 para revisar, sin escribir en la base | A |
 | B2 | Jugadores, alineaciones y estadísticas de 2025/26 y 2026/27 con 11footy y, desde el 8 de noviembre, Open Matchday (incluye C2); equipo actual en la API y en las pantallas de jugadores y equipos | B1 |
-| B3 | Lo mismo para 2022/23 a 2024/25, y eventos de todas las temporadas | B2 |
+| B3 | Lo mismo para 2022/23 a 2024/25 (jugadores ensayados en copia), y eventos de todas las temporadas | B2 |
 | C1 | Resultados de 2026/27 con Open Matchday: comando que baja la última versión y anota su commit y SHA-256 | A |
 | D | Resto de las pantallas y atribución | B3 |
 | F | Prueba de variables de jugadores en los modelos, con 2022/23 y 2023/24 | B3 y diseño aparte |
@@ -258,6 +258,49 @@ Autorizada por el usuario. Respaldo restaurado antes en una copia idéntica (47 
 - 6.381 jugadores nuevos (9.104 en total), 3.443 partidos con planilla importada y 3 en cuarentena.
 - Todos los partidos terminados de 2026/27 tienen planilla. Ningún jugador repetido en un partido.
 - Sólo cambiaron las tablas de jugadores, planillas, estadísticas de jugadores y registro de la carga. Partidos, resultados, equipos, métricas, features y predicciones quedaron idénticos.
+
+### Ensayo de la entrega B3, jugadores (2026-12-29)
+`import-players` con los archivos fijados de 11footy en una copia nueva de la base principal (`football_b3t4_test`, ya con B2). La base principal no se cargó. Los eventos quedan para otra parte de B3.
+
+Reglas:
+- Un partido de 2022/23 a 2024/25 sólo gana el ID de 11footy, con método y evidencia en `metadata.entity_links`. Se busca por competición, temporada, equipos vinculados y fecha (como en los demás emparejamientos), uno a uno, y sólo si la planilla coincide en equipos y marcador. No se crea ni cambia ningún partido, resultado, equipo ni revisión.
+- Un partido con estadísticas de API-Football conserva sólo las suyas: gana el ID y no se guarda la planilla de 11footy.
+- Tres clubes de fase previa sin vínculo (La Fiorita, Tre Penne y Atlètic Club d'Escaldes) se añadieron a las parejas revisadas de `configs/datasets.yaml`: cada uno jugó un solo partido, contra un rival vinculado, con la misma fecha y marcador. `import-players` aplica esas parejas.
+
+Ceros que no son datos (por equipo y partido):
+- En 2022/23 las paradas están sin recoger en muchos partidos: un equipo suma 0 aunque el rival tuvo tiros a puerta que no fueron gol. Se dejan desconocidas. Con la misma regla en 2023/24 y 2024/25 casi no cambia nada.
+- Si un equipo suma 0 goles encajados y el rival marcó, quedan desconocidos.
+- La regla también vale para planillas nuevas de 2025/26 y 2026/27. Las ya cargadas no se reescriben, así que una base cargada desde cero difiere en unos pocos equipos-partido.
+- No hay otra estadística en 0 en toda una competición y temporada. `key_passes` viene vacío en las copas.
+
+| Medida | Resultado |
+|---|---|
+| Partidos terminados de 2022/23, 2023/24 y 2024/25 | 2.218, 2.145 y 2.304 |
+| Con planilla de 11footy | 2.216, 2.139 y 2.294 |
+| Con el detalle de API-Football | 4 (2024/25) |
+| Sin planilla | 14: 10 promociones de Bundesliga y Ligue 1 que 11footy no tiene y 4 en cuarentena |
+| Partidos vinculados | 6.653 (incluye los 4 de API-Football) |
+| Cuarentena nueva | `DQ_BOTH_TEAMS` 4: Maccabi Haifa–Young Boys (ida y vuelta, 2023) y Monza–Venezia (ida y vuelta, 2024/25) |
+| Jugadores nuevos | 5.026 (14.130 en total); ningún vínculo nuevo con API-Football |
+| Revisiones de jugadores nuevas | 7 |
+| Titulares | 11 en todos los equipos-partido salvo 2 de 2022/23, con 10 |
+| Jugadores dos veces o en dos equipos en un partido; partidos con dos proveedores leídos | 0 |
+| Goles que no cuadran en 2022-2024 | 3 (La Liga 2022, Ligue 1 2023 y Champions 2024) |
+| Equipos-partido sin estadísticas de la fuente (casi todos de fase previa; 10 de La Liga 2022) | Sólo tienen minutos |
+| Paradas conocidas, sobre los equipos-partido con datos | 76 % en 2022/23, 96 % en 2023/24 y 95 % en 2024/25 |
+| Partidos, revisiones, equipos, nombres de equipo, features, métricas y predicciones | Idénticos a los de antes |
+| Segunda importación | Ningún cambio en ninguna tabla |
+| Tiempo y memoria | Unos 5 minutos la simulación y 6 la carga; de 40 segundos a 2 minutos la repetición; pico de 1,1 GB |
+| Tamaño | De 285 a unos 720 MB compactada |
+
+Cambiaron sólo: `bronze` (payloads, observaciones y cuarentena); en `metadata`, cobertura, calidad, ejecuciones, vínculos y revisiones; en `silver`, los ID externos de partidos, equipos y jugadores, los jugadores y sus nombres, las planillas, las estadísticas y sus snapshots.
+
+Con tres veces más partidos con detalle, las consultas de jugadores tardaban hasta 3 s. Ahora leen primero las filas del jugador y sólo resuelven el proveedor de sus partidos. En la copia, las medianas quedan en unos 0,15 s la lista, 0,1 s el detalle y la plantilla, y 0,3 s la búsqueda de dos letras; antes de esta carga eran 0,15, de 0,5 a 0,8, 0,15 y 0,7 s. No hay migración.
+
+Límites:
+- 11footy a veces da un mismo ID a dos personas: aparecen en dos clubes en días casi iguales. Se vieron 8 casos (entre ellos Andrea Carboni, Mohamed Ali Camara e Ibrahima Sissoko), y puede haber más sin partidos tan cercanos. `unlink-player` separa fuentes, no esas dos personas.
+- Jugadores con el mismo nombre en el mismo equipo y temporada: de 9 pares antes a 16 después; 4 tienen revisión abierta.
+- Se leyó el historial de 40 jugadores con planillas a ambos lados de 2025 (`artifacts/player_links/`, ignorada por Git): los recorridos son verosímiles; esto no prueba que cada unión sea correcta.
 
 ## Pruebas
 - Lectores con archivos sintéticos: columnas faltantes, vacíos, prórroga, penales, partido suspendido y archivo alterado.

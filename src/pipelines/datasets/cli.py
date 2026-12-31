@@ -463,9 +463,10 @@ def _print_sheets(report: SheetReport, apply: bool) -> None:
         print("Simulación: no se escribió nada. Usa --apply para importar.")
     for (competition, season, provider), tally in report.tallies.items():
         rules = ", ".join(f"{k}: {n}" for k, n in sorted(tally.quarantined.items()))
-        other = ""
-        if provider == OPEN_MATCHDAY:
-            other = f" (Open Matchday; {tally.covered} de otra fuente)"
+        notes = ["Open Matchday"] if provider == OPEN_MATCHDAY else []
+        if notes or tally.covered:
+            notes.append(f"{tally.covered} de otra fuente")
+        other = f" ({'; '.join(notes)})" if notes else ""
         print(
             f"{competition} {season}{other}: {tally.matches} partidos con "
             f"planilla; jugadores vinculados {len(tally.linked)}, nuevos "
@@ -473,6 +474,7 @@ def _print_sheets(report: SheetReport, apply: bool) -> None:
             f"estadística {tally.statistics}; goles que no cuadran: "
             f"{tally.goal_mismatches}; cuarentena: {rules or 'ninguna'}."
         )
+    print(f"Partidos vinculados: {report.matches_linked}.")
     if report.unlinked:
         print(f"Nombres de equipo sin vincular: {', '.join(report.unlinked)}.")
 
@@ -485,6 +487,7 @@ def _import_players(engine: Engine, datasets: Datasets, root: Path, apply: bool)
             footy,
             _matchday_data(datasets, root),
             datasets.leagues,
+            datasets.teams,
             lambda connection: stored_links(connection, sources, datasets.leagues),
             datetime.now(UTC),
             apply=apply,

@@ -50,6 +50,9 @@ open_matchday:
       RB Salzburg: Salzburg
       Sparta Prague: Sparta Praha
 # Reviewed by hand (11footy id: API-Football id): too few shared matches.
-teams: {10: 175, 758: 1660, 35: 2273}
+# The last three are clubs with one match in the whole file, a preliminary round
+# against a linked opponent on the same date and score: La Fiorita, Tre Penne
+# and Atletic Club d'Escaldes.
+teams: {10: 175, 758: 1660, 35: 2273, 34: 2249, 142: 700, 257: 3345}
 # 11footy competition code to API-Football league id.
 leagues: {PL: 39, LL: 140, SA: 135, BL: 78, L1: 61, CL: 2, CLQ: 2, EL: 3, ELQ: 3}

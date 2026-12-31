@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from sqlalchemy import Engine, RowMapping, text
 
-from src.adapters.db.player_teams import CHOSEN, seen_with
+from src.adapters.db.player_teams import chosen, seen_with
 from src.adapters.db.query_scope import read_scope
 from src.adapters.db.read_engine import snapshot
 from src.analytics.cohort import METRIC_VERSION
@@ -105,7 +105,7 @@ WITH matches AS MATERIALIZED (
     JOIN silver.seasons s ON s.season_id = f.season_id
     JOIN silver.current_fixture_revisions r ON r.fixture_id = f.fixture_id
     WHERE {_OF_SEASON}
-), chosen AS MATERIALIZED ({CHOSEN}), sheets AS MATERIALIZED (
+), chosen AS MATERIALIZED ({chosen("SELECT fixture_id FROM matches")}), sheets AS MATERIALIZED (
     SELECT player_id, fixture_id, snapshot_id, position, shirt_number
     FROM silver.fixture_lineups
     WHERE team_id = :team_id
@@ -118,7 +118,7 @@ SELECT p.player_id, p.name, n.normalized_name AS sort_key,
         FILTER (WHERE l.shirt_number IS NOT NULL))[1] AS shirt_number,
     array_agg(DISTINCT c.provider) AS providers
 FROM sheets l
-JOIN chosen c USING (snapshot_id)
+JOIN chosen c USING (snapshot_id, fixture_id)
 JOIN matches m USING (fixture_id)
 JOIN silver.players p ON p.player_id = l.player_id
 JOIN silver.player_names n ON n.player_id = p.player_id AND n.name = p.name

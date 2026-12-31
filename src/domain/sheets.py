@@ -81,27 +81,37 @@ def check_sheet(sheet: SourceSheet, stored: StoredMatch) -> None:
 
 
 def drop_uncollected(players: tuple[SheetPlayer, ...]) -> tuple[SheetPlayer, ...]:
-    """Makes unknown the counts of a team with no shot and no foul at all."""
-    seen = {
-        p.team_external_id
-        for p in players
-        if p.appeared and any(p.stats.get(code) for code in _EVIDENCE)
-    }
+    """Makes unknown the zeros of a team that the match itself denies."""
+    totals: dict[str, Counter] = defaultdict(Counter)  # by team
+    for player in players:
+        if player.appeared:
+            totals[player.team_external_id].update(player.stats)
+    unknown = {team: _uncollected(team, totals) for team in list(totals)}
     return tuple(
-        (
-            p
-            if p.team_external_id in seen
-            else replace(
-                p,
-                stats={
-                    code: value
-                    for code, value in p.stats.items()
-                    if code not in _COLLECTED_TOGETHER
-                },
-            )
+        replace(
+            p,
+            stats={
+                code: value
+                for code, value in p.stats.items()
+                if code not in unknown.get(p.team_external_id, _COLLECTED_TOGETHER)
+            },
         )
         for p in players
     )
+
+
+def _uncollected(team: str, totals: Mapping[str, Counter]) -> frozenset[str]:
+    own = totals[team]
+    rival = sum((c for t, c in totals.items() if t != team), Counter())
+    codes: set[str] = set()
+    if not any(own[code] for code in _EVIDENCE):
+        codes |= _COLLECTED_TOGETHER
+    # A shot on target that was no goal was saved.
+    if not own["goals.saves"] and rival["shots.on"] > rival["goals.total"]:
+        codes.add("goals.saves")
+    if not own["goals.conceded"] and rival["goals.total"] + own["goals.own"]:
+        codes.add("goals.conceded")
+    return frozenset(codes)
 
 
 def goals_agree(sheet: SourceSheet) -> bool | None:
