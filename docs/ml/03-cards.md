@@ -52,6 +52,23 @@ Las tarjetas esperadas no cambian las probabilidades del campeón. Una roja infl
 ## Decisión aprobada
 Amarillas por equipo y por titular; rojas sólo como frecuencia de la liga.
 
+## Diseño de T2
+Mismas reglas que [la predicción de próximos partidos](02-upcoming-predictions.md): se calcula con un comando, se guarda antes del inicio, no se modifica y la API sólo lee.
+
+| Tema | Decisión |
+|---|---|
+| Parámetros | Los elegidos en T1, congelados en el código con su versión `c1`. No se vuelve a elegir nada |
+| Datos de ajuste | Todas las planillas desde 2022/23 conocidas al calcular. 2025/26 se usa para ajustar, nunca para medir |
+| Partidos | Los mismos que predice `upcoming`: fase regular de las cinco ligas, próximos 7 días |
+| Tabla | Migración 0018, `ml.upcoming_cards`, sólo se agrega: un partido por fila, con amarillas esperadas por equipo, promedio de la liga, frecuencia de rojas y los titulares probables con su probabilidad |
+| Comando | `python -m src.pipelines.cards.cli upcoming [--write]` |
+| Total del partido | Suma de dos Poisson; «5 o más» sale de ella |
+| Titulares probables | La última planilla de liga conocida del equipo, con su fecha. Se muestran los tres con más riesgo de cada equipo |
+| Pantalla | Bloque «Tarjetas» en Predicciones y en la página del partido |
+| Medición | Contra el promedio de la liga: LogLoss del total por equipo y Brier de cada titular que fue titular. Con menos de 100 partidos se dice que son pocos |
+
+Avisos: datos atrasados (la última planilla conocida es anterior al último partido terminado del equipo), equipo con menos de 20 partidos y Ligue 1, donde la mejora por equipo no fue concluyente.
+
 ## Evaluación de T1
 Comando: `python -m src.pipelines.cards.cli evaluate` (sólo lectura). Informe en `artifacts/cards/` (ignorado por Git). Semilla 42, huella de datos `66e32978b6c2`; dos corridas dan archivos idénticos.
 
