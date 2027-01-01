@@ -28,3 +28,6 @@ El plan gratuito de API-Football sólo entrega por temporada 2022 a 2024 y cobra
 
 ## Verificación
 Comparación con los 6.667 partidos guardados, ensayo completo en una copia de la base y huella de los datos de 2022 a 2024 idéntica antes y después.
+
+## Ampliación del 2026-12-31
+Aprobada por el usuario. Los eventos de 11footy de las temporadas 2010/11 a 2021/22, incluidos en los mismos archivos fijados, se usan sólo para medir el perfil de goles por minuto y el efecto de una expulsión ([diseño](../ml/04-in-play.md)). No entran en la base ni en los modelos previos al partido.

@@ -105,6 +105,8 @@ Migración 0014, con respaldo previo y prueba en otra base antes de la principal
 | Suspendido, interrumpido o aplazado | Se muestra el estado; sin predicción |
 
 ## Predicción en vivo
+> Actualizada el 2026-12-31 por el [diseño con expulsiones](../../ml/04-in-play.md): minutos de evaluación, fuerza de los equipos y tratamiento de la expulsión.
+
 Goles restantes de cada equipo como Poisson independientes, sumados al marcador observado:
 
 `goles finales = goles actuales + Poisson(λ × proporción de goles que falta)`
