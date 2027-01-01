@@ -118,8 +118,8 @@ Goles restantes de cada equipo como Poisson independientes, sumados al marcador 
 |---|---|
 | Primer tiempo, descanso o segundo tiempo antes del 90 | Probabilidades |
 | Minuto 90 o más, sin terminar | Sin predicción: no se conoce el descuento |
-| Expulsión | Sin predicción desde ese momento: no hay datos propios para medir su efecto |
-| Rojas desconocidas | Probabilidades con aviso |
+| Expulsión | Probabilidades con el factor medido |
+| Rojas desconocidas | Sin predicción: el factor necesita el dato |
 | Terminados los 90 minutos | Resultado a 90 minutos; la prórroga queda fuera |
 | Datos atrasados | La última predicción, con su hora y marcada como atrasada |
 

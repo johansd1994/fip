@@ -139,6 +139,15 @@ uv run python -m src.pipelines.cards.cli evaluate
 
 Sólo lee 2022/23 y 2023/24 y no escribe en la base. Deja `evaluation.json` y `summary.md` en `artifacts/cards/` (`--out` para otra carpeta) y tarda menos de un minuto. Con los mismos datos, los archivos son idénticos.
 
+## Predicción en vivo (ml/04, T3a)
+
+```bash
+uv run python -m src.pipelines.in_play.cli fit        # escribe configs/in_play.json
+uv run python -m src.pipelines.in_play.cli evaluate   # deja artifacts/in_play/
+```
+
+No escriben en la base ni usan la red; tardan menos de un minuto y son deterministas. `fit` lee los archivos fijados de 11footy (2010/11 a 2022/23); `evaluate`, sólo 2023/24 y en sólo lectura. Si cambia el código del ajuste, `evaluate` pide repetir `fit`.
+
 ## Backup antes de migración (Git Bash)
 Los backups pueden incluir datos con restricciones. Verifica permisos, destino privado, espacio y retención; no subir al Git.
 ```bash
