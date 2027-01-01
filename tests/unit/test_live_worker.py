@@ -7,11 +7,12 @@ from src.application.errors import ProviderUnavailable
 from src.application.live_worker import (
     FeedAnswer,
     LiveWorker,
+    LockLost,
     StopReason,
     WorkerState,
 )
-from src.application.ports import FetchedPayload, LiveBatch
-from src.domain.live_plan import DateHistory
+from src.application.ports import FetchedPayload, LiveBatch, LiveRecord
+from src.domain.live_plan import DateHistory, WatchedMatch
 from src.domain.quota import QuotaPolicy, UsageSnapshot
 
 NOW = datetime(2027, 1, 2, 12, 0, tzinfo=UTC)
@@ -196,3 +197,121 @@ def test_a_provider_failure_is_kept_while_the_worker_only_waits():
     assert len(waiting) > 5
     assert {r.error_code for r in waiting} == {"ProviderUnavailable"}
     assert fakes.reports[-1].error_code == "ProviderUnavailable"
+
+
+class Playing(Fakes):
+    """One match in play. A poll takes a minute; the live store only counts."""
+
+    def __init__(self):
+        super().__init__()
+        self.answered[NOW.date()] = DateHistory((NOW,))
+        self.events = []
+
+    def matches(self, since, until):
+        return [WatchedMatch(NOW - timedelta(minutes=10), "1H")]
+
+    def live(self):
+        self.now += timedelta(minutes=1)
+        return FeedAnswer(
+            "fixtures/live", {"live": "all"}, FetchedPayload([], 0, 1, self.now)
+        )
+
+    def save(self, run_id, payload):
+        return True
+
+    def record(self, sighting):
+        self.events.append("recorded")
+        return LiveRecord(1, 1, ())
+
+
+def predicting(fakes, *outcomes):
+    """A prediction port that plays one outcome per call, then stores nothing."""
+    remaining = list(outcomes)
+
+    def predict():
+        fakes.events.append("predicted")
+        outcome = remaining.pop(0) if remaining else 0
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    return worker(fakes, live=fakes, predict=predict)
+
+
+def test_predictions_follow_the_start_and_every_recorded_sighting():
+    fakes = Playing()
+    predicting(fakes).run(NOW + timedelta(minutes=2))
+    # The first one completes what a restart left behind.
+    assert fakes.events == [
+        "predicted",
+        "recorded",
+        "predicted",
+        "recorded",
+        "predicted",
+    ]
+
+
+def test_a_restart_completes_predictions_even_with_nothing_to_ask():
+    fakes = Fakes()
+    fakes.events = []
+    fakes.answered[NOW.date()] = DateHistory((NOW,))
+    predicting(fakes).run(NOW + timedelta(minutes=2))
+    assert fakes.events == ["predicted"]
+
+
+def test_a_failed_restart_is_retried_with_nothing_to_ask():
+    fakes = Fakes()
+    fakes.events = []
+    fakes.answered[NOW.date()] = DateHistory((NOW,))
+    predicting(fakes, RuntimeError(), 1).run(NOW + timedelta(hours=1))
+    assert fakes.events == ["predicted", "predicted"]
+
+
+def test_a_failed_calculation_neither_stops_the_follow_up_nor_leaks(caplog):
+    fakes = Playing()
+    failure = RuntimeError("Deportivo Secreto")
+    with caplog.at_level(logging.INFO, "src.application.live_worker"):
+        reason = predicting(fakes, 0, failure, 2).run(NOW + timedelta(minutes=2))
+    assert reason is StopReason.DEADLINE
+    assert fakes.events.count("recorded") == 2
+    # Asked again at once, before the next poll.
+    assert fakes.events == [
+        "predicted",
+        "recorded",
+        "predicted",
+        "predicted",
+        "recorded",
+        "predicted",
+    ]
+    assert '"event": "prediction_failed"' in caplog.text
+    assert '"error_code": "RuntimeError"' in caplog.text
+    assert '"event": "live_predicted", "predictions": 2' in caplog.text
+    assert "Secreto" not in caplog.text
+
+
+def test_a_lock_lost_while_predicting_stops_everything():
+    fakes = Playing()
+    subject = predicting(fakes, LockLost())
+    assert subject.run(NOW + timedelta(minutes=2)) is StopReason.LOCK_LOST
+    assert fakes.events == ["predicted"]
+
+
+def test_nothing_is_predicted_once_the_lock_is_gone():
+    fakes = Playing()
+    record = fakes.record
+
+    def losing(sighting):
+        fakes.locked = False
+        return record(sighting)
+
+    fakes.record = losing
+    assert predicting(fakes).run(NOW + timedelta(minutes=2)) is StopReason.LOCK_LOST
+    assert fakes.events == ["predicted", "recorded"]
+
+
+def test_an_unregistered_model_is_said_once(caplog):
+    fakes = Playing()
+    with caplog.at_level(logging.INFO, "src.application.live_worker"):
+        predicting(fakes, None, None, None).run(NOW + timedelta(minutes=2))
+    assert fakes.events.count("recorded") == 2
+    assert caplog.text.count("in_play_version_not_registered") == 1

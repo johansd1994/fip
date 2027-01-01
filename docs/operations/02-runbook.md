@@ -43,6 +43,17 @@ Estado en `metadata.live_worker` (una fila):
 
 Sólo puede haber un worker por base. El segundo termina con «Ya hay un worker en vivo» y código distinto de cero. El bloqueo pertenece a la conexión: si el proceso muere se libera solo, y si el worker pierde esa conexión (por ejemplo, al reiniciar PostgreSQL) se detiene sin escribir más; hay que volver a iniciarlo. Un partido que desaparece de la respuesta en vivo no se da por terminado: se confirma con el cierre del día. Las fallas pasajeras (proveedor, o conexión perdida o rechazada de la base) se reintentan con espera creciente, hasta 15 minutos. Cualquier otro error de la base (tabla ausente, restricción, datos) detiene el worker con código distinto de cero, para no gastar cuota en solicitudes que no se pueden guardar.
 
+### Predicción en vivo
+
+El worker guarda una predicción por cada estado nuevo sólo si la versión de `configs/in_play.json` está registrada ([diseño](../ml/04-in-play.md#diseño-de-t3b)). Para registrarla hacen falta las dos reglas aceptadas en `artifacts/in_play/evaluation.json` de esa misma versión (`in_play.cli evaluate`). Predecir necesita las dependencias de modelos (`uv sync --group models`); sin ellas el worker sigue los partidos sin predecir y lo avisa.
+
+```bash
+uv run python -m src.pipelines.in_play.cli register          # sólo informa
+uv run python -m src.pipelines.in_play.cli register --write  # la da de alta como candidata
+```
+
+Repetirlo no cambia nada. Si la versión no está registrada, el worker sigue sin predecir y registra una vez `in_play_version_not_registered`; si el modelo falta o es de otro código, lo avisa al iniciar. Un fallo del cálculo (`prediction_failed`) no detiene el seguimiento y se reintenta en la vuelta siguiente. Cada predicción sin probabilidades lleva su motivo en `ml.live_predictions.unavailable_reason`. Sin pronóstico M3 publicado antes del inicio (`models cli upcoming --write`), el motivo es `no_pre_match_forecast`. La API y la pantalla todavía no las muestran.
+
 ### Repetición sintética
 
 Jornada inventada de ocho partidos (goles, gol anulado, roja, tiempo añadido, prórroga y penales, suspensión, respuestas atrasadas y repetidas, caídas del proveedor, 429, respuesta vacía y datos sin eventos). No usa red ni clave. **Sólo se ejecuta en una base cuyo nombre termine en `_test`**; sus datos quedan con el proveedor `synthetic_replay`, para etiquetarlos como «Datos sintéticos».

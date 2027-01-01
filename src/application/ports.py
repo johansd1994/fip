@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -9,6 +9,7 @@ from uuid import UUID
 
 from src.domain.features import FeatureRequest, ResultRevision
 from src.domain.fixtures import NormalisedFixture
+from src.domain.in_play import InPlayForecast
 from src.domain.live import LiveContent
 from src.domain.match_detail import MatchRow, SnapshotKind
 from src.domain.quota import Purpose, RequestOutcome
@@ -230,6 +231,30 @@ class LiveStorePort(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class PendingState:
+    """A live state without a prediction, and what is known about its match."""
+
+    content: LiveContent
+    minute_regressed: bool
+    expected: tuple[float, float] | None  # goals of the pre-match M3
+    cup: bool
+
+
+class LivePredictionPort(Protocol):
+    def predict(
+        self,
+        version_id: str,
+        calculate: Callable[[PendingState], InPlayForecast],
+    ) -> int | None:
+        """Store and announce one prediction per pending state, in one
+        transaction. None, and nothing stored, when the version is not registered.
+        A state whose calculation fails stays pending without holding back the
+        others; its error is raised once they are stored.
+        """
+        ...
+
+
 class SilverStorePort(Protocol):
     def pending_payload_ids(
         self, provider: str, endpoint: str, parser_version: str
@@ -253,6 +278,7 @@ class SilverStorePort(Protocol):
 
 TARGET = "result_90"
 PHASE = "pre_match"
+IN_PLAY_PHASE = "in_play"
 LEDGER_ACCOUNT = "default"  # the one quota account in use
 
 

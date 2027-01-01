@@ -68,8 +68,18 @@ Tres partes, cada una con sus pruebas: **cálculo** en el worker, **API** y **pa
 | Sin predicción | Copas, sin pronóstico previo, minuto 90 o más, marcador o minuto desconocidos, minuto que retrocede, y cualquier otro estado del partido. Siempre con su motivo |
 | Rojas desconocidas | Sin predicción. El Sprint 09 preveía probabilidades con aviso, pero el factor necesita el dato, y las cuatro consultas medidas siempre trajeron los eventos |
 | Contador de rojas | El del proveedor en vivo, por jugador. No permite saber si un expulsado estaba en el banco: en 2010/11 a 2022/23 fueron 118 expulsiones, cerca del 3 %. Se muestra como límite |
-| Falla del cálculo | No detiene el seguimiento: el estado queda guardado y el cálculo se reintenta en la consulta siguiente |
+| Falla del cálculo | No detiene el seguimiento: el estado queda guardado y el cálculo se reintenta en la vuelta siguiente, sin frenar a los demás partidos |
 | Ensayo | Repetición sintética en una base `_test`. El proveedor real necesita autorización aparte |
+
+### Estado de T3b
+Cálculo en el worker implementado el 2026-12-31 y probado con datos sintéticos en una base `_test`. La API y la pantalla siguen sin empezar, y la versión no se ha registrado en la base principal.
+
+| Tema | Cómo quedó |
+|---|---|
+| Motivos | `cup_match`, `status_not_in_play`, `minute_regressed`, `no_pre_match_forecast`, `unknown_minute`, `minute_90_or_later`, `unknown_score`, `unknown_cards`, en ese orden de prioridad |
+| Métricas del registro | LogLoss en vivo por minuto (`minute_15` a `minute_75`). La media de los cinco no se guarda como `all`: no es comparable con el LogLoss previo al partido |
+| Fallback | La versión no tiene: sin sus datos no hay predicción |
+| Estados anteriores al registro | La primera ejecución predice el último estado de cada partido del proveedor, aunque ya haya terminado |
 
 ## Límites
 - El proveedor tarda unos minutos y el plan permite una consulta cada cinco: la predicción llega después de la expulsión.

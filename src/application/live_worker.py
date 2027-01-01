@@ -146,12 +146,18 @@ class LiveWorker:
     sleep: Callable[[float], None]
     # Failures worth retrying besides the provider's, such as the database's.
     transient: tuple[type[Exception], ...] = ()
+    # Stores the predictions still missing and returns how many; None while the
+    # in-play version is not registered. Without it nothing is predicted.
+    predict: Callable[[], int | None] | None = None
 
     def __post_init__(self) -> None:
         # Apart: a wait shows the database works, not that the provider does.
         self._provider = _Failures()
         self._storage = _Failures()
         self._last = WorkerStatus(self.clock(), WorkerState.PAUSED)
+        # What a restart, or a failure, left without prediction.
+        self._catch_up = True
+        self._told_unregistered = False
 
     def run(self, until: datetime | None = None) -> StopReason:
         """Until the deadline, Ctrl+C or a lost lock. Fatal errors are raised."""
@@ -189,6 +195,8 @@ class LiveWorker:
         self._check_lock()
         # Also covers a calendar saved just before a crash or a database cut.
         self.publish_calendar()
+        if self._catch_up:
+            self._predict()
         now = self.clock()
         today = now.date()
         days = [today - timedelta(days=n) for n in range(CLOSE_LOOKBACK.days + 1)]
@@ -351,6 +359,27 @@ class LiveWorker:
             unknown=len(record.unknown),
             rejected=len(batch.rejected),
         )
+        self._predict()
+
+    def _predict(self) -> None:
+        """A failure loses nothing: the states stay and the next turn asks again."""
+        if self.predict is None:
+            return
+        self._check_lock()
+        try:
+            stored = self.predict()
+        except LockLost:
+            raise
+        except Exception as error:
+            self._catch_up = True
+            _log(logging.WARNING, "prediction_failed", error_code=neutral_code(error))
+            return
+        self._catch_up = False
+        if stored:
+            _log(logging.INFO, "live_predicted", predictions=stored)
+        elif stored is None and not self._told_unregistered:
+            self._told_unregistered = True
+            _log(logging.WARNING, "in_play_version_not_registered")
 
     def _date(self, day: date) -> None:
         self._fetch(date_command(day), lambda: self.feed.day(day))

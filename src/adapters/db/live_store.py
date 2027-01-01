@@ -71,7 +71,7 @@ def _columns(content: LiveContent) -> dict[str, Any]:
     }
 
 
-def _content(row: RowMapping) -> LiveContent:
+def state_content(row: RowMapping) -> LiveContent:
     home, away = row["home_red_cards"], row["away_red_cards"]
     return LiveContent(
         row["status"],
@@ -175,7 +175,7 @@ class PostgresLiveStore:
         observations: list[dict] = []
         for fixture_id, reading in readings.items():
             before = previous.get(fixture_id)
-            old = None if before is None else _content(before)
+            old = None if before is None else state_content(before)
             seen = {"fixture_id": fixture_id, "observed_at": sighting.observed_at}
             if before is not None and old == reading.content:
                 revision_no = before["revision_no"]

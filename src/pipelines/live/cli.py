@@ -14,6 +14,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import InterfaceError, OperationalError
 
+from src.adapters.db.live_predictions import PostgresLivePredictions
 from src.adapters.db.live_schedule import PostgresLiveSchedule
 from src.adapters.db.live_store import PostgresLiveStore
 from src.adapters.db.quota_ledger import PostgresQuotaLedger
@@ -34,7 +35,9 @@ from src.adapters.providers.synthetic_replay import (
 )
 from src.adapters.providers.synthetic_replay import replay_transport
 from src.application.jobs import neutral_code
+from src.application.live_predictions import PredictLive
 from src.application.live_worker import LiveWorker, StopReason
+from src.application.model_registry import RegistryError
 from src.application.ports import LEDGER_ACCOUNT
 from src.application.transform import TransformPayloads
 from src.config.settings import Settings, get_settings
@@ -86,6 +89,24 @@ def _publisher(
     return publish
 
 
+def _predictor(engine: Engine, provider: str) -> Callable[[], int | None] | None:
+    """In-play predictions with the versioned model; the follow-up needs none."""
+    # Imported here: they need the model dependencies, which the follow-up does not.
+    try:
+        from src.pipelines.in_play.cli import load_model
+        from src.pipelines.in_play.fit import params_of
+    except ImportError:
+        print_error("Sin predicciones en vivo: instala con uv sync --group models.")
+        return None
+    try:
+        model = load_model()
+    except RegistryError as error:
+        print_error(f"Sin predicciones en vivo. {error}")
+        return None
+    store = PostgresLivePredictions(engine, provider)
+    return PredictLive(store, model["version"], params_of(model)).execute
+
+
 def _work(
     engine: Engine,
     settings: Settings,
@@ -125,6 +146,7 @@ def _work(
         schedule=PostgresLiveSchedule(engine, provider),
         lock=lock,
         publish_calendar=_publisher(engine, raw, provider),
+        predict=_predictor(engine, provider),
         parse_live=parse_live,
         usage=ledger.usage,
         policy=policy,

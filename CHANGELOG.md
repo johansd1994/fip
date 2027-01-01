@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Predicción en vivo, entrega T3b, cálculo (ml/04): `in_play.cli register [--write]` da de alta el modelo validado como candidata en fase `in_play`, y el worker en vivo guarda en `ml.live_predictions` una predicción, o su motivo, por cada estado nuevo. Sin API, pantalla, migración ni dependencias; probado con la repetición sintética en una base de pruebas.
 - Predicción en vivo, entrega T3a (ml/04): `in_play.cli fit|evaluate` ajusta el perfil de goles por minuto y los factores por expulsados (2010/11 a 2021/22, en `configs/in_play.json`) y valida el modelo en 2023/24; las dos reglas se aceptan. Sin pantalla, base, migración ni dependencias.
 - Tarjetas, entrega T2, parte 2 (ml/03, web): bloque «Tarjetas» en Predicciones y en la página del partido, y su medición en «Cómo va». Sin dependencias nuevas.
 - Tarjetas, entrega T2, parte 1 (ml/03, backend): `cards.cli upcoming [--write]` con la configuración de T1 congelada (`c1`), migración 0018 (`ml.upcoming_cards`, sólo inserción), bloque `cards` en `GET /predictions/upcoming` y en la predicción de un partido, y `GET /predictions/cards/performance`. Ensayada en una copia; la base principal no se tocó. Sin dependencias nuevas; la web aún no lo muestra.

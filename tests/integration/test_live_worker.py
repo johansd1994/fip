@@ -232,6 +232,9 @@ def kill_lock_holders(engine):  # noqa: F811
             text(
                 "SELECT pg_terminate_backend(pid, 5000) FROM pg_locks "
                 "WHERE locktype = 'advisory' AND granted "
+                # pg_locks shows the whole server: never a worker of another base.
+                "AND database = (SELECT oid FROM pg_database "
+                "WHERE datname = current_database()) "
                 "AND ((classid::bigint << 32) | objid::bigint) = :key"
             ),
             {"key": WORKER_LOCK_KEY},
