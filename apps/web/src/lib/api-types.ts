@@ -144,6 +144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fixtures/{fixture_id}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estados en vivo de un partido
+         * @description Cada estado guardado, en el orden en que se guardó, con sus correcciones y su predicción o motivo. Los eventos no se incluyen: las respuestas en vivo sólo se guardan sin procesar.
+         */
+        get: operations["getFixtureLiveHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fixtures/{fixture_id}/predictions": {
         parameters: {
             query?: never;
@@ -273,6 +293,26 @@ export interface paths {
          * @description Partidos terminados, a 90 minutos, cada uno contado una vez. Tiros y xG suman ambos equipos y sólo cuentan si los dos tienen el dato.
          */
         get: operations["getLeagueMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Partidos del día y su seguimiento en vivo
+         * @description Partidos de las siete competiciones del día en America/Bogota, más los del día anterior sin terminar, con el último estado guardado por el worker, la predicción en vivo o su motivo y la predicción previa. Es actualización cada varios minutos, no tiempo real. No consulta al proveedor ni calcula modelos. Los cambios se anuncian en `WS /api/v1/ws/live`.
+         */
+        get: operations["getLiveBoard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -969,6 +1009,19 @@ export interface components {
             /** @description A 90 minutos, sin calibrar. */
             probabilities: components["schemas"]["Outcomes"];
         };
+        /** InPlayPrediction */
+        InPlayPrediction: {
+            /**
+             * Computed At
+             * Format: date-time
+             * @description Instante en que se guardó.
+             */
+            computed_at: string;
+            /** Model Version */
+            model_version: string;
+            /** @description Resultado a 90 minutos. */
+            probabilities: components["schemas"]["Outcomes"];
+        };
         /** Injury */
         Injury: {
             player: components["schemas"]["Ref"];
@@ -1144,6 +1197,218 @@ export interface components {
             metric_version: string;
             /** Source */
             source: string[];
+        };
+        /** LiveBoard */
+        LiveBoard: {
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Date
+             * Format: date
+             * @description Día mostrado, en America/Bogota.
+             */
+            date: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Items */
+            items: components["schemas"]["LiveMatch"][];
+            /**
+             * Last Sequence
+             * @description Para `WS /api/v1/ws/live`.
+             */
+            last_sequence: number;
+            quota: components["schemas"]["LiveQuota"];
+            /** Source */
+            source: string[];
+            /**
+             * Stale
+             * @description Worker detenido o algún partido atrasado.
+             */
+            stale: boolean;
+            /**
+             * Synthetic
+             * @description Datos de la repetición sintética; los instantes son simulados.
+             */
+            synthetic: boolean;
+            /** @description null: nunca se ejecutó. */
+            worker: components["schemas"]["LiveWorker"] | null;
+        };
+        /** LiveHistory */
+        LiveHistory: {
+            /** As Of */
+            as_of: string | null;
+            /** Fixture Id */
+            fixture_id: number;
+            freshness: components["schemas"]["Freshness"];
+            /** Items */
+            items: components["schemas"]["LiveStateItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Source */
+            source: string[];
+            /** Synthetic */
+            synthetic: boolean;
+        };
+        /** LiveMatch */
+        LiveMatch: {
+            away: components["schemas"]["Ref"];
+            home: components["schemas"]["Ref"];
+            /** Id */
+            id: number;
+            /**
+             * Kickoff At
+             * Format: date-time
+             */
+            kickoff_at: string;
+            league: components["schemas"]["Ref"];
+            live: components["schemas"]["LiveSeen"] | null;
+            /**
+             * Phase
+             * @description unconfirmed: dejó de aparecer en vivo (o nunca se vio) y falta el cierre del día.
+             * @enum {string}
+             */
+            phase: "scheduled" | "in_play" | "interrupted" | "unconfirmed" | "finished" | "not_played";
+            /** @description Predicción previa al partido, para comparar. */
+            pre_match: components["schemas"]["UpcomingPrediction"] | null;
+            prediction: components["schemas"]["InPlayPrediction"] | null;
+            /** @description Confirmado, a los 90 minutos. */
+            result: components["schemas"]["Pair"] | null;
+            /** Season */
+            season: string;
+            /**
+             * Stale
+             * @description Sin observación por más del doble del intervalo vigente, o el worker detenido.
+             */
+            stale: boolean;
+            /**
+             * Status
+             * @description El más reciente, del calendario o en vivo.
+             */
+            status: string;
+            /**
+             * Unavailable Reason
+             * @description Por qué no hay predicción en vivo: not_observed, not_computed, cup_match, status_not_in_play, minute_regressed, no_pre_match_forecast, unknown_minute, minute_90_or_later, unknown_score o unknown_cards.
+             */
+            unavailable_reason: string | null;
+        };
+        /** LiveQuota */
+        LiveQuota: {
+            /** Blocked Until */
+            blocked_until: string | null;
+            /**
+             * Limit
+             * @description Cupo en vivo de 24 horas.
+             */
+            limit: number;
+            /**
+             * Remaining
+             * @description Tampoco supera el saldo global.
+             */
+            remaining: number;
+            /**
+             * Used
+             * @description Solicitudes en vivo de las últimas 24 horas.
+             */
+            used: number;
+        };
+        /** LiveSeen */
+        LiveSeen: {
+            /** Added Time */
+            added_time: number | null;
+            /**
+             * Changed At
+             * Format: date-time
+             * @description Primera vez que se vio este estado.
+             */
+            changed_at: string;
+            /**
+             * Corrected
+             * @description Algún gol del partido fue anulado.
+             */
+            corrected: boolean;
+            /**
+             * Minute
+             * @description Al momento de la observación.
+             */
+            minute: number | null;
+            /** Minute Regressed */
+            minute_regressed: boolean;
+            /**
+             * Observed At
+             * Format: date-time
+             * @description Última observación del partido.
+             */
+            observed_at: string;
+            /** @description null: desconocidas, no cero. */
+            red_cards: components["schemas"]["Pair"] | null;
+            score: components["schemas"]["Pair"] | null;
+            /**
+             * Status
+             * @description Código del proveedor; nombra el periodo.
+             */
+            status: string;
+        };
+        /** LiveStateItem */
+        LiveStateItem: {
+            /** Added Time */
+            added_time: number | null;
+            /**
+             * Corrected
+             * @description Este estado quitó un gol.
+             */
+            corrected: boolean;
+            /** Minute */
+            minute: number | null;
+            /** Minute Regressed */
+            minute_regressed: boolean;
+            /**
+             * Observed At
+             * Format: date-time
+             * @description Primera vez que se vio este estado.
+             */
+            observed_at: string;
+            prediction: components["schemas"]["InPlayPrediction"] | null;
+            red_cards: components["schemas"]["Pair"] | null;
+            /** Revision No */
+            revision_no: number;
+            score: components["schemas"]["Pair"] | null;
+            /** Status */
+            status: string;
+            /**
+             * Unavailable Reason
+             * @description Por qué no hay predicción en vivo: not_observed, not_computed, cup_match, status_not_in_play, minute_regressed, no_pre_match_forecast, unknown_minute, minute_90_or_later, unknown_score o unknown_cards.
+             */
+            unavailable_reason: string | null;
+        };
+        /** LiveWorker */
+        LiveWorker: {
+            /**
+             * Alive
+             * @description Sin detener y con latido en los últimos 2 min.
+             */
+            alive: boolean;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Heartbeat At
+             * Format: date-time
+             */
+            heartbeat_at: string;
+            /**
+             * Interval Seconds
+             * @description Entre consultas en vivo.
+             */
+            interval_seconds: number | null;
+            /** Next Poll At */
+            next_poll_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "active" | "paused" | "no_quota" | "stopped";
         };
         /** MatchMetrics */
         MatchMetrics: {
@@ -1345,6 +1610,13 @@ export interface components {
             away: number;
             /** Draw */
             draw: number;
+            /** Home */
+            home: number;
+        };
+        /** Pair */
+        Pair: {
+            /** Away */
+            away: number;
             /** Home */
             home: number;
         };
@@ -2393,6 +2665,78 @@ export interface operations {
             };
         };
     };
+    getFixtureLiveHistory: {
+        parameters: {
+            query?: {
+                /** @description `next_cursor` de la página anterior, con los mismos filtros. */
+                cursor?: string | null;
+                /** @description Elementos por página. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                fixture_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveHistory"];
+                };
+            };
+            /** @description El encabezado Host no está permitido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description El recurso solicitado no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La solicitud tiene parámetros no válidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ocurrió un error interno. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La base de datos no está disponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     getFixturePredictions: {
         parameters: {
             query?: {
@@ -2812,6 +3156,62 @@ export interface operations {
             };
             /** @description El recurso solicitado no existe. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La solicitud tiene parámetros no válidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Ocurrió un error interno. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description La base de datos no está disponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getLiveBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveBoard"];
+                };
+            };
+            /** @description El encabezado Host no está permitido. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

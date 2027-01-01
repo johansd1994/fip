@@ -20,6 +20,7 @@ from football_api.routers import (
     fixtures,
     jobs,
     leagues,
+    live,
     models,
     players,
     predictions,
@@ -44,6 +45,7 @@ def get_readiness() -> ReadinessPort:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
+    await dependencies.close_live_hub()
     dependencies.close_engine()
 
 
@@ -69,7 +71,7 @@ app.add_middleware(
 )
 app.add_middleware(HostGuard, allowed=settings.allowed_hosts)
 app.add_middleware(RequestContext)
-for area in (leagues, fixtures, teams, players, models, predictions, data, jobs):
+for area in (leagues, fixtures, teams, players, models, predictions, data, jobs, live):
     app.include_router(area.router, prefix="/api/v1")
 
 

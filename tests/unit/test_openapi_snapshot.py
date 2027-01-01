@@ -34,6 +34,8 @@ OPERATIONS = {
     "/api/v1/data/quota": "getDataQuota",
     "/api/v1/jobs": "createJob",
     "/api/v1/jobs/{job_id}": "getJob",
+    "/api/v1/live": "getLiveBoard",
+    "/api/v1/fixtures/{fixture_id}/live": "getFixtureLiveHistory",
 }
 
 
@@ -92,6 +94,8 @@ MODELS = {
     "getDataQuota": schemas.Quota,
     "createJob": schemas.JobAccepted,
     "getJob": schemas.JobStatus,
+    "getLiveBoard": schemas.LiveBoard,
+    "getFixtureLiveHistory": schemas.LiveHistory,
 }
 
 

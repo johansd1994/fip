@@ -74,12 +74,15 @@ class HostGuard:
         self.allowed = frozenset(name.lower() for name in allowed)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http":
+        if scope["type"] in ("http", "websocket"):
             host = Headers(scope=scope).get("host", "")
             name, separator, port = host.rpartition(":")
             if not (separator and port.isdigit()):
                 name = host
             if name.lower() not in self.allowed:
+                if scope["type"] == "websocket":  # refused before accepting
+                    await send({"type": "websocket.close", "code": 1008})
+                    return
                 response = error_response(scope["state"]["request_id"], "invalid_host")
                 await response(scope, receive, send)
                 return

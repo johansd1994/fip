@@ -1,5 +1,6 @@
 """Pydantic types of the HTTP boundary: query parameters and responses."""
 
+from datetime import date as Day
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -902,3 +903,117 @@ class JobStatus(BaseModel):
     error_code: str | None = Field(
         description="Clase del último fallo, sin mensaje ni detalle."
     )
+
+
+class Pair(Response):
+    home: int
+    away: int
+
+
+class InPlayPrediction(Response):
+    model_version: str
+    probabilities: Outcomes = Field(description="Resultado a 90 minutos.")
+    computed_at: datetime = Field(description="Instante en que se guardó.")
+
+
+_UNAVAILABLE = (
+    "Por qué no hay predicción en vivo: not_observed, not_computed, cup_match, "
+    "status_not_in_play, minute_regressed, no_pre_match_forecast, unknown_minute, "
+    "minute_90_or_later, unknown_score o unknown_cards."
+)
+
+
+class LiveSeen(Response):
+    status: str = Field(description="Código del proveedor; nombra el periodo.")
+    minute: int | None = Field(description="Al momento de la observación.")
+    added_time: int | None
+    score: Pair | None
+    red_cards: Pair | None = Field(description="null: desconocidas, no cero.")
+    observed_at: datetime = Field(description="Última observación del partido.")
+    changed_at: datetime = Field(description="Primera vez que se vio este estado.")
+    corrected: bool = Field(description="Algún gol del partido fue anulado.")
+    minute_regressed: bool
+
+
+class LiveMatch(Response):
+    id: int
+    kickoff_at: datetime
+    league: Ref
+    season: str
+    home: Ref
+    away: Ref
+    status: str = Field(description="El más reciente, del calendario o en vivo.")
+    phase: Literal[
+        "scheduled",
+        "in_play",
+        "interrupted",
+        "unconfirmed",
+        "finished",
+        "not_played",
+    ] = Field(
+        description="unconfirmed: dejó de aparecer en vivo (o nunca se vio) y falta "
+        "el cierre del día."
+    )
+    stale: bool = Field(
+        description="Sin observación por más del doble del intervalo vigente, o el "
+        "worker detenido."
+    )
+    result: Pair | None = Field(description="Confirmado, a los 90 minutos.")
+    live: LiveSeen | None
+    prediction: InPlayPrediction | None
+    unavailable_reason: str | None = Field(description=_UNAVAILABLE)
+    pre_match: UpcomingPrediction | None = Field(
+        description="Predicción previa al partido, para comparar."
+    )
+
+
+class LiveWorker(Response):
+    state: Literal["active", "paused", "no_quota", "stopped"]
+    alive: bool = Field(description="Sin detener y con latido en los últimos 2 min.")
+    heartbeat_at: datetime
+    interval_seconds: int | None = Field(description="Entre consultas en vivo.")
+    next_poll_at: datetime | None
+    error_code: str | None
+
+
+class LiveQuota(Response):
+    used: int = Field(description="Solicitudes en vivo de las últimas 24 horas.")
+    limit: int = Field(description="Cupo en vivo de 24 horas.")
+    remaining: int = Field(description="Tampoco supera el saldo global.")
+    blocked_until: datetime | None
+
+
+class LiveBoard(Response):
+    date: Day = Field(description="Día mostrado, en America/Bogota.")
+    generated_at: datetime
+    synthetic: bool = Field(
+        description="Datos de la repetición sintética; los instantes son simulados."
+    )
+    stale: bool = Field(description="Worker detenido o algún partido atrasado.")
+    last_sequence: int = Field(description="Para `WS /api/v1/ws/live`.")
+    worker: LiveWorker | None = Field(description="null: nunca se ejecutó.")
+    quota: LiveQuota
+    items: list[LiveMatch]
+    as_of: datetime | None
+    source: list[str]
+
+
+class LiveStateItem(Response):
+    revision_no: int
+    status: str
+    minute: int | None
+    added_time: int | None
+    score: Pair | None
+    red_cards: Pair | None
+    observed_at: datetime = Field(description="Primera vez que se vio este estado.")
+    corrected: bool = Field(description="Este estado quitó un gol.")
+    minute_regressed: bool
+    prediction: InPlayPrediction | None
+    unavailable_reason: str | None = Field(description=_UNAVAILABLE)
+
+
+class LiveHistory(Meta):
+    fixture_id: int
+    synthetic: bool
+    items: list[LiveStateItem]
+    next_cursor: str | None

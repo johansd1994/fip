@@ -4,7 +4,7 @@ Estado: EN CURSO. Sólo la entrega 2 tiene evidencia; medición real hecha con 1
 |---|---|---|
 | A09-01 | Entrega 2, con proveedor simulado | PARCIAL: falta uso real |
 | A09-02 | Estados, correcciones, rojas y predicción recalculada en la repetición sintética | PARCIAL: falta uso real |
-| A09-03 | Por registrar | PENDING |
+| A09-03 | API en vivo y WebSocket: huecos, reconexión, atraso y base caída | PARCIAL: falta la pantalla |
 | A09-04 | Por registrar | PENDING |
 ## Implementación y cambios
 Entrega 2, en commits locales (b0246f8 diseño, b128a18 cuota y estados, feb887a worker, y el que añade la repetición sintética): cuota por propósito (50 en vivo, 40 general), migración 0014, lectura de `live=` y `date=`, planificador puro, worker único (`python -m src.pipelines.live.cli run`, apagado por defecto) y repetición sintética (`replay`, sólo en bases `_test`). Decisión en el [ADR 012](../../adr/012-live-worker.md).
@@ -42,6 +42,13 @@ Respaldo completo restaurado en una copia idéntica (38 tablas, filas y hash del
 `in_play.cli register` y cálculo en el worker ([diseño](../../ml/04-in-play.md#diseño-de-t3b)). `pytest` unitario en tres grupos: 1.504 pasan. Integración de los archivos que mencionan en vivo, repetición, registro o próximos partidos, en tres bases de prueba: 351 pasan. Tras el último ajuste (importación diferida del modelo) se repitieron sólo las pruebas en vivo. Ruff, Black y mypy (módulos tocados) sin errores. `register --write` ejecutado en una base de prueba con el modelo y la evaluación reales; la base principal no se tocó y no hubo solicitudes al proveedor.
 
 Después de la revisión se corrigieron cuatro casos: un cálculo fallido al reiniciar se reintenta en la vuelta siguiente, un partido con error no frena a los demás, y un modelo alterado o incompleto no se usa. Además, una prueba del worker cerraba el candado de cualquier base del servidor, también el de un worker real: ahora sólo el de la suya. Integración completa antes de esas correcciones: 555 pasan; después se repitieron las pruebas en vivo.
+
+### API en vivo, T3b (2026-12-31, equipo local, datos sintéticos)
+`GET /live`, `GET /fixtures/{id}/live` y `WS /ws/live` ([contrato](../../api/01-contract.md#en-vivo-s09)). Servidor real (uvicorn en el puerto 8765, base `_test`) alimentado por `replay --speed 600`: 170 avisos `changed` y 2 `heartbeat`; `reset` sin posición y con una posterior a la base; 403 con `Origin` ajeno o ausente y con `Host` ajeno; cierre 1009 con un mensaje grande; al detener el servidor con un canal abierto, cierre 1012. Resultados de las suites en el [plan de pruebas](TEST-PLAN.md).
+
+- Sin eventos en la API: sólo están en bronze.
+- Sin medir: demora hasta la pantalla y proveedor real.
+- La pantalla tendrá que releer `GET /live` periódicamente y añadir `ws: true` al proxy de Vite.
 
 ## Documentación y diseño
 Pendiente. Enlazar los documentos que se actualizaron y verificar trazabilidad.

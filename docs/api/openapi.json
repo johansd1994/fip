@@ -1209,6 +1209,31 @@
         "title": "GoalsNumbers",
         "type": "object"
       },
+      "InPlayPrediction": {
+        "properties": {
+          "computed_at": {
+            "description": "Instante en que se guardó.",
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "probabilities": {
+            "$ref": "#/components/schemas/Outcomes",
+            "description": "Resultado a 90 minutos."
+          }
+        },
+        "required": [
+          "model_version",
+          "probabilities",
+          "computed_at"
+        ],
+        "title": "InPlayPrediction",
+        "type": "object"
+      },
       "Injury": {
         "properties": {
           "player": {
@@ -1744,6 +1769,575 @@
           "coverage"
         ],
         "title": "LeagueMetrics",
+        "type": "object"
+      },
+      "LiveBoard": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "date": {
+            "description": "Día mostrado, en America/Bogota.",
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LiveMatch"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "last_sequence": {
+            "description": "Para `WS /api/v1/ws/live`.",
+            "title": "Last Sequence",
+            "type": "integer"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/LiveQuota"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          },
+          "stale": {
+            "description": "Worker detenido o algún partido atrasado.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "synthetic": {
+            "description": "Datos de la repetición sintética; los instantes son simulados.",
+            "title": "Synthetic",
+            "type": "boolean"
+          },
+          "worker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveWorker"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: nunca se ejecutó."
+          }
+        },
+        "required": [
+          "date",
+          "generated_at",
+          "synthetic",
+          "stale",
+          "last_sequence",
+          "worker",
+          "quota",
+          "items",
+          "as_of",
+          "source"
+        ],
+        "title": "LiveBoard",
+        "type": "object"
+      },
+      "LiveHistory": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "fixture_id": {
+            "title": "Fixture Id",
+            "type": "integer"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Freshness"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LiveStateItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "source": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "freshness",
+          "fixture_id",
+          "synthetic",
+          "items",
+          "next_cursor"
+        ],
+        "title": "LiveHistory",
+        "type": "object"
+      },
+      "LiveMatch": {
+        "properties": {
+          "away": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "home": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kickoff_at": {
+            "format": "date-time",
+            "title": "Kickoff At",
+            "type": "string"
+          },
+          "league": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "live": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "description": "unconfirmed: dejó de aparecer en vivo (o nunca se vio) y falta el cierre del día.",
+            "enum": [
+              "scheduled",
+              "in_play",
+              "interrupted",
+              "unconfirmed",
+              "finished",
+              "not_played"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "pre_match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpcomingPrediction"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Predicción previa al partido, para comparar."
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InPlayPrediction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pair"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Confirmado, a los 90 minutos."
+          },
+          "season": {
+            "title": "Season",
+            "type": "string"
+          },
+          "stale": {
+            "description": "Sin observación por más del doble del intervalo vigente, o el worker detenido.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "El más reciente, del calendario o en vivo.",
+            "title": "Status",
+            "type": "string"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Por qué no hay predicción en vivo: not_observed, not_computed, cup_match, status_not_in_play, minute_regressed, no_pre_match_forecast, unknown_minute, minute_90_or_later, unknown_score o unknown_cards.",
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "id",
+          "kickoff_at",
+          "league",
+          "season",
+          "home",
+          "away",
+          "status",
+          "phase",
+          "stale",
+          "result",
+          "live",
+          "prediction",
+          "unavailable_reason",
+          "pre_match"
+        ],
+        "title": "LiveMatch",
+        "type": "object"
+      },
+      "LiveQuota": {
+        "properties": {
+          "blocked_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Until"
+          },
+          "limit": {
+            "description": "Cupo en vivo de 24 horas.",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "remaining": {
+            "description": "Tampoco supera el saldo global.",
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "used": {
+            "description": "Solicitudes en vivo de las últimas 24 horas.",
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used",
+          "limit",
+          "remaining",
+          "blocked_until"
+        ],
+        "title": "LiveQuota",
+        "type": "object"
+      },
+      "LiveSeen": {
+        "properties": {
+          "added_time": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Time"
+          },
+          "changed_at": {
+            "description": "Primera vez que se vio este estado.",
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "corrected": {
+            "description": "Algún gol del partido fue anulado.",
+            "title": "Corrected",
+            "type": "boolean"
+          },
+          "minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Al momento de la observación.",
+            "title": "Minute"
+          },
+          "minute_regressed": {
+            "title": "Minute Regressed",
+            "type": "boolean"
+          },
+          "observed_at": {
+            "description": "Última observación del partido.",
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "red_cards": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pair"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: desconocidas, no cero."
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pair"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "description": "Código del proveedor; nombra el periodo.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "minute",
+          "added_time",
+          "score",
+          "red_cards",
+          "observed_at",
+          "changed_at",
+          "corrected",
+          "minute_regressed"
+        ],
+        "title": "LiveSeen",
+        "type": "object"
+      },
+      "LiveStateItem": {
+        "properties": {
+          "added_time": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Time"
+          },
+          "corrected": {
+            "description": "Este estado quitó un gol.",
+            "title": "Corrected",
+            "type": "boolean"
+          },
+          "minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minute"
+          },
+          "minute_regressed": {
+            "title": "Minute Regressed",
+            "type": "boolean"
+          },
+          "observed_at": {
+            "description": "Primera vez que se vio este estado.",
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InPlayPrediction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "red_cards": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pair"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision_no": {
+            "title": "Revision No",
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pair"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Por qué no hay predicción en vivo: not_observed, not_computed, cup_match, status_not_in_play, minute_regressed, no_pre_match_forecast, unknown_minute, minute_90_or_later, unknown_score o unknown_cards.",
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "revision_no",
+          "status",
+          "minute",
+          "added_time",
+          "score",
+          "red_cards",
+          "observed_at",
+          "corrected",
+          "minute_regressed",
+          "prediction",
+          "unavailable_reason"
+        ],
+        "title": "LiveStateItem",
+        "type": "object"
+      },
+      "LiveWorker": {
+        "properties": {
+          "alive": {
+            "description": "Sin detener y con latido en los últimos 2 min.",
+            "title": "Alive",
+            "type": "boolean"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "heartbeat_at": {
+            "format": "date-time",
+            "title": "Heartbeat At",
+            "type": "string"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Entre consultas en vivo.",
+            "title": "Interval Seconds"
+          },
+          "next_poll_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Poll At"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "paused",
+              "no_quota",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "alive",
+          "heartbeat_at",
+          "interval_seconds",
+          "next_poll_at",
+          "error_code"
+        ],
+        "title": "LiveWorker",
         "type": "object"
       },
       "MatchMetrics": {
@@ -2325,6 +2919,24 @@
           "away"
         ],
         "title": "Outcomes",
+        "type": "object"
+      },
+      "Pair": {
+        "properties": {
+          "away": {
+            "title": "Away",
+            "type": "integer"
+          },
+          "home": {
+            "title": "Home",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "home",
+          "away"
+        ],
+        "title": "Pair",
         "type": "object"
       },
       "Per90": {
@@ -5504,6 +6116,241 @@
         ]
       }
     },
+    "/api/v1/fixtures/{fixture_id}/live": {
+      "get": {
+        "description": "Cada estado guardado, en el orden en que se guardó, con sus correcciones y su predicción o motivo. Los eventos no se incluyen: las respuestas en vivo sólo se guardan sin procesar.",
+        "operationId": "getFixtureLiveHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fixture_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Fixture Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` de la página anterior, con los mismos filtros.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Elementos por página.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Elementos por página.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "fixture_id": 100,
+                      "freshness": {
+                        "observed_at": "2025-01-15T12:00:00Z",
+                        "status": "closed"
+                      },
+                      "items": [
+                        {
+                          "added_time": null,
+                          "corrected": false,
+                          "minute": 57,
+                          "minute_regressed": false,
+                          "observed_at": "2025-01-15T12:00:00Z",
+                          "prediction": {
+                            "computed_at": "2025-01-15T12:00:00Z",
+                            "model_version": "in_play-sintetico",
+                            "probabilities": {
+                              "away": 0.13,
+                              "draw": 0.25,
+                              "home": 0.62
+                            }
+                          },
+                          "red_cards": {
+                            "away": 0,
+                            "home": 0
+                          },
+                          "revision_no": 1,
+                          "score": {
+                            "away": 0,
+                            "home": 1
+                          },
+                          "status": "2H",
+                          "unavailable_reason": null
+                        }
+                      ],
+                      "next_cursor": null,
+                      "source": [
+                        "synthetic_replay"
+                      ],
+                      "synthetic": true
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/LiveHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "details": {},
+                        "message": "El recurso solicitado no existe.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso solicitado no existe."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_cursor": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_cursor",
+                        "details": {},
+                        "message": "El cursor no es válido o no corresponde a los filtros.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Estados en vivo de un partido",
+        "tags": [
+          "En vivo"
+        ]
+      }
+    },
     "/api/v1/fixtures/{fixture_id}/predictions": {
       "get": {
         "description": "Evaluación retrospectiva, no un pronóstico en vivo: son las probabilidades que la evaluación final calculó con lo disponible en `cutoff_at`, publicadas después. Sin `model_version` responde la del campeón. Sin predicción responde 200 con `prediction` null y `unavailable_reason`.",
@@ -6794,6 +7641,197 @@
         "summary": "Indicadores de una competición",
         "tags": [
           "Competiciones"
+        ]
+      }
+    },
+    "/api/v1/live": {
+      "get": {
+        "description": "Partidos de las siete competiciones del día en America/Bogota, más los del día anterior sin terminar, con el último estado guardado por el worker, la predicción en vivo o su motivo y la predicción previa. Es actualización cada varios minutos, no tiempo real. No consulta al proveedor ni calcula modelos. Los cambios se anuncian en `WS /api/v1/ws/live`.",
+        "operationId": "getLiveBoard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "synthetic": {
+                    "summary": "Sintético",
+                    "value": {
+                      "as_of": "2025-01-15T12:00:00Z",
+                      "date": "2025-01-15",
+                      "generated_at": "2025-01-15T12:00:00Z",
+                      "items": [
+                        {
+                          "away": {
+                            "id": 11,
+                            "name": "Club Sintético B"
+                          },
+                          "home": {
+                            "id": 10,
+                            "name": "Club Sintético A"
+                          },
+                          "id": 100,
+                          "kickoff_at": "2025-01-15T11:00:00Z",
+                          "league": {
+                            "id": 1,
+                            "name": "Liga Sintética"
+                          },
+                          "live": {
+                            "added_time": null,
+                            "changed_at": "2025-01-15T12:00:00Z",
+                            "corrected": false,
+                            "minute": 57,
+                            "minute_regressed": false,
+                            "observed_at": "2025-01-15T12:00:00Z",
+                            "red_cards": {
+                              "away": 0,
+                              "home": 0
+                            },
+                            "score": {
+                              "away": 0,
+                              "home": 1
+                            },
+                            "status": "2H"
+                          },
+                          "phase": "in_play",
+                          "pre_match": null,
+                          "prediction": {
+                            "computed_at": "2025-01-15T12:00:00Z",
+                            "model_version": "in_play-sintetico",
+                            "probabilities": {
+                              "away": 0.13,
+                              "draw": 0.25,
+                              "home": 0.62
+                            }
+                          },
+                          "result": null,
+                          "season": "2024",
+                          "stale": false,
+                          "status": "2H",
+                          "unavailable_reason": null
+                        }
+                      ],
+                      "last_sequence": 12,
+                      "quota": {
+                        "blocked_until": null,
+                        "limit": 50,
+                        "remaining": 47,
+                        "used": 3
+                      },
+                      "source": [
+                        "synthetic_replay"
+                      ],
+                      "stale": false,
+                      "synthetic": true,
+                      "worker": {
+                        "alive": true,
+                        "error_code": null,
+                        "heartbeat_at": "2025-01-15T12:00:00Z",
+                        "interval_seconds": 300,
+                        "next_poll_at": "2025-01-15T12:05:00Z",
+                        "state": "active"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/LiveBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_host": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_host",
+                        "details": {},
+                        "message": "El encabezado Host no está permitido.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El encabezado Host no está permitido."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "details": {},
+                        "message": "La solicitud tiene parámetros no válidos.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La solicitud tiene parámetros no válidos."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal_error": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "details": {},
+                        "message": "Ocurrió un error interno.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Ocurrió un error interno."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "database_unavailable": {
+                    "value": {
+                      "error": {
+                        "code": "database_unavailable",
+                        "details": {},
+                        "message": "La base de datos no está disponible.",
+                        "request_id": "ejemplo-sintetico"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La base de datos no está disponible."
+          }
+        },
+        "summary": "Partidos del día y su seguimiento en vivo",
+        "tags": [
+          "En vivo"
         ]
       }
     },

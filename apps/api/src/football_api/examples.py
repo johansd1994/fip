@@ -532,3 +532,81 @@ JOB = {
     "finished_at": _OBSERVED,
     "error_code": None,
 }
+
+_IN_PLAY = {
+    "model_version": "in_play-sintetico",
+    "probabilities": {"home": 0.62, "draw": 0.25, "away": 0.13},
+    "computed_at": _OBSERVED,
+}
+_SCORE = {"home": 1, "away": 0}
+_NO_RED = {"home": 0, "away": 0}
+
+LIVE = {
+    "date": "2025-01-15",
+    "generated_at": _OBSERVED,
+    "synthetic": True,
+    "stale": False,
+    "last_sequence": 12,
+    "worker": {
+        "state": "active",
+        "alive": True,
+        "heartbeat_at": _OBSERVED,
+        "interval_seconds": 300,
+        "next_poll_at": "2025-01-15T12:05:00Z",
+        "error_code": None,
+    },
+    "quota": {"used": 3, "limit": 50, "remaining": 47, "blocked_until": None},
+    "items": [
+        {
+            "id": 100,
+            "kickoff_at": "2025-01-15T11:00:00Z",
+            "league": _LEAGUE,
+            "season": "2024",
+            "home": _HOME,
+            "away": _AWAY,
+            "status": "2H",
+            "phase": "in_play",
+            "stale": False,
+            "result": None,
+            "live": {
+                "status": "2H",
+                "minute": 57,
+                "added_time": None,
+                "score": _SCORE,
+                "red_cards": _NO_RED,
+                "observed_at": _OBSERVED,
+                "changed_at": _OBSERVED,
+                "corrected": False,
+                "minute_regressed": False,
+            },
+            "prediction": _IN_PLAY,
+            "unavailable_reason": None,
+            "pre_match": None,
+        }
+    ],
+    "as_of": _OBSERVED,
+    "source": ["synthetic_replay"],
+}
+
+LIVE_HISTORY = {
+    **_META,
+    "source": ["synthetic_replay"],
+    "fixture_id": 100,
+    "synthetic": True,
+    "items": [
+        {
+            "revision_no": 1,
+            "status": "2H",
+            "minute": 57,
+            "added_time": None,
+            "score": _SCORE,
+            "red_cards": _NO_RED,
+            "observed_at": _OBSERVED,
+            "corrected": False,
+            "minute_regressed": False,
+            "prediction": _IN_PLAY,
+            "unavailable_reason": None,
+        }
+    ],
+    "next_cursor": None,
+}

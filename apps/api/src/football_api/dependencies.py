@@ -1,14 +1,17 @@
 """Composition: one read engine per process, the query adapters and the job queue."""
 
 import threading
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends
 from sqlalchemy import Engine
 
+from football_api.live_hub import LiveHub
 from src.adapters.db.data_queries import PostgresDataQueries
 from src.adapters.db.fixture_queries import PostgresFixtureQueries
 from src.adapters.db.job_store import PostgresJobStore, create_job_engine
 from src.adapters.db.league_queries import PostgresLeagueQueries
+from src.adapters.db.live_queries import PostgresLiveQueries
 from src.adapters.db.match_queries import PostgresMatchQueries
 from src.adapters.db.model_queries import PostgresModelQueries
 from src.adapters.db.player_queries import PostgresPlayerQueries
@@ -21,6 +24,7 @@ from src.application.queries.common import Clock, utc_now
 from src.application.queries.data import DataQueries
 from src.application.queries.fixtures import FixtureQueries
 from src.application.queries.leagues import LeagueQueries
+from src.application.queries.live import LiveQueries
 from src.application.queries.models import ModelQueries
 from src.application.queries.players import PlayerSearchQueries
 from src.application.queries.predictions import PredictionQueries
@@ -32,6 +36,7 @@ from src.domain.quota import QuotaPolicy
 _lock = threading.Lock()
 _engine: Engine | None = None
 _job_engine: Engine | None = None
+_live_hub: LiveHub | None = None
 
 
 def get_engine() -> Engine:
@@ -119,6 +124,29 @@ def get_match_queries(engine: Engine = Depends(get_engine)) -> PostgresMatchQuer
 
 def get_data_queries(engine: Engine = Depends(get_engine)) -> DataQueries:
     return PostgresDataQueries(engine)
+
+
+def get_live_queries(engine: Engine = Depends(get_engine)) -> LiveQueries:
+    return PostgresLiveQueries(engine)
+
+
+def get_live_zone() -> ZoneInfo:
+    return ZoneInfo(get_settings().app_timezone)
+
+
+async def get_live_hub() -> LiveHub:
+    """One per process, so that one reader serves every connection."""
+    global _live_hub
+    if _live_hub is None:
+        _live_hub = LiveHub(
+            lambda after: PostgresLiveQueries(get_engine()).changes_after(after)
+        )
+    return _live_hub
+
+
+async def close_live_hub() -> None:
+    if _live_hub is not None:
+        await _live_hub.close()
 
 
 def get_quota_policy() -> QuotaPolicy:

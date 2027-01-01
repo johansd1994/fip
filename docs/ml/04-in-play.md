@@ -72,7 +72,7 @@ Tres partes, cada una con sus pruebas: **cálculo** en el worker, **API** y **pa
 | Ensayo | Repetición sintética en una base `_test`. El proveedor real necesita autorización aparte |
 
 ### Estado de T3b
-Cálculo en el worker implementado el 2026-12-31 y probado con datos sintéticos en una base `_test`. La API y la pantalla siguen sin empezar, y la versión no se ha registrado en la base principal.
+Cálculo en el worker y [API](../api/01-contract.md#en-vivo-s09) implementados el 2026-12-31 y probados con datos sintéticos en bases `_test`. La pantalla sigue sin empezar, y la versión no se ha registrado en la base principal.
 
 | Tema | Cómo quedó |
 |---|---|

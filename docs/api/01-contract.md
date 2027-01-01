@@ -30,7 +30,9 @@ REST JSON, UUID/int según entidad canónica, UTC ISO 8601, schema OpenAPI gener
 | GET /data/quota | provider | límites, intentos, restante y saldo informado | 07 |
 | POST /jobs | type,idempotency_key | 202 job_id, state | 07/09 |
 | GET /jobs/{id} | — | estado, intentos, instantes y código de error | 07/09 |
-| WS /ws/fixtures/{id} | last_sequence (reconectar) | fixture_updated/prediction_updated/reset | 09 |
+| GET /live | — | partidos del día, estado, predicción, worker y cuota | 09 |
+| GET /fixtures/{id}/live | cursor,limit | estados en vivo y predicciones | 09 |
+| WS /ws/live | last_sequence (reconectar) | changed/heartbeat/reset | 09 |
 | GET /graphs | team_id,fixture_id,from,to | graph snapshots | 10 |
 | GET /graphs/{id} | min_weight visualization | nodes, edges, metrics, coverage | 10 |
 | POST /graphs/{id}/sensitivity | remove_node_id | derived metrics, scenario flag | 10 |
@@ -282,5 +284,42 @@ La API sólo encola y consulta; los ejecuta el worker `uv run python -m src.pipe
 | `succeeded` | Terminado |
 | `failed` | Tres intentos fallidos o abandonados (`LeaseExpired`) |
 
-## Live
-WS notifica invalidaciones incluso correcciones, con sequence persistida por fixture y observed_at. UI reconecta con backoff; si gap, expire o reset, refetch REST. No almacenar todos los eventos en browser. Polling al backend si WS cae, no al proveedor. Freshness timestamp se refiere a observación, no promesa de evento instantáneo.
+## En vivo (S09)
+Sólo lectura: la API **no consulta al proveedor ni calcula modelos**, sirve lo que guardó el [worker](../operations/02-runbook.md#seguimiento-en-vivo-s09). Los campos exactos están en [openapi.json](openapi.json). Es actualización cada varios minutos: los instantes son de observación, no del hecho. Lo desconocido es null, nunca 0.
+
+### `GET /live`
+- **Día:** el de America/Bogota, para las siete competiciones. Incluye además un partido iniciado hasta 3,5 horas antes de la medianoche si sigue sin terminar.
+- **Campos:** `date`, `generated_at`, `synthetic`, `stale`, `last_sequence`, `worker` (null si nunca se ejecutó), `quota` en vivo (`used`, `limit`, `remaining`, `blocked_until`), `items`, `as_of` y `source`.
+- **Cada partido:** `status` (el más reciente, del calendario o en vivo), `phase`, `stale`, `result` (confirmado a los 90 minutos), `live`, `prediction` o `unavailable_reason`, y `pre_match` (misma forma que en [próximos partidos](#próximos-partidos-ml02)).
+
+| `phase` | Cuándo |
+|---|---|
+| `scheduled` | Sin observar y dentro de las 3,5 horas desde el inicio |
+| `in_play` | En la última respuesta en vivo |
+| `interrupted` | `SUSP` o `INT` |
+| `unconfirmed` | Dejó de aparecer en vivo, o nunca se vio pasadas 3,5 horas; falta el cierre |
+| `finished` | `FT`, `AET` o `PEN`, visto en vivo o confirmado por el calendario |
+| `not_played` | `PST`, `CANC`, `ABD`, `AWD` o `WO` |
+
+- **`stale`:** más del doble del intervalo vigente (5 minutos si no hay) sin observación, o worker detenido o sin latido en 2 minutos; no aplica a terminados ni a no jugados. El `stale` general es true si el worker no está vivo o algún partido está atrasado.
+- **`unavailable_reason`:** `not_observed`, `not_computed` (el estado aún no tiene predicción) o el motivo guardado ([T3b](../ml/04-in-play.md#estado-de-t3b)).
+- **Repetición sintética:** una base con algún partido de `synthetic_replay` responde `synthetic: true`, sólo con esos partidos. «Ahora» es entonces el latido del worker (tiempo simulado); por eso un proceso de repetición muerto sin detenerse no se detecta. `computed_at` y `published_at` siguen siendo del reloj real.
+
+### `GET /fixtures/{id}/live`
+Colección con `fixture_id` y `synthetic`, por `revision_no` (orden de guardado), `limit` 1 a 100 y cursor. Cada estado trae `observed_at` (primera vez que se vio), `corrected` (ese estado quitó un gol), `minute_regressed` y su predicción o motivo. 404 si el partido no existe; sin seguimiento, `items` vacío.
+
+**Sin eventos:** las respuestas en vivo sólo se guardan sin procesar (bronze) y la API no las interpreta. Goles y expulsiones se deducen de los cambios entre estados.
+
+### `WS /ws/live?last_sequence=`
+Un canal para todos los partidos. `last_sequence` es el de `GET /live`.
+
+| Mensaje | Campos | Significado |
+|---|---|---|
+| `changed` | `sequence`, `fixture_id`, `change_type` (`state` o `prediction`) | Volver a leer por REST |
+| `heartbeat` | `last_sequence` (null antes de la primera lectura), `database_available` | Cada 15 s |
+| `reset` | `last_sequence` | Leer todo de nuevo: sin posición, posterior a la base, más de 200 cambios de atraso o falta un número |
+
+- La base se lee cada 2 segundos, una vez para todos y sólo con alguien conectado. Con la base caída el canal sigue abierto y se recupera.
+- Se rechaza antes de aceptar (403) un `Host` fuera de `ALLOWED_HOSTS` o un `Origin` ausente o fuera de `CORS_ORIGINS`.
+- Como máximo 20 conexiones (la siguiente se cierra con 1013). Lo recibido se ignora; más de 1.024 caracteres cierra con 1009.
+- **No se anuncian** un partido que desaparece de la respuesta, el paso a `stale`, el estado del worker, la cuota ni el calendario: el cliente debe releer `GET /live` periódicamente (cada 30 segundos) además de reaccionar a los avisos.
