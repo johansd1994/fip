@@ -170,3 +170,6 @@ Implementada el 2026-12-31 la pantalla. Sin cambios en el backend ni dependencia
 - Con pronóstico del ganador pero sin tarjetas, la lista lo dice en una línea; el partido no dice nada. Las competiciones sin modelo no dicen nada.
 - Los avisos empiezan por «Tarjetas:» para no confundirlos con los del ganador.
 - Comprobado en Edge contra la copia del ensayo (escritorio, 375 y 320 px): sin errores de consola ni desplazamiento horizontal. La copia no tiene partidos medidos en tarjetas: la tabla con cifras sólo se vio con datos inventados.
+
+## Carga en la base principal
+2026-12-31, con autorización del usuario. Respaldo restaurado y comparado (47 tablas idénticas) antes de migrar. La 0018 y `cards.cli upcoming --write` guardaron 59 partidos, del 1 al 7 de enero de 2027; sólo cambió `ml.upcoming_cards` y los pronósticos coinciden con el ensayo. La medición empieza cuando se jueguen y se actualicen los resultados.
