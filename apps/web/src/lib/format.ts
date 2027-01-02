@@ -139,6 +139,7 @@ const SOURCES: Record<string, string> = {
   eleven_footy: '11footy',
   open_matchday: 'Open Matchday',
   statsbomb_open: 'StatsBomb Open Data',
+  synthetic_replay: 'Repetición sintética',
 };
 
 export const sourceLabel = (sources: string[]) =>

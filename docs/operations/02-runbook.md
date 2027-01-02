@@ -52,7 +52,7 @@ uv run python -m src.pipelines.in_play.cli register          # sólo informa
 uv run python -m src.pipelines.in_play.cli register --write  # la da de alta como candidata
 ```
 
-Repetirlo no cambia nada. Si la versión no está registrada, el worker sigue sin predecir y registra una vez `in_play_version_not_registered`; si el modelo falta o es de otro código, lo avisa al iniciar. Un fallo del cálculo (`prediction_failed`) no detiene el seguimiento y se reintenta en la vuelta siguiente. Cada predicción sin probabilidades lleva su motivo en `ml.live_predictions.unavailable_reason`. Sin pronóstico M3 publicado antes del inicio (`models cli upcoming --write`), el motivo es `no_pre_match_forecast`. Las sirve la API (`GET /api/v1/live`); la pantalla todavía no.
+Repetirlo no cambia nada. Si la versión no está registrada, el worker sigue sin predecir y registra una vez `in_play_version_not_registered`; si el modelo falta o es de otro código, lo avisa al iniciar. Un fallo del cálculo (`prediction_failed`) no detiene el seguimiento y se reintenta en la vuelta siguiente. Cada predicción sin probabilidades lleva su motivo en `ml.live_predictions.unavailable_reason`. Sin pronóstico M3 publicado antes del inicio (`models cli upcoming --write`), el motivo es `no_pre_match_forecast`. Las sirve la API (`GET /api/v1/live`) y las muestra la pantalla «En vivo».
 
 ### Repetición sintética
 

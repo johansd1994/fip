@@ -7,6 +7,8 @@ type Guard = { /** An error the test provokes on purpose. */ allow: (expected: R
 export const test = base.extend<{ guard: Guard }>({
   guard: [
     async ({ context }, use) => {
+      // The live channel opens and stays silent: a test that drives it routes it itself.
+      await context.routeWebSocket(/\/api\/v1\/ws\/live/, () => {});
       const problems: string[] = [];
       const allowed: RegExp[] = [];
       const origin = `http://${HOST}:${APP_PORT}`;

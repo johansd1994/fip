@@ -11,7 +11,6 @@ test('the root redirects to the dashboard and sets the page title', async () => 
 });
 
 test.each([
-  ['/live', 'En vivo', 'Disponible en el Sprint 09'],
   ['/graphs', 'Grafos', 'Disponible en el Sprint 10'],
 ])('%s says it is not there yet and asks nothing', async (path, title, message) => {
   const api = stubApi();

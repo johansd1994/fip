@@ -8,7 +8,6 @@ const pending = (path: string, title: string, message: string) => ({
 });
 
 export const pendingRoutes = [
-  pending('live', 'En vivo', 'Disponible en el Sprint 09'),
   pending('graphs', 'Grafos', 'Disponible en el Sprint 10'),
 ];
 

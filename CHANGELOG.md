@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- S09, entrega 4, pantalla: «En vivo» (`/live`) con estado del seguimiento, partidos del día, probabilidades en vivo junto a las previas, evolución del partido elegido y reconexión del WebSocket. El proxy de Vite admite WebSocket. Sin dependencias nuevas; probada con datos sintéticos.
 - S09, entrega 4, API: `GET /live`, `GET /fixtures/{id}/live` y `WS /ws/live`, de sólo lectura; el `Host` se comprueba también en WebSocket. Tipos web regenerados. Sin pantalla, migración ni dependencias; probado con la repetición sintética.
 - Predicción en vivo, entrega T3b, cálculo (ml/04): `in_play.cli register [--write]` da de alta el modelo validado como candidata en fase `in_play`, y el worker en vivo guarda en `ml.live_predictions` una predicción, o su motivo, por cada estado nuevo. Sin API, pantalla, migración ni dependencias; probado con la repetición sintética en una base de pruebas.
 - Predicción en vivo, entrega T3a (ml/04): `in_play.cli fit|evaluate` ajusta el perfil de goles por minuto y los factores por expulsados (2010/11 a 2021/22, en `configs/in_play.json`) y valida el modelo en 2023/24; las dos reglas se aceptan. Sin pantalla, base, migración ni dependencias.

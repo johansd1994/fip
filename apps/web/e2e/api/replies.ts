@@ -8,6 +8,7 @@ import { failure, type Reply } from '../../src/test/payloads.ts';
 import { playerMetrics } from '../../src/test/players.ts';
 import { series, teamMetrics } from '../../src/test/teams.ts';
 import { CUP, LEAGUE, leagues, matches, META, teams } from './league.ts';
+import { history, liveBoard } from './live.ts';
 import { cardPerformanceReply, performanceReply, upcomingReply } from './upcoming.ts';
 
 const ok = (body: unknown): Reply => ({ body });
@@ -194,6 +195,9 @@ export function answer(url: URL, method: string, body: string): Reply {
   const path = url.pathname.replace('/api/v1', '');
   if (method === 'POST') return path === '/jobs' ? enqueue(body) : unknown;
   if (path === '/health') return ok({ status: 'ok' });
+  if (path === '/live') return ok(liveBoard());
+  const followed = /^\/fixtures\/(\d+)\/live$/.exec(path);
+  if (followed) return ok(history(Number(followed[1])));
   if (path === '/leagues') return ok(leagues);
   if (path === '/fixtures') return ok(paged(url, filtered(url)));
   if (path === '/predictions/upcoming') return ok(upcomingReply(url));

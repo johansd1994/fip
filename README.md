@@ -40,6 +40,8 @@ npm run dev
 | http://127.0.0.1:8000/docs | La documentación interactiva de la API |
 | http://127.0.0.1:8000/api/v1/ready | `{"status":"ready","database":true}` |
 
+**En vivo** (Sprint 09): la pantalla «En vivo» muestra los partidos del día con lo último que guardó el [seguimiento](docs/operations/02-runbook.md#seguimiento-en-vivo-s09); se actualiza cada varios minutos, no es tiempo real.
+
 **En la interfaz** (Sprint 08): filtros de competición, temporada y fechas guardados en la dirección, indicadores al elegir una competición, partidos en hora de Bogotá y tema claro u oscuro. Al abrir un partido: resultado, probabilidades calculadas para evaluar el modelo (no publicadas antes del partido), matriz de marcadores, lesiones, eventos y estadísticas cuando se recopilaron. «Equipos» muestra indicadores, comparación y evolución; «Jugadores», la búsqueda y las estadísticas recopiladas. «Modelos» compara las versiones evaluadas, con intervalos y calibración; la promoción sigue siendo un comando. «Datos» muestra cuota, cobertura, ingestas y los trabajos locales. «En vivo» y «Grafos», en los Sprints 09 y 10.
 
 Al cambiar el contrato de la API, `npm run types` (en `apps/web`) regenera los tipos.

@@ -48,7 +48,20 @@ Después de la revisión se corrigieron cuatro casos: un cálculo fallido al rei
 
 - Sin eventos en la API: sólo están en bronze.
 - Sin medir: demora hasta la pantalla y proveedor real.
-- La pantalla tendrá que releer `GET /live` periódicamente y añadir `ws: true` al proxy de Vite.
+
+### Pantalla En vivo (2026-12-31, equipo local, datos sintéticos)
+`/live` reemplaza el aviso pendiente: estado (conexión, worker, última observación, próxima consulta y cuota), partidos por fase y partido elegido en la dirección (`?match=`), con gráfico y tabla de su evolución. Relee `GET /live` y la evolución abierta cada 30 segundos y cuando el canal avisa; sin canal, reintenta con espera creciente. Sin dependencias nuevas.
+
+| Decisión | Motivo |
+|---|---|
+| «Antes» usa el pronóstico previo de M3, o el campeón si falta | M3 es el punto de partida del cálculo en vivo: la diferencia muestra el efecto del partido, no el cambio de modelo |
+| El partido elegido sólo puede ser uno de los del día | La lectura del historial no trae equipos; los demás tienen su página |
+| Se anuncian en voz sólo los cambios de marcador y la conexión perdida | Evitar ruido en lectores de pantalla |
+
+Comprobado en Edge contra `replay --speed 60` en una base `_test`, a 1366 y 375 px: sin desplazamiento lateral, reconexión tras detener y reiniciar la API, y como único error de consola el del propio navegador al rechazarse la conexión con la API detenida. Sin probar: lectores de pantalla, demora p95 y proveedor real.
+La revisión aprobó la pantalla con tres observaciones, corregidas con una prueba que fallaba antes: el resultado a los 90 minutos ya no se anuncia como un marcador nuevo, un canal 45 segundos sin mensajes se da por perdido y se reconecta, y recargar la página no mueve el foco. Después: 250 pruebas web y 65 en navegador pasan.
+
+El 2026-12-31 se ensayó con una copia de la base principal (borrada después) y un partido real con datos en vivo simulados: el calendario de API-Football se unió al partido ya guardado sin duplicarlo, y la predicción respondió al gol y a la roja. El 2027-01-01 se registró `in_play-261a26697bc2` en la base principal, con respaldo previo verificado.
 
 ## Documentación y diseño
 Pendiente. Enlazar los documentos que se actualizaron y verificar trazabilidad.

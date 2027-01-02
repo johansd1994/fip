@@ -70,8 +70,12 @@ export const SCREENS: { name: string; path: string; ready: (page: Page) => Promi
   },
   {
     name: 'en vivo',
-    path: '/live',
-    ready: (page) => expect(page.getByText('Disponible en el Sprint 09')).toBeVisible(),
+    path: '/live?match=1',
+    ready: async (page) => {
+      await expect(page.getByRole('article')).toHaveCount(4);
+      await table(page, /^Cada cambio observado/);
+      await chart(page);
+    },
   },
   {
     name: 'no encontrada',

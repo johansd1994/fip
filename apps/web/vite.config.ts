@@ -6,7 +6,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { '/api': 'http://127.0.0.1:8000' },
+    // changeOrigin as the string form did: only the Host changes. The WebSocket keeps the
+    // Origin of the page, which the API checks against its list.
+    proxy: { '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true, ws: true } },
   },
   test: {
     environment: 'jsdom',
